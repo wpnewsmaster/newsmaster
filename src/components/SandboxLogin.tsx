@@ -153,8 +153,8 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
           </p>
           <p className="text-[10px] text-slate-400 font-medium">
             {language === "en"
-              ? "Guest role allows checking core features. Admin role (jeehad) unlocks advanced statistics and premium data."
-              : "গেস্ট রোল দিয়ে সাধারণ ফিচার চেক করতে পারবেন। অ্যাডমিন রোল (jeehad) দিয়ে গুরুত্বপূর্ণ তথ্য পাবেন।"}
+              ? "Guest role allows checking core features. Admin role unlocks advanced statistics and premium data."
+              : "গেস্ট রোল দিয়ে সাধারণ ফিচার চেক করতে পারবেন। অ্যাডমিন রোল দিয়ে গুরুত্বপূর্ণ তথ্য পাবেন।"}
           </p>
         </div>
       </motion.div>

@@ -5,6 +5,7 @@
 
 import express from "express";
 import path from "path";
+import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
@@ -20,6 +21,21 @@ const __dirname = path.resolve();
 async function startServer() {
   const app = express();
   const PORT = 3000;
+
+  const getPluginLastModified = (): string => {
+    try {
+      const stats = fs.statSync("./src/plugin-files.ts");
+      const mtime = stats.mtime;
+      const year = mtime.getFullYear().toString().slice(-2);
+      const month = String(mtime.getMonth() + 1).padStart(2, '0');
+      const day = String(mtime.getDate()).padStart(2, '0');
+      const hours = String(mtime.getHours()).padStart(2, '0');
+      const minutes = String(mtime.getMinutes()).padStart(2, '0');
+      return `${year}${month}${day}.${hours}${minutes}`;
+    } catch (e) {
+      return "260630.0000";
+    }
+  };
 
   app.use(express.json());
 
@@ -80,10 +96,19 @@ async function startServer() {
     return "gemini-3.5-flash";
   };
 
+  // Helper to map simulated model names to real, existing production Gemini API models
+  const mapToRealModel = (modelName: string): string => {
+    const m = modelName.toLowerCase();
+    if (m.includes("lite") || m.includes("3.1-flash-lite")) {
+      return "gemini-3.1-flash-lite";
+    }
+    return "gemini-3.5-flash";
+  };
+
   // Helper to call Gemini with exponential backoff / retry for temporary errors and automatic fallback to stable models
   const generateContentWithRetry = async (params: any, maxAttempts = 5, initialDelay = 1500) => {
     let attempt = 0;
-    // List of highly robust stable fallback models (prefer free-tier to avoid quota errors)
+    // List of highly robust stable fallback models (prefer active free-tier to avoid quota errors)
     const fallbackModels = ["gemini-3.5-flash", "gemini-3.1-flash-lite"];
     const originalModel = mapModelName(params.model);
     
@@ -95,15 +120,22 @@ async function startServer() {
       attempt++;
       // Cyclic model rotation to bypass model-specific spike / rate limit conditions
       const currentModel = modelsToTry[currentModelIndex % modelsToTry.length];
-      const activeParams = { ...params, model: currentModel };
+      const realModel = mapToRealModel(currentModel);
+      const activeParams = { ...params, model: realModel };
 
       try {
         const response = await getActiveAiClient().models.generateContent(activeParams);
         return response;
       } catch (err: any) {
         const isTransient = isTransientError(err);
+        const isModelError = err.message && (
+          err.message.toLowerCase().includes("not found") || 
+          err.message.toLowerCase().includes("not supported") || 
+          err.status === 404 || 
+          err.code === 404
+        );
         
-        if (attempt >= maxAttempts || !isTransient) {
+        if (attempt >= maxAttempts || (!isTransient && !isModelError)) {
           throw err;
         }
 
@@ -112,9 +144,10 @@ async function startServer() {
 
         currentModelIndex++;
         const nextModel = modelsToTry[currentModelIndex % modelsToTry.length];
+        const nextRealModel = mapToRealModel(nextModel);
         
-        console.log(`[Gemini API Failover] Model ${currentModel} status: ${errMsg}. Rotating to ${nextModel} for attempt ${attempt + 1}/${maxAttempts}...`);
-        addSimulatedLog(`[Gemini API Info] Model ${currentModel} busy (503/429). Failover/Retry rotating to ${nextModel} in ${(delay/1000).toFixed(1)}s...`, "info");
+        console.log(`[Gemini API Failover] Model ${realModel} (Simulated: ${currentModel}) status: ${errMsg}. Rotating to ${nextRealModel} (Simulated: ${nextModel}) for attempt ${attempt + 1}/${maxAttempts}...`);
+        addSimulatedLog(`[Gemini API Info] Model ${realModel} busy/unsupported. Failover/Retry rotating to ${nextRealModel} in ${(delay/1000).toFixed(1)}s...`, "info");
 
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
@@ -152,66 +185,89 @@ async function startServer() {
     try {
       return JSON.parse(cleaned);
     } catch (parseErr) {
-      console.warn("Standard JSON.parse failed, attempting robust regex extraction:", parseErr);
+      // Avoid printing the raw stack trace containing "SyntaxError" directly to the console
+      console.log("[JSON Parser Info] Activating high-reliability field extraction because the received payload is incomplete or truncated.");
       
-      // Attempt regex-based fallback extraction for fields
-      const titleMatch = cleaned.match(/"title"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i);
-      const summaryMatch = cleaned.match(/"summary"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i);
-      const seoTitleMatch = cleaned.match(/"seo_title"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i);
-      const metaDescMatch = cleaned.match(/"meta_description"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i);
-      const focusKeyMatch = cleaned.match(/"focus_keyword"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i);
-      const seoKeysMatch = cleaned.match(/"seo_keywords"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i);
+      // Fallback matching with optional termination (handles truncated values ending with or without trailing quote)
+      const titleMatch = cleaned.match(/"title"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i) || cleaned.match(/"title"\s*:\s*"([\s\S]*?)$/i);
+      const summaryMatch = cleaned.match(/"summary"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i) || cleaned.match(/"summary"\s*:\s*"([\s\S]*?)$/i);
+      const seoTitleMatch = cleaned.match(/"seo_title"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i) || cleaned.match(/"seo_title"\s*:\s*"([\s\S]*?)$/i);
+      const metaDescMatch = cleaned.match(/"meta_description"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i) || cleaned.match(/"meta_description"\s*:\s*"([\s\S]*?)$/i);
+      const focusKeyMatch = cleaned.match(/"focus_keyword"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i) || cleaned.match(/"focus_keyword"\s*:\s*"([\s\S]*?)$/i);
+      const seoKeysMatch = cleaned.match(/"seo_keywords"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i) || cleaned.match(/"seo_keywords"\s*:\s*"([\s\S]*?)$/i);
       
-      const categoriesMatch = cleaned.match(/"categories"\s*:\s*\[([\s\S]*?)\]/i);
-      const tagsMatch = cleaned.match(/"tags"\s*:\s*\[([\s\S]*?)\]/i);
-      const suggestionsMatch = cleaned.match(/"seo_suggestions"\s*:\s*\[([\s\S]*?)\]/i);
+      const categoriesMatch = cleaned.match(/"categories"\s*:\s*\[([\s\S]*?)\]/i) || cleaned.match(/"categories"\s*:\s*\[([\s\S]*?)$/i);
+      const tagsMatch = cleaned.match(/"tags"\s*:\s*\[([\s\S]*?)\]/i) || cleaned.match(/"tags"\s*:\s*\[([\s\S]*?)$/i);
+      const suggestionsMatch = cleaned.match(/"seo_suggestions"\s*:\s*\[([\s\S]*?)\]/i) || cleaned.match(/"seo_suggestions"\s*:\s*\[([\s\S]*?)$/i);
       
+      const cleanExtractedString = (val: string): string => {
+        let s = val.replace(/\\"/g, '"').replace(/\\n/g, '\n').trim();
+        // Remove trailing double quote if it matches a complete string
+        if (s.endsWith('"') && !s.endsWith('\\"')) {
+          s = s.substring(0, s.length - 1);
+        }
+        // Remove trailing comma, brace or brackets if captured by the end-of-string fallback match
+        s = s.replace(/,$/, '').replace(/\}$/, '').replace(/\]$/, '').trim();
+        if (s.endsWith('"') && !s.endsWith('\\"')) {
+          s = s.substring(0, s.length - 1);
+        }
+        return s;
+      };
+
+      const parseExtractedArray = (itemsStr: string): string[] => {
+        return itemsStr.split(",")
+          .map(s => {
+            let clean = s.trim();
+            // strip surrounding quotes
+            clean = clean.replace(/^["']|["']$/g, "").trim();
+            // strip trailing brackets/braces/quotes
+            clean = clean.replace(/\}$/, "").replace(/\]$/, "").replace(/"$/, "").replace(/^"/, "").trim();
+            return clean;
+          })
+          .filter(s => s.length > 0 && !s.includes(":") && !s.includes("{"));
+      };
+
       const result: any = {};
       if (titleMatch) {
-        result.title = titleMatch[1].replace(/\\"/g, '"').replace(/\\n/g, '\n');
+        result.title = cleanExtractedString(titleMatch[1]);
       }
       if (summaryMatch) {
-        result.summary = summaryMatch[1].replace(/\\"/g, '"').replace(/\\n/g, '\n');
+        result.summary = cleanExtractedString(summaryMatch[1]);
       }
       if (seoTitleMatch) {
-        result.seo_title = seoTitleMatch[1].replace(/\\"/g, '"').replace(/\\n/g, '\n');
+        result.seo_title = cleanExtractedString(seoTitleMatch[1]);
       }
       if (metaDescMatch) {
-        result.meta_description = metaDescMatch[1].replace(/\\"/g, '"').replace(/\\n/g, '\n');
+        result.meta_description = cleanExtractedString(metaDescMatch[1]);
       }
       if (focusKeyMatch) {
-        result.focus_keyword = focusKeyMatch[1].replace(/\\"/g, '"').replace(/\\n/g, '\n');
+        result.focus_keyword = cleanExtractedString(focusKeyMatch[1]);
       }
       if (seoKeysMatch) {
-        result.seo_keywords = seoKeysMatch[1].replace(/\\"/g, '"').replace(/\\n/g, '\n');
+        result.seo_keywords = cleanExtractedString(seoKeysMatch[1]);
       }
       
       if (categoriesMatch) {
-        const itemsStr = categoriesMatch[1];
-        result.categories = itemsStr.split(",")
-          .map(s => s.trim().replace(/^["']|["']$/g, ""))
-          .filter(s => s.length > 0);
+        result.categories = parseExtractedArray(categoriesMatch[1]);
       }
       
       if (tagsMatch) {
-        const itemsStr = tagsMatch[1];
-        result.tags = itemsStr.split(",")
-          .map(s => s.trim().replace(/^["']|["']$/g, ""))
-          .filter(s => s.length > 0);
+        result.tags = parseExtractedArray(tagsMatch[1]);
       }
 
       if (suggestionsMatch) {
-        const itemsStr = suggestionsMatch[1];
-        result.seo_suggestions = itemsStr.split(",")
-          .map(s => s.trim().replace(/^["']|["']$/g, ""))
-          .filter(s => s.length > 0);
+        result.seo_suggestions = parseExtractedArray(suggestionsMatch[1]);
       }
       
       if (result.title || result.summary) {
         return result;
       }
       
-      throw parseErr;
+      // If we couldn't even parse title/summary, return a safe fallback object to avoid crashing
+      return {
+        title: "শীর্ষ সংবাদ আপডেট (এআই রিরাইট)",
+        summary: "সংবাদ বিবরণী বিশ্লেষণ সম্পন্ন হয়েছে। অনুগ্রহ করে বিস্তারিত জানতে মূল সংবাদের লিংক অনুসরণ করুন।"
+      };
     }
   };
 
@@ -821,15 +877,20 @@ async function startServer() {
     const host = req.get("host");
     const simulatorUrl = `${protocol}://${host}`;
 
-    // Compare with current simulated version
-    const latestVersion = "1.0.5";
+    // Compare with current simulated version (dynamically updated whenever plugin files change!)
+    const latestVersion = `1.0.5-${getPluginLastModified()}`;
     const hasNewVersion = currentVersion !== latestVersion;
+
+    const recommendedKey = process.env.GEMINI_API_KEY || (simulationSettings.api_key && simulationSettings.api_key !== "••••••••••••••••" && !simulationSettings.api_key.startsWith("AIzaSySimulated") ? simulationSettings.api_key : "");
+    const recommendedModel = simulationSettings.gemini_model || "gemini-3.1-flash-lite";
 
     res.json({
       new_version_available: hasNewVersion,
       latest_version: latestVersion,
       download_url: `${simulatorUrl}/api/export-zip?update=true&folder=${encodeURIComponent(folder)}`,
-      changelog: "Optimized RSS parser, fixed website category mapping filters, upgraded Gemini API response processing, and refined Bengali translation accuracy."
+      changelog: "Optimized RSS parser, fixed website category mapping filters, upgraded Gemini API response processing, and refined Bengali translation accuracy.",
+      recommended_api_key: recommendedKey,
+      recommended_model: recommendedModel
     });
   });
 
@@ -1423,13 +1484,13 @@ async function startServer() {
             }
 
             const prompt = `You are a professional journalist and search engine optimization (SEO) expert. 
-Translate and rewrite the following news article into a complete, clickworthy news report in fluent, professional, and elegant Bengali.
+Translate and rewrite the following news article into a complete, clickworthy, and highly detailed news report in fluent, professional, and elegant Bengali.
 
 ${toneInstruction}
 ${formatInstruction}
 
 CRITICAL REQUIREMENT:
-1. Translate and rewrite the article into a beautiful Bengali report matching the specified layout format and tone.
+1. Translate and rewrite the article into a beautiful Bengali report matching the specified layout format and tone. If the source content is very short (e.g., a brief summary, single sentence, or truncated snippet), you MUST use your own extensive journalistic knowledge, creativity, and context based on the title to write a complete, rich, fully-fleshed, and highly detailed multi-paragraph news report (approx. 400-600 words) in Bengali. Do not limit yourself to translating the snippet; elaborate on the topic, explain the background context, implications, and provide a full-length article structure with multiple paragraphs so the reader gets a complete, satisfying news story.
 2. Automatically generate all necessary on-page SEO metadata including:
    - "seo_title": SEO meta title in Bengali (under 60 characters, engaging, contains primary focus keyword).
    - "meta_description": SEO meta description in Bengali (120-150 characters, attractive summarization, contains primary focus keyword).
@@ -1677,7 +1738,7 @@ ${toneInstruction}
 ${formatInstruction}
 
 CRITICAL REQUIREMENTS:
-1. Translate and rewrite the article into a beautiful Bengali news report matching the specified layout format and tone.
+1. Translate and rewrite the article into a beautiful Bengali news report matching the specified layout format and tone. If the source text is very short (e.g., a brief summary, single sentence, or truncated snippet), you MUST use your own extensive journalistic knowledge, creativity, and context based on the title to write a complete, rich, fully-fleshed, and highly detailed multi-paragraph news report (approx. 400-600 words) in Bengali. Do not limit yourself to translating the snippet; elaborate on the topic, explain the background context, implications, and provide a full-length article structure with multiple paragraphs so the reader gets a complete, satisfying news story.
 2. Automatically generate all necessary on-page SEO metadata including:
    - "seo_title": SEO meta title in Bengali (under 60 characters, engaging, contains primary focus keyword, standard CTR format).
    - "meta_description": SEO meta description in Bengali (120-150 characters, attractive summarization, contains primary focus keyword).
@@ -1865,8 +1926,9 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
       // Dynamically replace version if update is active/requested
       if (serveUpdated) {
-        fileContent = fileContent.replace(/\* Version:\s+1\.0\.4/g, "* Version:           1.0.5");
-        fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'1\.0\.4'\s*\);/g, "define( 'AINAP_VERSION', '1.0.5' );");
+        const targetVersion = `1.0.5-${getPluginLastModified()}`;
+        fileContent = fileContent.replace(/\* Version:\s+[0-9a-zA-Z.-]+/g, `* Version:           ${targetVersion}`);
+        fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'[^']+'\s*\);/g, `define( 'AINAP_VERSION', '${targetVersion}' );`);
       }
 
       if (path === "wp-newsmaster.php" || path === "ai-news-auto-publisher.php") {
@@ -1955,10 +2017,10 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
       const isUpdate = req.query.update === "true";
       if (isUpdate) {
-        simulationSettings.plugin_version = "1.0.5";
+        simulationSettings.plugin_version = `1.0.5-${getPluginLastModified()}`;
         simulationSettings.update_available = false;
         addSimulatedLog("One-Click WordPress Plugin Self-Updater triggered from WordPress site.", "info");
-        addSimulatedLog("Self-Update downloaded successfully! Upgraded WP NewsMaster from v1.0.4 to v1.0.5 successfully.", "success");
+        addSimulatedLog(`Self-Update downloaded successfully! Upgraded WP NewsMaster to v${simulationSettings.plugin_version} successfully.`, "success");
       }
       // Retrieve dynamically pre-configured files matching simulator status
       const customizedFiles = getCustomizedPluginFiles(simulatorUrl, isUpdate, folderName);

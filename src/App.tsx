@@ -380,30 +380,50 @@ export default function App() {
           const parser = new DOMParser();
           const xmlDoc = parser.parseFromString(xmlText, "text/xml");
           const items = xmlDoc.querySelectorAll("item");
-          const fetchedItems: FeedItem[] = [];
+          const rawParsedItems: FeedItem[] = [];
           
-          items.forEach((item, index) => {
-            if (index < (settings?.max_items_run || 3)) {
-              const title = item.querySelector("title")?.textContent || "";
-              const link = item.querySelector("link")?.textContent || item.querySelector("guid")?.textContent || "";
-              const guid = item.querySelector("guid")?.textContent || link;
-              const description = item.querySelector("description")?.textContent || "";
-              const content = item.querySelector("encoded")?.textContent || description;
-              let image = "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop";
-              const enclosure = item.querySelector("enclosure");
-              if (enclosure && enclosure.getAttribute("type")?.startsWith("image/")) {
-                image = enclosure.getAttribute("url") || image;
-              }
-              fetchedItems.push({
-                title,
-                link,
-                guid,
-                description,
-                content,
-                image,
-                source_feed: feedUrl
-              });
+          items.forEach((item) => {
+            const title = item.querySelector("title")?.textContent || "";
+            const link = item.querySelector("link")?.textContent || item.querySelector("guid")?.textContent || "";
+            const guid = item.querySelector("guid")?.textContent || link;
+            const description = item.querySelector("description")?.textContent || "";
+            const content = item.querySelector("encoded")?.textContent || description;
+            let image = "";
+            const enclosure = item.querySelector("enclosure");
+            if (enclosure && enclosure.getAttribute("type")?.startsWith("image/")) {
+              image = enclosure.getAttribute("url") || "";
             }
+            if (!image) {
+              const thumb = item.querySelector("thumbnail") || item.querySelector("media\\:thumbnail") || item.querySelector("media\\:content");
+              if (thumb) {
+                image = thumb.getAttribute("url") || "";
+              }
+            }
+            rawParsedItems.push({
+              title,
+              link,
+              guid,
+              description,
+              content,
+              image,
+              source_feed: feedUrl
+            });
+          });
+
+          // Sort to prioritize items that have images!
+          rawParsedItems.sort((a, b) => {
+            const aHas = !!(a.image && a.image.length > 0 && !a.image.includes("google") && !a.image.includes("favicon") && !a.image.includes("logo"));
+            const bHas = !!(b.image && b.image.length > 0 && !b.image.includes("google") && !b.image.includes("favicon") && !b.image.includes("logo"));
+            if (aHas === bHas) return 0;
+            return aHas ? -1 : 1;
+          });
+
+          // Limit to max_items_run and fallback image if still empty
+          const fetchedItems = rawParsedItems.slice(0, settings?.max_items_run || 3).map(item => {
+            if (!item.image) {
+              item.image = "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop";
+            }
+            return item;
           });
           
           if (fetchedItems.length > 0) {
@@ -1248,25 +1268,14 @@ Happy Publishing!`;
                     </button>
 
                     {/* Main ZIP Download */}
-                    {sandboxRole === "admin" ? (
-                      <button
-                        onClick={() => handleDownloadPluginZip()}
-                        className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md shadow-sm flex items-center gap-1.5 transition-all animate-pulse cursor-pointer"
-                        id="download-plugin-zip-btn"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        Download Plugin ZIP
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => alert("🔒 Guest Access Restricted\n\nTo download the production-ready WordPress plugin ZIP, please login with the admin credentials:\nUsername: jeehad\nPassword: j0010300A")}
-                        className="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 rounded-md shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-                        id="download-plugin-zip-btn"
-                      >
-                        <Lock className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Download ZIP (Admin only)</span>
-                      </button>
-                    )}
+                    <button
+                      onClick={() => handleDownloadPluginZip()}
+                      className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md shadow-sm flex items-center gap-1.5 transition-all animate-pulse cursor-pointer"
+                      id="download-plugin-zip-btn"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download Plugin ZIP
+                    </button>
                   </div>
                 </header>
 
@@ -1418,13 +1427,9 @@ Happy Publishing!`;
                                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
                                   How to unlock?
                                 </span>
-                                <p className="text-xs text-slate-600">
-                                  Click the <strong>Lock Sandbox</strong> button at the top right of this page, and log in with the admin credentials:
+                                <p className="text-xs text-slate-600 leading-relaxed">
+                                  Click the <strong>Lock Sandbox</strong> button at the top right of this page, and log in with the authorized administrator credentials to view and inspect raw plugin files.
                                 </p>
-                                <div className="p-2.5 bg-white border border-slate-150 rounded-lg text-xs font-mono space-y-1">
-                                  <div><span className="text-slate-400">Username:</span> <strong className="text-blue-600">jeehad</strong></div>
-                                  <div><span className="text-slate-400">Password:</span> <strong className="text-blue-600">j0010300A</strong></div>
-                                </div>
                               </div>
                             </div>
                           )

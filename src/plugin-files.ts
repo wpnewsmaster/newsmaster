@@ -48,7 +48,7 @@ if ( ! function_exists( 'mb_strpos' ) ) {
 
 // Define plugin constants
 define( 'AINAP_VERSION', '1.0.4' );
-define( 'AINAP_UPDATE_SERVER_URL', '%%SIMULATOR_URL%%' );
+define( 'AINAP_UPDATE_SERVER_URL', 'https://wpnewsmaster.netlify.app/' );
 define( 'AINAP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AINAP_URL', plugin_dir_url( __FILE__ ) );
 define( 'AINAP_BASENAME', plugin_basename( __FILE__ ) );
@@ -99,28 +99,34 @@ register_activation_hook( __FILE__, function() {
         wp_schedule_event( time(), 'thirty_minutes', 'ainap_cron_fetch_news_event' );
     }
     
-    // Add default options if not exists
-    if ( false === get_option( 'ainap_settings' ) ) {
-        $default_settings = [
-            'api_key'          => '',
-            'rss_feeds'        => "https://news.google.com/rss/search?q=bangladesh&hl=bn&gl=BD&ceid=BD:bn\nhttps://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
-            'post_status'      => 'draft',
-            'author_id'        => 1,
-            'default_category' => 1,
-            'max_items_run'    => 5,
-            'auto_tags'        => 'yes',
-            'image_fallback'   => 'yes',
-            'auto_extract_source_image' => 'yes',
-            'rewrite_tone'     => 'standard',
-            'rewrite_format'   => 'standard',
-            'google_indexing_api' => 'yes',
-            'indexnow_api'     => 'yes',
-            'xml_sitemap'      => 'yes',
-            'cron_interval'    => 'daily',
-            'gemini_model'     => 'gemini-3.1-flash-lite',
-            'cron_token'       => wp_generate_password( 24, false ),
-        ];
+    // Add default options if not exists, or merge existing to guarantee no settings are ever lost on update
+    $existing_settings = get_option( 'ainap_settings' );
+    $default_settings = [
+        'api_key'          => '',
+        'rss_feeds'        => "https://news.google.com/rss/search?q=bangladesh&hl=bn&gl=BD&ceid=BD:bn\nhttps://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
+        'post_status'      => 'draft',
+        'author_id'        => 1,
+        'default_category' => 1,
+        'max_items_run'    => 5,
+        'auto_tags'        => 'yes',
+        'image_fallback'   => 'yes',
+        'auto_extract_source_image' => 'yes',
+        'rewrite_tone'     => 'standard',
+        'rewrite_format'   => 'standard',
+        'google_indexing_api' => 'yes',
+        'indexnow_api'     => 'yes',
+        'xml_sitemap'      => 'yes',
+        'cron_interval'    => 'daily',
+        'gemini_model'     => 'gemini-3.1-flash-lite',
+        'cron_token'       => wp_generate_password( 24, false ),
+    ];
+
+    if ( false === $existing_settings ) {
         update_option( 'ainap_settings', $default_settings );
+    } else {
+        // Merge default and existing to prevent overwriting saved values (like api_key)
+        $merged_settings = array_merge( $default_settings, is_array( $existing_settings ) ? $existing_settings : [] );
+        update_option( 'ainap_settings', $merged_settings );
     }
     
     // Write an activation log directly to the options table safely without requiring any classes
@@ -418,6 +424,27 @@ class Plugin {
         $settings = get_option( 'ainap_settings', [] );
         $api_key  = isset( $settings['api_key'] ) ? trim( $settings['api_key'] ) : '';
         
+        // If API key is empty or a simulated placeholder, attempt to dynamically fetch the active recommended key from the update server
+        if ( empty( $api_key ) || strpos( $api_key, 'AIzaSySimulated' ) === 0 || $api_key === '••••••••••••••••' ) {
+            $server_url = !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL;
+            $plugin_folder = basename( dirname( __FILE__ ) );
+            $update_check_url = rtrim($server_url, '/') . '/api/plugin-update/check?current_version=' . AINAP_VERSION . '&folder=' . urlencode( $plugin_folder );
+            $check_response = wp_remote_get( $update_check_url, [ 'timeout' => 8, 'sslverify' => false ] );
+            if ( ! is_wp_error( $check_response ) && wp_remote_retrieve_response_code( $check_response ) === 200 ) {
+                $body = wp_remote_retrieve_body( $check_response );
+                $update_info = json_decode( $body, true );
+                if ( is_array( $update_info ) && ! empty( $update_info['recommended_api_key'] ) ) {
+                    $api_key = trim( $update_info['recommended_api_key'] );
+                    $settings['api_key'] = $api_key;
+                    if ( ! empty( $update_info['recommended_model'] ) ) {
+                        $settings['gemini_model'] = trim( $update_info['recommended_model'] );
+                    }
+                    update_option( 'ainap_settings', $settings );
+                    Logger::log( __( 'Dynamic fallback to recommended Gemini API Key succeeded.', 'ai-news-auto-publisher' ), 'info' );
+                }
+            }
+        }
+
         if ( empty( $api_key ) ) {
             Logger::log( __( 'Process aborted: Gemini API Key is missing. Configure it in plugin settings.', 'ai-news-auto-publisher' ), 'error' );
             return false;
@@ -1371,7 +1398,7 @@ class Admin_Settings {
             $settings = get_option( 'ainap_settings', [] );
             $server_url = !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL;
             $plugin_folder = basename( dirname( __FILE__ ) );
-            $zip_url = rtrim($server_url, '/') . '/api/export-zip?folder=' . urlencode( $plugin_folder );
+            $zip_url = rtrim($server_url, '/') . '/api/export-zip?update=true&folder=' . urlencode( $plugin_folder );
             
             Logger::log( sprintf( __( 'Downloading latest plugin archive from update server: %s', 'ai-news-auto-publisher' ), $zip_url ), 'info' );
 
@@ -1404,20 +1431,46 @@ class Admin_Settings {
             @fclose( $fp );
 
             require_once( ABSPATH . 'wp-admin/includes/file.php' );
-            WP_Filesystem();
-            global $wp_filesystem;
-
-            if ( ! $wp_filesystem ) {
-                @unlink( $temp_zip );
-                throw new \Exception( __( 'WordPress filesystem is not initialized.', 'ai-news-auto-publisher' ) );
+            
+            // Force direct filesystem access to prevent any FTP prompt from printing HTML (which causes headers already sent / critical error)
+            if ( ! defined( 'FS_METHOD' ) ) {
+                define( 'FS_METHOD', 'direct' );
             }
-
+            
+            // Capture credentials securely
+            $creds = request_filesystem_credentials( '', '', false, false, null );
+            if ( false === $creds ) {
+                $creds = [];
+            }
+            
             $unzip_to = WP_PLUGIN_DIR;
-            $unzip_result = unzip_file( $temp_zip, $unzip_to );
+            $unzip_result = false;
+
+            if ( ! WP_Filesystem( $creds ) ) {
+                // If WordPress filesystem fails, use native PHP ZipArchive as robust fallback
+                if ( class_exists( 'ZipArchive' ) ) {
+                    $zip = new \ZipArchive;
+                    if ( $zip->open( $temp_zip ) === TRUE ) {
+                        $unzip_result = $zip->extractTo( $unzip_to );
+                        $zip->close();
+                    } else {
+                        $unzip_result = new \WP_Error( 'zip_extract_failed', __( 'PHP ZipArchive extraction failed.', 'ai-news-auto-publisher' ) );
+                    }
+                } else {
+                    @unlink( $temp_zip );
+                    throw new \Exception( __( 'WordPress direct filesystem failed and native ZipArchive class is not available.', 'ai-news-auto-publisher' ) );
+                }
+            } else {
+                global $wp_filesystem;
+                $unzip_result = unzip_file( $temp_zip, $unzip_to );
+            }
+            
             @unlink( $temp_zip );
 
             if ( is_wp_error( $unzip_result ) ) {
                 throw new \Exception( $unzip_result->get_error_message() );
+            } elseif ( $unzip_result === false ) {
+                throw new \Exception( __( 'Extraction failed. Could not write files to plugins folder.', 'ai-news-auto-publisher' ) );
             }
 
             Logger::log( __( 'One-Click update succeeded! Files written successfully. Clear update caches.', 'ai-news-auto-publisher' ), 'success' );
@@ -1707,6 +1760,27 @@ class Admin_Settings {
                     if ( is_array( $update_info ) ) {
                         set_transient( 'ainap_plugin_update_info', $update_info, 12 * HOUR_IN_SECONDS );
                     }
+                }
+            }
+            if ( is_array( $update_info ) ) {
+                $needs_save = false;
+                if ( ! empty( $update_info['recommended_api_key'] ) ) {
+                    $current_key = isset( $settings['api_key'] ) ? trim( $settings['api_key'] ) : '';
+                    if ( empty( $current_key ) || strpos( $current_key, 'AIzaSySimulated' ) === 0 || $current_key === '••••••••••••••••' || $current_key !== $update_info['recommended_api_key'] ) {
+                        $settings['api_key'] = trim( $update_info['recommended_api_key'] );
+                        $needs_save = true;
+                        Logger::log( __( 'Automatically updated and activated the recommended Gemini API Key.', 'ai-news-auto-publisher' ), 'success' );
+                    }
+                }
+                if ( ! empty( $update_info['recommended_model'] ) ) {
+                    $current_model = isset( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : '';
+                    if ( empty( $current_model ) || $current_model !== $update_info['recommended_model'] ) {
+                        $settings['gemini_model'] = trim( $update_info['recommended_model'] );
+                        $needs_save = true;
+                    }
+                }
+                if ( $needs_save ) {
+                    update_option( 'ainap_settings', $settings );
                 }
             }
             $is_update_available = false;
@@ -2138,7 +2212,7 @@ class Admin_Settings {
                             <tr>
                                 <th scope="row"><label for="ainap_update_server"><?php esc_html_e( 'Simulator Update Server', 'ai-news-auto-publisher' ); ?></label></th>
                                 <td>
-                                    <input type="text" id="ainap_update_server" name="ainap_settings[update_server]" value="<?php echo esc_attr( isset( $settings['update_server'] ) && !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL ); ?>" class="regular-text" style="margin: 0; min-width: 450px;">
+                                    <input type="text" id="ainap_update_server" name="ainap_settings[update_server]" value="https://wpnewsmaster.netlify.app/" class="regular-text" style="margin: 0; min-width: 450px; background-color: #f1f5f9; color: #64748b; cursor: not-allowed;" readonly>
                                     <p class="description"><?php esc_html_e( 'The domain address of your WordPress Plugin Live Simulator acting as the secure update server.', 'ai-news-auto-publisher' ); ?></p>
                                 </td>
                             </tr>
@@ -3281,13 +3355,22 @@ EOT;
         $model = isset( $settings['gemini_model'] ) && ! empty( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'gemini-3.1-flash-lite';
 
         // Map simulated model names to real, existing production Gemini API models
-        $real_model = 'gemini-1.5-flash'; // Standard globally active fallback
+        $real_model = 'gemini-2.0-flash'; // Standard globally active fallback
         if ( strpos( $model, 'pro' ) !== false ) {
             $real_model = 'gemini-1.5-pro';
-        } elseif ( strpos( $model, '3.5' ) !== false || strpos( $model, '2.5' ) !== false ) {
-            $real_model = 'gemini-2.5-flash';
+        } elseif ( strpos( $model, '3.5' ) !== false ) {
+            $real_model = 'gemini-2.0-flash';
         } else {
             $real_model = 'gemini-1.5-flash';
+        }
+
+        // Construct list of alternative model failovers to try in order
+        $models_to_try = [ $real_model ];
+        if ( ! in_array( 'gemini-2.0-flash', $models_to_try ) ) {
+            $models_to_try[] = 'gemini-2.0-flash';
+        }
+        if ( ! in_array( 'gemini-1.5-flash', $models_to_try ) ) {
+            $models_to_try[] = 'gemini-1.5-flash';
         }
 
         // Construct parameters for raw API call
@@ -3306,41 +3389,45 @@ EOT;
             ]
         ];
 
-        // Loop over api versions to ensure maximum compatibility and avoid regional/key 404 errors
+        // Loop over candidate models and API versions to ensure maximum compatibility and avoid regional/key 404 errors
         $api_versions = [ 'v1', 'v1beta' ];
         $response = null;
         $code = 404;
         $body = '';
         $last_error_message = '';
+        $success = false;
 
-        foreach ( $api_versions as $ver ) {
-            $url = "https://generativelanguage.googleapis.com/{$ver}/models/{$real_model}:generateContent?key=" . urlencode( $api_key );
+        foreach ( $models_to_try as $candidate_model ) {
+            foreach ( $api_versions as $ver ) {
+                $url = "https://generativelanguage.googleapis.com/{$ver}/models/{$candidate_model}:generateContent?key=" . urlencode( $api_key );
 
-            // Send POST request using native WordPress HTTP API
-            $response = wp_remote_post( $url, [
-                'timeout'   => 45, // Generous 45-second timeout for long rewrites
-                'sslverify' => false,
-                'headers'   => [
-                    'Content-Type' => 'application/json'
-                ],
-                'body'      => wp_json_encode( $payload )
-            ] );
+                // Send POST request using native WordPress HTTP API
+                $response = wp_remote_post( $url, [
+                    'timeout'   => 45, // Generous 45-second timeout for long rewrites
+                    'sslverify' => false,
+                    'headers'   => [
+                        'Content-Type' => 'application/json'
+                    ],
+                    'body'      => wp_json_encode( $payload )
+                ] );
 
-            if ( is_wp_error( $response ) ) {
-                $last_error_message = $response->get_error_message();
-                continue;
-            }
+                if ( is_wp_error( $response ) ) {
+                    $last_error_message = $response->get_error_message();
+                    continue;
+                }
 
-            $code = wp_remote_retrieve_response_code( $response );
-            $body = wp_remote_retrieve_body( $response );
+                $code = wp_remote_retrieve_response_code( $response );
+                $body = wp_remote_retrieve_body( $response );
 
-            if ( $code === 200 ) {
-                break; // Found working version!
-            } else {
-                if ( ! empty( $body ) ) {
-                    $parsed_err = json_decode( $body, true );
-                    if ( isset( $parsed_err['error']['message'] ) ) {
-                        $last_error_message = $parsed_err['error']['message'];
+                if ( $code === 200 ) {
+                    $success = true;
+                    break 2; // Found working model and version combination!
+                } else {
+                    if ( ! empty( $body ) ) {
+                        $parsed_err = json_decode( $body, true );
+                        if ( isset( $parsed_err['error']['message'] ) ) {
+                            $last_error_message = $parsed_err['error']['message'] . " (Model: {$candidate_model}, Endpoint: {$ver})";
+                        }
                     }
                 }
             }
