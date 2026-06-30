@@ -1,0 +1,8 @@
+{
+  "name": "WP NewsMaster",
+  "description": "An interactive development dashboard and simulation sandbox for the AI News Auto Publisher WordPress plugin, with code explorers, live RSS feed processing, Gemini translation, and ZIP export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

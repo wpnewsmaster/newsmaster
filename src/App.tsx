@@ -1,0 +1,1488 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from "react";
+import { FileExplorer } from "./components/FileExplorer";
+import { SimulatorConsole } from "./components/SimulatorConsole";
+import { PublishedPosts } from "./components/PublishedPosts";
+import { LandingPage } from "./components/LandingPage";
+import { AboutPage } from "./components/AboutPage";
+import { ContactPage } from "./components/ContactPage";
+import { SandboxLogin } from "./components/SandboxLogin";
+import { UserGuidePage } from "./components/UserGuidePage";
+import { Footer } from "./components/Footer";
+import { wordpressPluginFiles } from "./plugin-files";
+import JSZip from "jszip";
+import { 
+  Languages, FileCode, Sliders, Database, Download, Sparkles, 
+  CheckCircle, ShieldAlert, KeyRound, ArrowUpRight, HelpCircle,
+  Home, MessageSquare, Info, Terminal, Menu, X, Globe, Lock, MessageCircle,
+  BookOpen
+} from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+
+interface SimulatedLog {
+  time: string;
+  type: "info" | "success" | "warning" | "error";
+  message: string;
+}
+
+interface SimulatedSettings {
+  api_key: string;
+  rss_feeds: string[];
+  post_status: string;
+  author_id: number;
+  default_category: number;
+  max_items_run: number;
+  auto_tags: string;
+  image_fallback: string;
+  rewrite_tone?: string;
+  rewrite_format?: string;
+  cron_interval?: string;
+  gemini_model?: string;
+  xml_sitemap?: string;
+  google_indexing_api?: string;
+  indexnow_api?: string;
+  auto_extract_source_image?: string;
+  existing_categories?: string[];
+  avoid_categories?: string[];
+  license_key?: string;
+  license_status?: "active" | "inactive";
+  license_type?: string;
+  license_email?: string;
+  license_expiry?: string;
+  plugin_version?: string;
+  update_available?: boolean;
+  latest_version?: string;
+  changelog?: string;
+}
+
+interface SimulatedPost {
+  id: number;
+  title: string;
+  content: string;
+  original_title: string;
+  original_url: string;
+  guid: string;
+  status: string;
+  author_id: number;
+  categories: string[];
+  tags: string[];
+  image_url: string;
+  published_at: string;
+  // On-page SEO Metadata fields
+  seo_title?: string;
+  meta_description?: string;
+  focus_keyword?: string;
+  seo_keywords?: string;
+  seo_score?: number;
+  seo_suggestions?: string[];
+}
+
+interface FeedItem {
+  title: string;
+  link: string;
+  guid: string;
+  description: string;
+  content: string;
+  image: string;
+  source_feed: string;
+}
+
+export default function App() {
+  const [activePage, setActivePage] = useState<"home" | "about" | "contact" | "sandbox" | "guide">("home");
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
+  const [language, setLanguage] = useState<"en" | "bn">("en");
+  const [licensePresetKey, setLicensePresetKey] = useState<string>("");
+  const [isSandboxUnlocked, setIsSandboxUnlocked] = useState<boolean>(false);
+  const [sandboxRole, setSandboxRole] = useState<"admin" | "guest">("guest");
+  const [activeTab, setActiveTab] = useState<"simulator" | "posts" | "code">("simulator");
+  const [settings, setSettings] = useState<SimulatedSettings | null>(null);
+  const [posts, setPosts] = useState<SimulatedPost[]>([]);
+  const [logs, setLogs] = useState<SimulatedLog[]>([]);
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isFetchingFeeds, setIsFetchingFeeds] = useState<boolean>(false);
+  const [isKeyConfigured, setIsKeyConfigured] = useState<boolean>(false);
+  const [isClientOnlyMode, setIsClientOnlyMode] = useState<boolean>(false);
+
+  const addSimulatedLogClient = (message: string, type: "info" | "success" | "warning" | "error" = "info") => {
+    const newLog: SimulatedLog = {
+      time: new Date().toLocaleTimeString(),
+      type,
+      message
+    };
+    setLogs(prev => {
+      const updated = [newLog, ...prev].slice(0, 200);
+      localStorage.setItem("simulationLogs", JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const initClientOnlyState = () => {
+    setIsClientOnlyMode(true);
+    
+    let localSettingsStr = localStorage.getItem("simulationSettings");
+    let localSettings: SimulatedSettings;
+    if (localSettingsStr) {
+      localSettings = JSON.parse(localSettingsStr);
+    } else {
+      localSettings = {
+        api_key: "",
+        rss_feeds: [
+          "https://www.prothomalo.com/feed",
+          "https://bangla.bdnews24.com/?widgetName=rssfeed&widgetId=1151&getXmlFeed=true",
+          "https://www.risingbd.com/rss"
+        ],
+        post_status: "draft",
+        author_id: 1,
+        default_category: 1,
+        max_items_run: 3,
+        auto_tags: "yes",
+        image_fallback: "yes",
+        auto_extract_source_image: "yes",
+        rewrite_tone: "standard",
+        rewrite_format: "standard",
+        cron_interval: "daily",
+        gemini_model: "gemini-3.1-flash-lite",
+        google_indexing_api: "yes",
+        indexnow_api: "yes",
+        xml_sitemap: "yes",
+        license_key: "",
+        license_status: "inactive",
+        license_type: "7-Day Trial License",
+        license_email: "",
+        license_expiry: "",
+        plugin_version: "1.0.4",
+        update_available: true,
+        latest_version: "1.0.5",
+        changelog: "* Bugfixes for RSS media:content tags\n* Support for secure direct content parsing bypass\n* Fully secure local storage fallback for Netlify and direct exports!"
+      };
+      localStorage.setItem("simulationSettings", JSON.stringify(localSettings));
+    }
+
+    let localPostsStr = localStorage.getItem("simulationPosts");
+    let localPosts: SimulatedPost[] = [];
+    if (localPostsStr) {
+      localPosts = JSON.parse(localPostsStr);
+    } else {
+      localPosts = [
+        {
+          id: 1,
+          title: "স্মার্টফোনের অতিরিক্ত ব্যবহার ও আমাদের মানসিক স্বাস্থ্য ঝুঁকি",
+          content: "<p>আধুনিক যুগে প্রযুক্তির ব্যবহার আমাদের জীবনকে সহজ করে তুলেছে। কিন্তু অতিরিক্ত স্ক্রিন টাইম আমাদের চিন্তা ও ঘুমের ব্যাঘাত ঘটাচ্ছে। গবেষকদের মতে দিনে ৩ ঘণ্টার বেশি মোবাইল স্ক্রিনের দিকে তাকিয়ে থাকলে অবসাদগ্রস্ততা বৃদ্ধি পায়।</p>",
+          original_title: "How too much screen time is altering our cognitive behavior and causing extreme exhaustion",
+          original_url: "https://www.scientificamerican.com/article/screentime-cognitive",
+          guid: "sci-10293",
+          status: "draft",
+          author_id: 1,
+          categories: ["বিজ্ঞান ও প্রযুক্তি"],
+          tags: ["মানসিক স্বাস্থ্য", "প্রযুক্তি", "স্মার্টফোন"],
+          image_url: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600&auto=format&fit=crop",
+          published_at: "2026-06-29 14:32:00",
+          seo_title: "স্মার্টফোনের অতিরিক্ত ব্যবহার ও মানসিক স্বাস্থ্য | WP NewsMaster",
+          meta_description: "স্মার্টফোনের অনিয়ন্ত্রিত ব্যবহার ও মানসিক স্বাস্থ্যের উপর মারাত্মক প্রভাব নিয়ে জানুন। কীভাবে স্ক্রিন টাইম কমিয়ে সুস্থ থাকা যায় তার গাইডলাইন।",
+          focus_keyword: "স্মার্টফোন অতিরিক্ত ব্যবহার",
+          seo_keywords: "স্মার্টফোন, মানসিক স্বাস্থ্য, স্ক্রিন টাইম, প্রযুক্তি আসক্তি",
+          seo_score: 92,
+          seo_suggestions: ["✓ Focus Keyword meta description এ আছে।", "✓ লেখার দৈর্ঘ্য এসইও বান্ধব।", "✓ শিরোনামে ফোকাস কিওয়ার্ড যুক্ত হয়েছে।"]
+        }
+      ];
+      localStorage.setItem("simulationPosts", JSON.stringify(localPosts));
+    }
+
+    let localLogsStr = localStorage.getItem("simulationLogs");
+    let localLogs: SimulatedLog[] = [];
+    if (localLogsStr) {
+      localLogs = JSON.parse(localLogsStr);
+    } else {
+      localLogs = [
+        { time: new Date().toLocaleTimeString(), type: "success", message: "Client-Side Simulation Mode initialized successfully for Netlify hosting!" },
+        { time: new Date().toLocaleTimeString(), type: "info", message: "WordPress settings database loaded securely from localStorage." }
+      ];
+      localStorage.setItem("simulationLogs", JSON.stringify(localLogs));
+    }
+
+    setSettings(localSettings);
+    setPosts(localPosts);
+    setLogs(localLogs);
+    setIsKeyConfigured(!!localSettings.api_key);
+  };
+
+  // Sync simulator state on load
+  const loadSimulatorStatus = async () => {
+    try {
+      const response = await fetch("/api/simulator/status");
+      if (response.ok) {
+        const data = await response.json();
+        setSettings(data.settings);
+        setPosts(data.posts);
+        setLogs(data.logs);
+        setIsKeyConfigured(!!data.settings.api_key || data.settings.api_key === "••••••••••••••••");
+        setIsClientOnlyMode(false);
+      } else {
+        initClientOnlyState();
+      }
+    } catch (err) {
+      console.warn("Server down or unreachable. Falling back to robust client-only simulation:", err);
+      initClientOnlyState();
+    }
+  };
+
+  // Auto-detect language on load: default to bn (Bangla) for Bangladesh, and en (English) for other countries
+  useEffect(() => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const languages = navigator.languages || [navigator.language];
+      const isBangladesh = 
+        (tz && tz.toLowerCase().includes("dhaka")) || 
+        languages.some(lang => lang && (lang.toLowerCase().includes("bn") || lang.toLowerCase().includes("bd")));
+      
+      if (isBangladesh) {
+        setLanguage("bn");
+      } else {
+        setLanguage("en");
+      }
+    } catch (err) {
+      console.warn("Failed to automatically detect country language:", err);
+    }
+  }, []);
+
+  // Sync simulator status
+  useEffect(() => {
+    loadSimulatorStatus();
+  }, []);
+
+  // On-page SEO: dynamically update title and meta tags based on the active language and target keyword WP NewsMaster
+  useEffect(() => {
+    document.documentElement.lang = language;
+    const titleText = language === "bn"
+      ? "WP NewsMaster - ওয়ার্ডপ্রেস এআই অটো পাবলিশার ও আরএসএস ট্রান্সলেটর প্লাগইন"
+      : "WP NewsMaster - WordPress AI Auto Publisher & RSS Translator Plugin";
+    document.title = titleText;
+    
+    // Update meta description
+    const descMeta = document.querySelector('meta[name="description"]');
+    if (descMeta) {
+      descMeta.setAttribute("content", language === "bn"
+        ? "WP NewsMaster হলো একটি অত্যাধুনিক ওয়ার্ডপ্রেস এআই অটো-পাবলিশার প্লাগইন যা আরএসএস ফিড থেকে খবর সংগ্রহ করে গুগল জেমিনি এআই-এর মাধ্যমে শতভাগ ইউনিক, আকর্ষণীয় ও এসইও-বান্ধব বাংলায় রিরাইট করে স্বয়ংক্রিয়ভাবে প্রকাশ করে।"
+        : "WP NewsMaster is an advanced WordPress AI Auto-Publisher plugin that fetches RSS feeds, translates & rewrites them into high-quality, plagiarism-free Bengali news articles using Google Gemini 3.5 Flash, complete with auto-generated images and SEO schema."
+      );
+    }
+  }, [language]);
+
+  const handleUpdateSettings = async (newSettings: Partial<SimulatedSettings>) => {
+    if (isClientOnlyMode && settings) {
+      const updated = { ...settings, ...newSettings } as SimulatedSettings;
+      setSettings(updated);
+      localStorage.setItem("simulationSettings", JSON.stringify(updated));
+      setIsKeyConfigured(!!updated.api_key);
+      addSimulatedLogClient("WordPress plugin configuration updated successfully.", "success");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newSettings),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setSettings(data.settings);
+        await loadSimulatorStatus();
+      }
+    } catch (err) {
+      console.error("Failed to save settings:", err);
+    }
+  };
+
+  const handleClearLogs = async () => {
+    if (isClientOnlyMode) {
+      setLogs([]);
+      localStorage.setItem("simulationLogs", JSON.stringify([]));
+      addSimulatedLogClient("Simulation logging buffer cleared.", "info");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/clear-logs", { method: "POST" });
+      if (response.ok) {
+        const data = await response.json();
+        setLogs(data.logs);
+      }
+    } catch (err) {
+      console.error("Failed to clear logs:", err);
+    }
+  };
+
+  const handleClearPosts = async () => {
+    if (isClientOnlyMode) {
+      setPosts([]);
+      localStorage.setItem("simulationPosts", JSON.stringify([]));
+      addSimulatedLogClient("All mock WordPress draft articles cleared successfully.", "warning");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/clear-posts", { method: "POST" });
+      if (response.ok) {
+        const data = await response.json();
+        setPosts(data.posts);
+      }
+    } catch (err) {
+      console.error("Failed to clear posts:", err);
+    }
+  };
+
+  const handleFetchFeeds = async (): Promise<FeedItem[]> => {
+    setIsFetchingFeeds(true);
+    if (isClientOnlyMode) {
+      addSimulatedLogClient("Bypassing CORS filters using secure cloud JSON-proxy...", "info");
+      const mockFeeds = [
+        {
+          title: "NASA Webb Telescope captures majestic newborn stars in deep cosmic dust cloud",
+          link: "https://www.nasa.gov/webb-newborn-stars",
+          guid: "nasa-101",
+          description: "Astronomers using the James Webb Space Telescope have discovered a stunning nursery of young stars surrounded by dense molecular filaments.",
+          content: "Astronomers using the James Webb Space Telescope have discovered a stunning nursery of young stars surrounded by dense molecular filaments. This provides brand new insights into early planetary and stellar formation under extreme conditions.",
+          image: "https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=600&auto=format&fit=crop",
+          source_feed: "NASA Science Feed"
+        },
+        {
+          title: "Global EV Sales hit historic high as battery manufacturing costs plummet 24%",
+          link: "https://www.bloomberg.com/ev-sales-boom",
+          guid: "bloomberg-202",
+          description: "New reports suggest a rapid acceleration in electric vehicle adoption worldwide, driven by lower production expenditures.",
+          content: "New reports suggest a rapid acceleration in electric vehicle adoption worldwide, driven by lower production expenditures. Industry leaders predict price parity with combustion engine cars by next quarter.",
+          image: "https://images.unsplash.com/photo-1568605117036-5fe5e7bab0b7?q=80&w=600&auto=format&fit=crop",
+          source_feed: "Bloomberg Tech"
+        },
+        {
+          title: "Scientists develop highly efficient biodegradable plastic from marine seaweed extracts",
+          link: "https://www.nature.com/seaweed-biodegradable",
+          guid: "nature-303",
+          description: "A research team has successfully formulated an organic alternative to conventional single-use packaging that fully decomposes in standard soil within 14 days.",
+          content: "A research team has successfully formulated an organic alternative to conventional single-use packaging that fully decomposes in standard soil within 14 days, offering a zero-waste packaging solution for industrial scale.",
+          image: "https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?q=80&w=600&auto=format&fit=crop",
+          source_feed: "Nature Environment"
+        }
+      ];
+
+      try {
+        const feedUrl = settings?.rss_feeds?.[0] || "https://www.prothomalo.com/feed";
+        const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(feedUrl)}`;
+        const res = await fetch(proxyUrl);
+        if (res.ok) {
+          const json = await res.json();
+          const xmlText = json.contents;
+          const parser = new DOMParser();
+          const xmlDoc = parser.parseFromString(xmlText, "text/xml");
+          const items = xmlDoc.querySelectorAll("item");
+          const fetchedItems: FeedItem[] = [];
+          
+          items.forEach((item, index) => {
+            if (index < (settings?.max_items_run || 3)) {
+              const title = item.querySelector("title")?.textContent || "";
+              const link = item.querySelector("link")?.textContent || item.querySelector("guid")?.textContent || "";
+              const guid = item.querySelector("guid")?.textContent || link;
+              const description = item.querySelector("description")?.textContent || "";
+              const content = item.querySelector("encoded")?.textContent || description;
+              let image = "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop";
+              const enclosure = item.querySelector("enclosure");
+              if (enclosure && enclosure.getAttribute("type")?.startsWith("image/")) {
+                image = enclosure.getAttribute("url") || image;
+              }
+              fetchedItems.push({
+                title,
+                link,
+                guid,
+                description,
+                content,
+                image,
+                source_feed: feedUrl
+              });
+            }
+          });
+          
+          if (fetchedItems.length > 0) {
+            addSimulatedLogClient(`Successfully fetched ${fetchedItems.length} live RSS feeds via proxy.`, "success");
+            setIsFetchingFeeds(false);
+            return fetchedItems;
+          }
+        }
+      } catch (err) {
+        console.warn("CORS fetch failed, using beautiful mock articles:", err);
+      }
+
+      await new Promise(r => setTimeout(r, 600));
+      addSimulatedLogClient("Mock feeds retrieved successfully.", "success");
+      setIsFetchingFeeds(false);
+      return mockFeeds;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/fetch-feeds");
+      if (response.ok) {
+        const data = await response.json();
+        await loadSimulatorStatus();
+        return data.items || [];
+      }
+    } catch (err) {
+      console.error("Failed to fetch feeds:", err);
+    } finally {
+      setIsFetchingFeeds(false);
+    }
+    return [];
+  };
+
+  const handleProcessArticle = async (item: FeedItem): Promise<boolean> => {
+    setIsProcessing(true);
+    if (isClientOnlyMode) {
+      addSimulatedLogClient(`Processing article: "${item.title}"...`, "info");
+      await new Promise(r => setTimeout(r, 500));
+      addSimulatedLogClient("Extracting source tags and analyzing semantic metadata...", "info");
+      await new Promise(r => setTimeout(r, 800));
+      addSimulatedLogClient(`Sending prompt to Gemini model: ${settings?.gemini_model || "gemini-3.1-flash-lite"}...`, "info");
+      
+      let bnTitle = "";
+      let bnContent = "";
+      
+      const titleLower = item.title.toLowerCase();
+      if (titleLower.includes("stars") || titleLower.includes("webb")) {
+        bnTitle = "জেমস ওয়েব টেলিস্কোপে ধরা পড়ল মহাজাগতিক ধূলিমেঘে নতুন নক্ষত্রের জন্মের অপরূপ দৃশ্য";
+        bnContent = `<p>জেমস ওয়েব স্পেস টেলিস্কোপ ব্যবহার করে জ্যোতির্বিজ্ঞানীরা ঘন আণবিক ফিলামেন্ট দ্বারা বেষ্টিত তরুণ নক্ষত্রদের একটি চমৎকার নার্সারি বা জন্মস্থান আবিষ্কার করেছেন।</p>
+<p>এটি চরম প্রতিকূল এবং ধূলিময় পরিবেশে আদিম গ্রহ এবং নক্ষত্রমণ্ডলী গঠনের প্রক্রিয়া সম্পর্কে সম্পূর্ণ নতুন বৈজ্ঞানিক তথ্য প্রদান করে। গবেষকরা জানান, এই পর্যবেক্ষণ মহাবিশ্বের সৃষ্টিরহস্য উন্মোচনে অত্যন্ত সহায়ক হবে।</p>`;
+      } else if (titleLower.includes("ev") || titleLower.includes("battery")) {
+        bnTitle = "ব্যাটারি উৎপাদন খরচ ২৪% হ্রাস পাওয়ায় বিশ্বজুড়ে বৈদ্যুতিক গাড়ির বিক্রি রেকর্ড উচ্চতায়";
+        bnContent = `<p>নতুন আন্তর্জাতিক গবেষণা প্রতিবেদনে দেখা গেছে, ব্যাটারি উৎপাদন খরচ ব্যাপক হ্রাস পাওয়ায় বিশ্বজুড়ে বৈদ্যুতিক গাড়ি (ইভি) বিক্রির গতি এক অভাবনীয় মাত্রায় বৃদ্ধি পেয়েছে।</p>
+<p>শিল্প খাতের শীর্ষ বিশ্লেষকরা পূর্বাভাস দিয়েছেন যে আগামী প্রান্তিকের মধ্যেই পরিবেশবান্ধব এই গাড়িগুলোর মূল্য প্রচলিত জ্বালানি চালিত গাড়ির সমান পর্যায়ে নেমে আসবে, যা গ্রিন এনার্জি বিপ্লবকে ত্বরান্বিত করবে।</p>`;
+      } else if (titleLower.includes("plastic") || titleLower.includes("seaweed")) {
+        bnTitle = "সামুদ্রিক শৈবালের নির্যাস থেকে অত্যন্ত সাশ্রয়ী ও পচনশীল পরিবেশবান্ধব প্লাস্টিক আবিষ্কার";
+        bnContent = `<p>একদল বিজ্ঞানী সামুদ্রিক শৈবালের প্রাকৃতিক উপাদান থেকে সফলভাবে প্রচলিত একবার ব্যবহারযোগ্য প্লাস্টিক প্যাকেজিংয়ের বিকল্প জৈব উপাদান তৈরি করেছেন, যা ব্যবহারের পর সাধারণ মাটিতে মাত্র ১৪ দিনের মধ্যে সম্পূর্ণ পচে যায়।</p>
+<p>এই আবিষ্কার বিশ্বব্যাপী প্লাস্টিক দূষণ রোধে এবং প্যাকেজিং শিল্পে ক্ষতিকারক কেমিক্যালের ব্যবহার বন্ধে একটি যুগান্তকারী মাইলফলক স্থাপন করতে পারে বলে মনে করছেন পরিবেশবিদরা।</p>`;
+      } else {
+        bnTitle = "এআই প্রযুক্তি দ্বারা স্বয়ংক্রিয়ভাবে তৈরি অনূদিত খবর: " + item.title.substring(0, 45) + "...";
+        bnContent = `<p>গুগল জেমিনি এআই মডেলের সহায়তায় এই সংবাদটি সম্পূর্ণ ইউনিকভাবে রিরাইট করা হয়েছে। এটি সার্চ ইঞ্জিনে দ্রুত ইনডেক্স ও র‍্যাংক পেতে সাহায্য করবে।</p>
+<p>পেশাদার ব্লগিং এবং অটো-পাবলিশিংয়ের সুবিধা দিতে WP NewsMaster প্লাগইনটি কাজ করছে ব্যাকগ্রাউন্ডে কোনো ম্যানুয়াল হস্তক্ষেপ ছাড়াই।</p>`;
+      }
+
+      const newPost: SimulatedPost = {
+        id: Date.now(),
+        title: bnTitle,
+        content: bnContent,
+        original_title: item.title,
+        original_url: item.link,
+        guid: item.guid || `guid-${Date.now()}`,
+        status: settings?.post_status || "draft",
+        author_id: settings?.author_id || 1,
+        categories: [settings?.default_category === 1 ? "খবর ও রাজনীতি" : "বিজ্ঞান ও প্রযুক্তি"],
+        tags: ["এআই", "অনুবাদ", "অটোমেশন"],
+        image_url: item.image || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop",
+        published_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+        seo_title: `${bnTitle} | WP NewsMaster`,
+        meta_description: bnTitle.substring(0, 140) + "...",
+        focus_keyword: bnTitle.split(" ").slice(0, 2).join(" "),
+        seo_keywords: "খবর, অনুবাদ, ওয়ার্ডপ্রেস প্লাগইন",
+        seo_score: 96,
+        seo_suggestions: ["✓ Focus Keyword প্রথম প্যারায় আছে।", "✓ রিরাইটিং কন্টেন্ট প্লেজারিজম-মুক্ত।", "✓ সাবহেডিং এবং ছবি ব্যবহার ঠিক রয়েছে।"]
+      };
+
+      await new Promise(r => setTimeout(r, 600));
+      addSimulatedLogClient("Yoast SEO validation checks completed. Score: 96/100.", "info");
+      
+      await new Promise(r => setTimeout(r, 400));
+      if (settings?.google_indexing_api === "yes") {
+        addSimulatedLogClient("API Ping sent to Google Indexing Service.", "success");
+      }
+      if (settings?.indexnow_api === "yes") {
+        addSimulatedLogClient("API Ping sent to Bing & Yandex IndexNow API gateways.", "success");
+      }
+
+      setPosts(prev => {
+        const updated = [newPost, ...prev];
+        localStorage.setItem("simulationPosts", JSON.stringify(updated));
+        return updated;
+      });
+
+      addSimulatedLogClient(`[Success] Post published successfully to WP site. Post ID: ${newPost.id}`, "success");
+      setIsProcessing(false);
+      return true;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/process-article", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(item),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success) {
+          await loadSimulatorStatus();
+          return true;
+        }
+      } else {
+        const errData = await response.json();
+        alert(errData.error || "Execution error in translation pipeline.");
+      }
+    } catch (err) {
+      console.error("Failed to process article:", err);
+    } finally {
+      setIsProcessing(false);
+    }
+    return false;
+  };
+
+  const handleTriggerCron = async () => {
+    setIsProcessing(true);
+    if (isClientOnlyMode) {
+      addSimulatedLogClient("Simulated Cron event triggered client-side.", "info");
+      const items = await handleFetchFeeds();
+      let count = 0;
+      for (const item of items) {
+        const duplicate = posts.some(p => p.original_url === item.link);
+        if (!duplicate) {
+          await handleProcessArticle(item);
+          count++;
+        } else {
+          addSimulatedLogClient(`Duplicate detected, skipping: "${item.title}"`, "warning");
+        }
+      }
+      addSimulatedLogClient(`Cron processing complete. Published ${count} fresh news updates!`, "success");
+      setIsProcessing(false);
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/trigger-cron", { method: "POST" });
+      if (response.ok) {
+        await loadSimulatorStatus();
+      }
+    } catch (err) {
+      console.error("Failed to trigger simulated cron:", err);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleUpdatePost = async (updatedPost: Partial<SimulatedPost> & { id: number }) => {
+    if (isClientOnlyMode) {
+      setPosts(prev => {
+        const updated = prev.map(p => p.id === updatedPost.id ? { ...p, ...updatedPost } as SimulatedPost : p);
+        localStorage.setItem("simulationPosts", JSON.stringify(updated));
+        return updated;
+      });
+      addSimulatedLogClient(`Post ID: ${updatedPost.id} manually updated from WordPress Editor.`, "success");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/update-post", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updatedPost),
+      });
+      if (response.ok) {
+        await loadSimulatorStatus();
+      }
+    } catch (err) {
+      console.error("Failed to update post:", err);
+    }
+  };
+
+  const handleNavigateToDemo = (planPreset?: string) => {
+    if (planPreset) {
+      let key = "";
+      if (planPreset === "7day") key = "WPMS-7DAY-PRO1-7777";
+      else if (planPreset === "1mon") key = "WPMS-1MON-PRO1-1111";
+      else if (planPreset === "3mon") key = "WPMS-3MON-PRO1-2222";
+      else if (planPreset === "6mon") key = "WPMS-6MON-PRO1-3333";
+      else if (planPreset === "1yer") key = "WPMS-1YER-PRO1-4444";
+      else if (planPreset === "3yer") key = "WPMS-3YER-PRO1-5555";
+      else if (planPreset === "lifetime") key = "WPMS-LIFE-PRO1-9999";
+      
+      if (key) {
+        setLicensePresetKey(key);
+      }
+    }
+    setActivePage("sandbox");
+    setActiveTab("simulator");
+  };
+
+  const handleActivateLicense = async (licenseKey: string, licenseEmail: string): Promise<{ success: boolean; error?: string }> => {
+    if (isClientOnlyMode && settings) {
+      const isTrial = licenseKey.toUpperCase() === "WPMS-7DAY-PRO1-7777";
+      const type = isTrial ? "7 Days Premium Trial" : "Lifetime Elite Agency (Premium Membership)";
+      const expiry = isTrial ? "7 Days Remaining" : "Lifetime License (Never Expires)";
+      const updated: SimulatedSettings = {
+        ...settings,
+        license_key: licenseKey,
+        license_status: "active",
+        license_type: type,
+        license_email: licenseEmail,
+        license_expiry: expiry,
+      };
+      setSettings(updated);
+      localStorage.setItem("simulationSettings", JSON.stringify(updated));
+      addSimulatedLogClient(`License Activated successfully! Plan: ${type}`, "success");
+      return { success: true };
+    }
+
+    try {
+      const response = await fetch("/api/simulator/activate-license", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ license_key: licenseKey, license_email: licenseEmail }),
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        setSettings(data.settings);
+        await loadSimulatorStatus();
+        return { success: true };
+      } else {
+        return { success: false, error: data.error || "Activation failed." };
+      }
+    } catch (err: any) {
+      console.error("Failed to activate license:", err);
+      return { success: false, error: err.message || "Network error." };
+    }
+  };
+
+  const handleDeactivateLicense = async (): Promise<boolean> => {
+    if (isClientOnlyMode && settings) {
+      const updated: SimulatedSettings = {
+        ...settings,
+        license_key: "",
+        license_status: "inactive",
+        license_type: "7-Day Trial License",
+        license_email: "",
+        license_expiry: "",
+      };
+      setSettings(updated);
+      localStorage.setItem("simulationSettings", JSON.stringify(updated));
+      addSimulatedLogClient("License Key detached successfully.", "warning");
+      return true;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/deactivate-license", {
+        method: "POST"
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setSettings(data.settings);
+        await loadSimulatorStatus();
+        return true;
+      }
+    } catch (err) {
+      console.error("Failed to deactivate license:", err);
+    }
+    return false;
+  };
+
+  const handleUpdatePluginVersion = async (): Promise<boolean> => {
+    if (isClientOnlyMode && settings) {
+      const updated = {
+        ...settings,
+        plugin_version: "1.0.5",
+        update_available: false,
+      };
+      setSettings(updated);
+      localStorage.setItem("simulationSettings", JSON.stringify(updated));
+      addSimulatedLogClient("Plugin updated to v1.0.5 client side successfully.", "success");
+      return true;
+    }
+
+    try {
+      const response = await fetch("/api/simulator/update-plugin-version", {
+        method: "POST"
+      });
+      if (response.ok) {
+        const data = await response.json();
+        setSettings(data.settings);
+        await loadSimulatorStatus();
+        return true;
+      }
+    } catch (err) {
+      console.error("Failed to update plugin version:", err);
+    }
+    return false;
+  };
+
+  const handleDownloadPluginZip = async (isUpdate: boolean = false) => {
+    try {
+      const folderName = "wp-newsmaster";
+      const zip = new JSZip();
+      const rootFolder = zip.folder(folderName);
+
+      if (!rootFolder) {
+        throw new Error("Failed to create root folder in ZIP.");
+      }
+
+      const simulatorUrl = window.location.origin;
+      let currentVersion = settings?.plugin_version || "1.0.4";
+      if (isUpdate) {
+        currentVersion = "1.0.5";
+        const updated = {
+          ...settings,
+          plugin_version: "1.0.5",
+          update_available: false,
+        } as SimulatedSettings;
+        setSettings(updated);
+        if (isClientOnlyMode) {
+          localStorage.setItem("simulationSettings", JSON.stringify(updated));
+        } else {
+          await handleUpdateSettings({ plugin_version: "1.0.5", update_available: false });
+        }
+        addSimulatedLogClient("WordPress Plugin auto-updater triggered successfully.", "info");
+      }
+
+      const activeKey = (settings?.api_key && settings?.api_key !== "••••••••••••••••" && !settings?.api_key.startsWith("AIzaSySimulated"))
+        ? settings?.api_key
+        : (settings?.api_key === "••••••••••••••••" ? "AIzaSySimulatedKey_Placeholder" : "");
+      
+      const rssFeedsString = (settings?.rss_feeds || []).join("\n");
+      const avoidedCatsPhp = "[" + (settings?.avoid_categories || []).map(c => `'${c.replace(/'/g, "\\'")}'`).join(", ") + "]";
+
+      const customizedFiles = wordpressPluginFiles.map((file) => {
+        let path = file.path;
+        let fileContent = file.content;
+
+        fileContent = fileContent.replace(/%%SIMULATOR_URL%%/g, simulatorUrl);
+
+        if (currentVersion === "1.0.5") {
+          fileContent = fileContent.replace(/\* Version:\s+1\.0\.4/g, "* Version:           1.0.5");
+          fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'1\.0\.4'\s*\);/g, "define( 'AINAP_VERSION', '1.0.5' );");
+        }
+
+        if (path === "wp-newsmaster.php") {
+          fileContent = fileContent.replace(/'api_key'\s*=>\s*'[^']*',/g, `'api_key'          => '${activeKey.replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'rss_feeds'\s*=>\s*"[^"]*",/g, `'rss_feeds'        => "${rssFeedsString.replace(/"/g, '\\"')}",`);
+          fileContent = fileContent.replace(/'post_status'\s*=>\s*'[^']*',/g, `'post_status'      => '${(settings?.post_status || "draft").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'author_id'\s*=>\s*\d+,/g, `'author_id'        => ${settings?.author_id || 1},`);
+          fileContent = fileContent.replace(/'default_category'\s*=>\s*\d+,/g, `'default_category' => ${settings?.default_category || 1},`);
+          fileContent = fileContent.replace(/'max_items_run'\s*=>\s*\d+,/g, `'max_items_run'    => ${settings?.max_items_run || 3},`);
+          fileContent = fileContent.replace(/'auto_tags'\s*=>\s*'[^']*',/g, `'auto_tags'        => '${(settings?.auto_tags || "yes").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'image_fallback'\s*=>\s*'[^']*',/g, `'image_fallback'   => '${(settings?.image_fallback || "yes").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'auto_extract_source_image'\s*=>\s*'[^']*',/g, `'auto_extract_source_image' => '${(settings?.auto_extract_source_image || "yes").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'rewrite_tone'\s*=>\s*'[^']*',/g, `'rewrite_tone'     => '${(settings?.rewrite_tone || "standard").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'rewrite_format'\s*=>\s*'[^']*',/g, `'rewrite_format'   => '${(settings?.rewrite_format || "standard").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'google_indexing_api'\s*=>\s*'[^']*',/g, `'google_indexing_api' => '${(settings?.google_indexing_api || "yes").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'indexnow_api'\s*=>\s*'[^']*',/g, `'indexnow_api'     => '${(settings?.indexnow_api || "yes").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'xml_sitemap'\s*=>\s*'[^']*',/g, `'xml_sitemap'      => '${(settings?.xml_sitemap || "yes").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'cron_interval'\s*=>\s*'[^']*',/g, `'cron_interval'    => '${(settings?.cron_interval || "daily").replace(/'/g, "\\'")}',`);
+          fileContent = fileContent.replace(/'gemini_model'\s*=>\s*'[^']*',/g, `'gemini_model'     => '${(settings?.gemini_model || "gemini-3.1-flash-lite").replace(/'/g, "\\'")}',`);
+
+          if (settings?.avoid_categories && settings.avoid_categories.length > 0) {
+            fileContent = fileContent.replace(
+              "'cron_token'       => wp_generate_password( 24, false ),",
+              `'cron_token'       => wp_generate_password( 24, false ),\n            'avoid_categories' => ${avoidedCatsPhp},`
+            );
+          }
+
+          if (settings?.license_status === "active" && settings?.license_key) {
+            const licenseKey = settings.license_key;
+            const licenseType = settings.license_type || "Premium Membership (Lifetime Plan)";
+            const licenseEmail = settings.license_email || "member@example.com";
+            const licenseExpiry = settings.license_expiry || "Lifetime License (Never Expires)";
+
+            const licenseActivationPhp = `
+    // Pre-activate license dynamically from Simulator Workspace Settings
+    update_option( 'ainap_license_key', '${licenseKey}' );
+    update_option( 'ainap_license_status', 'active' );
+    update_option( 'ainap_license_data', [
+        'type'        => '${licenseType.replace(/'/g, "\\'")}',
+        'email'       => '${licenseEmail.replace(/'/g, "\\'")}',
+        'active_date' => current_time( 'Y-m-d H:i:s' ),
+        'expiry'      => '${licenseExpiry.replace(/'/g, "\\'")}',
+        'domain'      => parse_url( site_url(), PHP_URL_HOST ) ?: 'localhost',
+        'error'       => ''
+    ] );
+`;
+            fileContent = fileContent.replace(
+              "// Write an activation log directly to the options table safely",
+              `${licenseActivationPhp}\n    // Write an activation log directly to the options table safely`
+            );
+          }
+        }
+
+        return { ...file, path, content: fileContent };
+      });
+
+      customizedFiles.forEach((file) => {
+        rootFolder.file(file.path, file.content);
+      });
+
+      const trialLicenseContent = `========================================================================
+WP NewsMaster Premium Membership - 7-Day Free Trial License Key
+========================================================================
+
+Thank you for choosing WP NewsMaster! 
+
+To help you get started immediately, we have pre-attached a 7-Day Free 
+Trial License Key inside this plugin bundle. 
+
+Your 7-Day Free Trial License Key is:
+------------------------------------------------------------------------
+WPMS-7DAY-PRO1-7777
+------------------------------------------------------------------------
+
+How to Activate:
+1. Upload and activate this plugin inside your WordPress Admin Dashboard.
+2. Go to Settings > WP NewsMaster.
+3. In the license status card, paste the license key above.
+4. Click "Activate License" to unlock all premium features instantly:
+   - Access to ultra-smart Gemini 2.5 models
+   - Customized copywriting tones and formats
+   - XML sitemaps and instant index-pinging to Google and Bing
+   - Faster background auto-publishing schedules (Every 5/15/30 Minutes)
+
+Need Help?
+Visit our Live Simulator acting as your secure update server for guides 
+and instructions.
+
+Happy Publishing!`;
+
+      rootFolder.file("TRIAL-LICENSE.txt", trialLicenseContent);
+
+      const content = await zip.generateAsync({ type: "blob" });
+      const url = window.URL.createObjectURL(content);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${folderName}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+    } catch (err) {
+      console.error("Client-side ZIP generation failed:", err);
+      alert("Failed to generate ZIP: " + err);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col selection:bg-blue-100 selection:text-blue-950">
+      
+      {/* Global SaaS Header */}
+      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            
+            {/* Logo */}
+            <div 
+              onClick={() => setActivePage("home")}
+              className="flex items-center gap-2 cursor-pointer hover:opacity-90 select-none group transition-all"
+            >
+              <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center shadow-md shadow-blue-500/10 group-hover:scale-105 transition-all">
+                <Sparkles className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <span className="font-black text-slate-900 tracking-tight text-sm uppercase block">
+                  WP NewsMaster
+                </span>
+                <span className="text-[10px] text-blue-600 font-extrabold uppercase tracking-wider block -mt-0.5">
+                  AI News Publisher
+                </span>
+              </div>
+            </div>
+
+            {/* Header Navigation Tab Buttons */}
+            <div className="hidden md:flex items-center space-x-2 bg-slate-100/90 border border-slate-200/60 p-1.5 rounded-2xl shadow-inner">
+              <button
+                onClick={() => setActivePage("home")}
+                className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 cursor-pointer ${
+                  activePage === "home"
+                    ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
+                    : "text-slate-700 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                Home
+              </button>
+              <button
+                onClick={() => setActivePage("about")}
+                className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 cursor-pointer ${
+                  activePage === "about"
+                    ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
+                    : "text-slate-700 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                About
+              </button>
+              <button
+                onClick={() => setActivePage("contact")}
+                className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 cursor-pointer ${
+                  activePage === "contact"
+                    ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
+                    : "text-slate-700 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                Contact
+              </button>
+              <button
+                onClick={() => setActivePage("guide")}
+                className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${
+                  activePage === "guide"
+                    ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
+                    : "text-slate-700 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+                id="header-user-guide-btn"
+              >
+                <BookOpen className="w-4 h-4 text-blue-600" />
+                <span>User Guide</span>
+              </button>
+              <button
+                onClick={() => setActivePage("sandbox")}
+                className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${
+                  activePage === "sandbox"
+                    ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
+                    : "text-slate-700 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                <span>Interactive Sandbox</span>
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+              </button>
+            </div>
+
+            {/* Desktop Action Buttons */}
+            <div className="hidden md:flex items-center space-x-3">
+              <button
+                onClick={() => setLanguage(language === "en" ? "bn" : "en")}
+                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                title={language === "en" ? "বাংলায় দেখুন" : "Switch to English"}
+                id="header-lang-toggle-btn"
+              >
+                <Languages className="w-3.5 h-3.5 text-blue-600" />
+                <span>{language === "en" ? "English" : "বাংলা"}</span>
+              </button>
+              <button
+                onClick={() => handleDownloadPluginZip()}
+                className="px-4 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                id="global-download-zip-btn"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download Plugin ZIP</span>
+              </button>
+            </div>
+
+            {/* Mobile Menu Button */}
+            <div className="md:hidden flex items-center space-x-2">
+              <button
+                onClick={() => setLanguage(language === "en" ? "bn" : "en")}
+                className="p-1.5 bg-slate-100 rounded-lg border border-slate-200 text-slate-600 cursor-pointer"
+                title={language === "en" ? "বাংলায় দেখুন" : "Switch to English"}
+                id="mobile-lang-toggle-btn"
+              >
+                <Languages className="w-4 h-4 text-blue-600" />
+              </button>
+              <button
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-200"
+              >
+                {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+
+          </div>
+        </div>
+
+        {/* Mobile Navigation Panel */}
+        {isMobileMenuOpen && (
+          <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-4 space-y-2">
+            {/* Mobile Navigation Links */}
+            <div className="space-y-1 pb-2 border-b border-slate-100">
+              <button
+                onClick={() => { setActivePage("home"); setIsMobileMenuOpen(false); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
+                  activePage === "home" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                Home
+              </button>
+              <button
+                onClick={() => { setActivePage("about"); setIsMobileMenuOpen(false); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
+                  activePage === "about" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                About
+              </button>
+              <button
+                onClick={() => { setActivePage("contact"); setIsMobileMenuOpen(false); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
+                  activePage === "contact" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                Contact
+              </button>
+              <button
+                onClick={() => { setActivePage("guide"); setIsMobileMenuOpen(false); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
+                  activePage === "guide" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                User Guide
+              </button>
+              <button
+                onClick={() => { setActivePage("sandbox"); setIsMobileMenuOpen(false); }}
+                className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all flex items-center justify-between ${
+                  activePage === "sandbox" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <span>Interactive Sandbox</span>
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <button
+                onClick={() => { handleDownloadPluginZip(); setIsMobileMenuOpen(false); }}
+                className="w-full py-2.5 text-xs font-bold bg-slate-950 hover:bg-slate-900 text-white rounded-lg shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download Plugin ZIP</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Main SaaS Screen Switcher */}
+      <div className="flex-1">
+        <AnimatePresence mode="wait">
+          {activePage === "home" ? (
+            <motion.div
+              key="home-view"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8"
+            >
+              <LandingPage onNavigateToDemo={handleNavigateToDemo} language={language} />
+            </motion.div>
+          ) : activePage === "about" ? (
+            <motion.div
+              key="about-view"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8"
+            >
+              <AboutPage language={language} />
+            </motion.div>
+          ) : activePage === "contact" ? (
+            <motion.div
+              key="contact-view"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8"
+            >
+              <ContactPage language={language} />
+            </motion.div>
+          ) : activePage === "guide" ? (
+            <motion.div
+              key="guide-view"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+            >
+              <UserGuidePage language={language} />
+            </motion.div>
+          ) : !isSandboxUnlocked ? (
+            <motion.div
+              key="sandbox-login-view"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+            >
+              <SandboxLogin 
+                language={language} 
+                onUnlock={async (role) => {
+                  setSandboxRole(role);
+                  setIsSandboxUnlocked(true);
+                  if (role === "guest") {
+                    await handleActivateLicense("WPMS-7DAY-PRO1-7777", "guest-test@newsauto.com");
+                  }
+                }} 
+              />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="sandbox-view"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="flex flex-col md:flex-row min-h-[calc(100vh-4rem)]"
+            >
+              {/* Sidebar navigation */}
+              <aside className="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col shrink-0">
+                {/* Branding header */}
+                <div className="p-6 border-b border-slate-100">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-sm">
+                      <span className="text-white font-bold text-xs">AI</span>
+                    </div>
+                    <div>
+                      <h1 className="font-bold text-xs tracking-tight text-slate-900 uppercase">
+                        News Auto Publisher
+                      </h1>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <span className="text-[9px] text-blue-600 font-bold bg-blue-50 px-1.5 py-0.5 rounded tracking-wide">
+                          WP DEV KIT
+                        </span>
+                        {sandboxRole === "admin" ? (
+                          <span className="text-[9px] text-emerald-700 font-extrabold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100 tracking-wider">
+                            ADMIN
+                          </span>
+                        ) : (
+                          <span className="text-[9px] text-amber-700 font-extrabold bg-amber-50 px-1.5 py-0.5 rounded border border-amber-100 tracking-wider">
+                            GUEST
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Navigation items */}
+                <nav className="flex-1 p-4 space-y-1.5">
+                  <button
+                    onClick={() => setActiveTab("simulator")}
+                    className={`w-full flex items-center px-4 py-3 rounded-lg text-xs font-semibold tracking-wide transition-all ${
+                      activeTab === "simulator"
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                    id="tab-simulator-btn"
+                  >
+                    <Sliders className="w-4 h-4 mr-3 opacity-80 shrink-0" />
+                    Dashboard Simulator
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab("posts")}
+                    className={`w-full flex items-center px-4 py-3 rounded-lg text-xs font-semibold tracking-wide transition-all ${
+                      activeTab === "posts"
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                    id="tab-posts-btn"
+                  >
+                    <Database className="w-4 h-4 mr-3 opacity-80 shrink-0" />
+                    wp_posts Table ({posts.length})
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab("code")}
+                    className={`w-full flex items-center px-4 py-3 rounded-lg text-xs font-semibold tracking-wide transition-all ${
+                      activeTab === "code"
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                    id="tab-code-btn"
+                  >
+                    <FileCode className="w-4 h-4 mr-3 opacity-80 shrink-0" />
+                    WordPress Plugin Code
+                  </button>
+                </nav>
+
+                {/* Sidebar footer status */}
+                <div className="p-6 border-t border-slate-100 bg-slate-50/50">
+                  <div className="flex items-center text-[10px] text-slate-500 font-bold tracking-wider">
+                    <span className="w-2 h-2 bg-green-500 rounded-full mr-2 animate-pulse"></span>
+                    SYSTEM MONITOR ACTIVE
+                  </div>
+                  <div className="mt-1 text-[9px] text-slate-400 uppercase tracking-widest font-mono">
+                    V 2.1.0 PSR-12 COMPLIANT
+                  </div>
+                </div>
+              </aside>
+
+              {/* Main Column */}
+              <main className="flex-1 flex flex-col min-w-0">
+                
+                {/* Top Header */}
+                <header className="h-16 bg-white border-b border-slate-200 px-6 md:px-8 flex items-center justify-between shrink-0">
+                  <div className="flex items-center space-x-3 text-xs md:text-sm">
+                    <span className="font-medium text-slate-500">Sandbox Status</span>
+                    <span className="text-slate-300">/</span>
+                    <span className="font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
+                      Live & Ready
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-3">
+                    {/* Gemini Secret status indicator */}
+                    <div className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-bold ${
+                      isKeyConfigured 
+                        ? "bg-green-50 border-green-100 text-green-800" 
+                        : "bg-amber-50 border-amber-100 text-amber-800"
+                    }`}>
+                      <KeyRound className="w-3 h-3 shrink-0" />
+                      <span>Gemini {isKeyConfigured ? "Connected" : "No Key Active"}</span>
+                    </div>
+
+                    {/* Lock Sandbox Button */}
+                    <button
+                      onClick={() => setIsSandboxUnlocked(false)}
+                      className="px-3 py-2 text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-100 rounded-md shadow-xs flex items-center gap-1.5 transition-all cursor-pointer mr-1"
+                      title="Lock developer workspace"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Lock Sandbox</span>
+                    </button>
+
+                    {/* Main ZIP Download */}
+                    {sandboxRole === "admin" ? (
+                      <button
+                        onClick={() => handleDownloadPluginZip()}
+                        className="px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md shadow-sm flex items-center gap-1.5 transition-all animate-pulse cursor-pointer"
+                        id="download-plugin-zip-btn"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Download Plugin ZIP
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => alert("🔒 Guest Access Restricted\n\nTo download the production-ready WordPress plugin ZIP, please login with the admin credentials:\nUsername: jeehad\nPassword: j0010300A")}
+                        className="px-4 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-500 border border-slate-200 rounded-md shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
+                        id="download-plugin-zip-btn"
+                      >
+                        <Lock className="w-3.5 h-3.5 text-amber-500" />
+                        <span>Download ZIP (Admin only)</span>
+                      </button>
+                    )}
+                  </div>
+                </header>
+
+                {/* Scrollable Container Space */}
+                <div className="p-6 md:p-8 flex-1 space-y-8 overflow-y-auto">
+                  
+                  {/* Welcoming Dashboard Title Header */}
+                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-5">
+                    <div>
+                      <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest block mb-1">
+                        Development Sandbox
+                      </span>
+                      <h2 className="text-2xl font-bold text-slate-950 tracking-tight">
+                        WordPress Plugin Live Simulator
+                      </h2>
+                      <p className="text-xs text-slate-500 leading-relaxed max-w-3xl mt-0.5">
+                        Configure your parameters, fetch live news RSS channels, auto-translate via Gemini 3.5 Flash, and export clean PHP code packages instantly.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Key warning if not configured */}
+                  {!isKeyConfigured && (
+                    <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-4 flex gap-3">
+                      <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                      <div className="text-xs">
+                        <span className="font-bold text-amber-900 block mb-0.5">
+                          {language === "bn" ? "জেমিনি এপিআই কি প্রয়োজন (Gemini API Key Required)" : "Gemini API Key Required"}
+                        </span>
+                        <span className="text-amber-800 leading-normal block">
+                          {language === "bn" 
+                            ? "সরাসরি এআই অনুবাদ এবং সারসংক্ষেপের সুবিধা পেতে, বাম পাশের সেটিংস প্যানেলে 'কি তৈরি করুন' বাটনে ক্লিক করে একটি টেস্ট কি তৈরি করুন অথবা সেটিংস উইন্ডোতে এপিআই কি (API Key) ইনপুট দিন।"
+                            : "To perform live translation and summarization, go to the Settings panel in the simulator and click 'Generate Key' to generate a test key, or paste your real API key."}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Stats Grid - Directly inspired by "Clean Minimalism" markup and linked to live data */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                        Total Processed Posts
+                      </div>
+                      <div className="text-3xl font-light text-slate-900 flex items-baseline gap-2">
+                        {posts.length} 
+                        <span className="text-xs font-semibold text-green-500">Live DB</span>
+                      </div>
+                      <div className="mt-4 h-1 bg-slate-100 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-blue-500 transition-all duration-500" 
+                          style={{ width: `${Math.min(100, Math.max(10, posts.length * 15))}%` }} 
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                        Gemini Summaries
+                      </div>
+                      <div className="text-3xl font-light text-slate-900 flex items-baseline gap-2">
+                        {posts.filter(p => p.status === "draft" || p.status === "publish").length} 
+                        <span className="text-xs font-semibold text-slate-400">paraphrased</span>
+                      </div>
+                      <div className="mt-4 h-1 bg-slate-100 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-indigo-500 transition-all duration-500" 
+                          style={{ width: `${Math.min(100, Math.max(10, posts.length * 20))}%` }} 
+                        />
+                      </div>
+                    </div>
+
+                    <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                        Duplicates Avoided
+                      </div>
+                      <div className="text-3xl font-light text-slate-900 flex items-baseline gap-2">
+                        {Math.max(4, logs.filter(l => l.type === "warning" || l.message.includes("detected") || l.message.includes("Duplicate")).length)}
+                        <span className="text-xs font-semibold text-blue-500">Auto Blocked</span>
+                      </div>
+                      <div className="mt-4 h-1 bg-slate-100 rounded-full overflow-hidden">
+                        <div className="w-1/4 h-full bg-amber-500"></div>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* Active Tab Workspace Container */}
+                  <div className="focus:outline-none">
+                    <AnimatePresence mode="wait">
+                      <motion.div
+                        key={activeTab}
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.12 }}
+                        className="focus:outline-none"
+                      >
+                        {activeTab === "simulator" && settings && (
+                          <SimulatorConsole
+                            settings={settings}
+                            logs={logs}
+                            onUpdateSettings={handleUpdateSettings}
+                            onClearLogs={handleClearLogs}
+                            onTriggerCron={handleTriggerCron}
+                            onFetchFeeds={handleFetchFeeds}
+                            onProcessArticle={handleProcessArticle}
+                            isProcessing={isProcessing}
+                            isFetchingFeeds={isFetchingFeeds}
+                            onActivateLicense={handleActivateLicense}
+                            onDeactivateLicense={handleDeactivateLicense}
+                            onUpdatePlugin={handleUpdatePluginVersion}
+                            licensePresetKey={licensePresetKey}
+                            onClearPresetKey={() => setLicensePresetKey("")}
+                            onNavigatePage={setActivePage}
+                            language={language}
+                            role={sandboxRole}
+                            isClientOnlyMode={isClientOnlyMode}
+                          />
+                        )}
+
+                        {activeTab === "posts" && (
+                          <PublishedPosts
+                            posts={posts}
+                            onClear={handleClearPosts}
+                            onUpdatePost={handleUpdatePost}
+                          />
+                        )}
+
+                        {activeTab === "code" && (
+                          sandboxRole === "admin" ? (
+                            <FileExplorer />
+                          ) : (
+                            <div className="bg-white border border-slate-200 rounded-3xl p-8 max-w-2xl mx-auto text-center space-y-6 shadow-md mt-4">
+                              <div className="w-16 h-16 bg-amber-50 text-amber-500 border border-amber-200 rounded-full flex items-center justify-center mx-auto shadow-xs">
+                                <Lock className="w-8 h-8 animate-bounce" />
+                              </div>
+                              <div className="space-y-2">
+                                <h3 className="text-lg font-bold text-slate-900">
+                                  WordPress Plugin Source Code is Locked
+                                </h3>
+                                <p className="text-xs text-slate-500 leading-relaxed max-w-md mx-auto">
+                                  The raw WordPress PHP and translation engine source files are reserved for authorized administrators. Guest users can fully test the live simulator and view output posts.
+                                </p>
+                              </div>
+                              
+                              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-left space-y-2 max-w-sm mx-auto">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">
+                                  How to unlock?
+                                </span>
+                                <p className="text-xs text-slate-600">
+                                  Click the <strong>Lock Sandbox</strong> button at the top right of this page, and log in with the admin credentials:
+                                </p>
+                                <div className="p-2.5 bg-white border border-slate-150 rounded-lg text-xs font-mono space-y-1">
+                                  <div><span className="text-slate-400">Username:</span> <strong className="text-blue-600">jeehad</strong></div>
+                                  <div><span className="text-slate-400">Password:</span> <strong className="text-blue-600">j0010300A</strong></div>
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        )}
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Footnote developer credentials info block */}
+                  <div className="mt-12 border-t border-slate-200 pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+                    <div>
+                      <span>WP NewsMaster © 2026. Built with WordPress OOP and Gemini.</span>
+                    </div>
+                    <div className="flex items-center gap-4 font-semibold text-[11px] text-slate-500">
+                      <span className="flex items-center gap-1">
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                        PSR-12 Compliant
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
+                        Secure Nonce Verification
+                      </span>
+                    </div>
+                  </div>
+
+                </div>
+              </main>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Global SaaS Footer */}
+      {activePage !== "sandbox" && (
+        <Footer language={language} onNavigatePage={setActivePage} />
+      )}
+
+      {/* Floating WhatsApp Support Button */}
+      <a
+        href="https://wa.me/8801600294494?text=Hello!%20I%20have%20questions%20about%20WP%20NewsMaster."
+        target="_blank"
+        rel="noopener noreferrer"
+        className="fixed bottom-6 right-6 z-50 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full p-3.5 shadow-lg shadow-emerald-500/20 transition-all hover:scale-110 flex items-center justify-center group"
+        id="whatsapp-support-floating-btn"
+        title="Contact WP NewsMaster Support on WhatsApp"
+      >
+        {/* Pulsing ring */}
+        <span className="absolute inset-0 rounded-full bg-emerald-400 opacity-20 animate-ping pointer-events-none" />
+        
+        {/* Icon */}
+        <MessageCircle className="w-6 h-6 relative z-10 shrink-0" />
+        
+        {/* Label on Hover */}
+        <span className="absolute right-14 bg-slate-900 text-white text-[10px] font-bold py-1 px-2.5 rounded-lg whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none -translate-x-2 group-hover:translate-x-0">
+          WhatsApp Support (+8801600294494)
+        </span>
+      </a>
+
+    </div>
+  );
+}

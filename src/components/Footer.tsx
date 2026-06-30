@@ -1,0 +1,311 @@
+import React, { useState } from "react";
+import { Sparkles, ShieldCheck, Mail, Phone, ExternalLink, Scale, Check, Printer, X, FileText, Landmark } from "lucide-react";
+
+interface FooterProps {
+  language: "en" | "bn";
+  onNavigatePage: (page: "home" | "about" | "contact" | "guide" | "sandbox") => void;
+}
+
+interface LegalDoc {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  icon: React.ReactNode;
+  contentEn: string[];
+  contentBn: string[];
+}
+
+export function Footer({ language, onNavigatePage }: FooterProps) {
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+
+  const legalDocs: LegalDoc[] = [
+    {
+      id: "privacy",
+      titleEn: "Privacy Policy",
+      titleBn: "প্রাইভেসি পলিসি",
+      icon: <ShieldCheck className="w-5 h-5 text-indigo-600" />,
+      contentEn: [
+        "1. Information Collection: We value your privacy. WP NewsMaster does not collect or transmit any personal data from your WordPress site or RSS feeds to external servers, except the RSS URLs you explicitly specify to the Google Gemini API proxy for paraphrasing.",
+        "2. API Authentication: Your Google Gemini API key is securely saved in your local WordPress database using secure encryption and standard option salts. It is never shared, sold, or distributed to third parties.",
+        "3. Cookies & Local Storage: Our landing portal and sandbox application use local browser storage purely to remember your UI configurations, active sessions, and promo countdown states.",
+        "4. Policy Updates: Any changes to this policy will be posted on this page. For inquiries or questions regarding privacy protocols, contact mdjeehad@gmail.com."
+      ],
+      contentBn: [
+        "১. তথ্য সংগ্রহ: আমরা আপনার গোপনীয়তাকে সর্বোচ্চ গুরুত্ব দিই। আপনার ওয়ার্ডপ্রেস সাইট বা আরএসএস ফিড থেকে কোনো ব্যক্তিগত তথ্য আমাদের সার্ভারে সংরক্ষিত হয় না। প্লাগইনটি শুধু আপনার নির্দেশিত ফিড সোর্স গুগলের অফিসিয়াল এআই এপিআইতে পাঠায় রিরাইট করার জন্য।",
+        "২. এপিআই নিরাপত্তা: আপনার গুগল জেমিনি এপিআই কি ওয়ার্ডপ্রেস ডাটাবেজে অত্যন্ত নিরাপদে এবং এনক্রিপ্ট করা অবস্থায় সংরক্ষিত থাকে। এটি কোনো তৃতীয় পক্ষের সাথে শেয়ার বা বিক্রি করা হয় না।",
+        "৩. কুকিজ ও লোকাল স্টোরেজ: আমাদের পোর্টাল এবং স্যান্ডবক্স অ্যাপ্লিকেশন শুধুমাত্র আপনার ইউজার সেটিংস ও কুপন কাউন্টডাউন টাইমার সেশন ট্র্যাক করতে ব্রাউজারের লোকাল স্টোরেজ ব্যবহার করে।",
+        "৪. পলিসি আপডেট: এই নীতিমালায় যেকোনো পরিবর্তন আনা হলে তা সরাসরি এই পেজে আপডেট করা হবে। যেকোনো বিষয়ে জানতে মেইল করুন: mdjeehad@gmail.com"
+      ]
+    },
+    {
+      id: "terms",
+      titleEn: "Terms of Service",
+      titleBn: "টার্মস অফ সার্ভিস",
+      icon: <Scale className="w-5 h-5 text-indigo-600" />,
+      contentEn: [
+        "1. License Grant: By purchasing or activating a WP NewsMaster license key, you are granted a non-exclusive, non-transferable right to use the plugin on the number of sites specified in your purchase plan.",
+        "2. Acceptable Use: Automated content generation must comply with Google Search Helpful Content policies. You must not use this plugin to generate spam, malicious material, or violate copyright laws without appropriate legally cited source anchors.",
+        "3. Service Limitation: We do not guarantee Google Search ranking positions as SEO depends on several off-page and technical variables. The plugin is provided 'as is' with 100% commitment to standard performance updates.",
+        "4. Contact Support: If you violate these terms, your license key may be suspended immediately. For legal compliance inquiries, contact us at mdjeehad@gmail.com."
+      ],
+      contentBn: [
+        "১. লাইসেন্স অনুমোদন: WP NewsMaster লাইসেন্স কেনার পর আপনি আপনার প্ল্যান অনুযায়ী নির্দিষ্ট সংখ্যক ওয়ার্ডপ্রেস ওয়েবসাইটে আমাদের প্লাগইনটি ব্যবহারের একক ও অ-হস্তান্তরযোগ্য অধিকার লাভ করবেন।",
+        "২. যথাযথ ব্যবহার: আমাদের প্লাগইন দিয়ে স্বয়ংক্রিয় কন্টেন্ট জেনারেশন অবশ্যই গুগলের 'হেল্পফুল কন্টেন্ট' পলিসি মেনে হতে হবে। কোনো কপিরাইট লঙ্ঘন বা স্প্যাম ছড়ানোর কাজে এই প্লাগইন ব্যবহার করা যাবে না এবং মূল সংবাদের সোর্স অ্যাঙ্কর সবসময় যুক্ত রাখতে হবে।",
+        "৩. সেবার সীমাবদ্ধতা: গুগল সার্চে যেকোনো স্থান অর্জনের বিষয়টি সম্পূর্ণ সার্চ ক্রলারের অ্যালগরিদমের উপর নির্ভরশীল। আমরা প্লাগইনের শতভাগ বাতিঘর পারফরম্যান্স আপডেট নিশ্চিত করলেও র‍্যাঙ্কিংয়ের কোনো পরম গ্যারান্টি দিই না।",
+        "৪. যোগাযোগ: নিয়মাবলী লঙ্ঘন করলে যেকোনো মুহূর্তে লাইসেন্স বাতিল হতে পারে। আইনি পরামর্শের জন্য যোগাযোগ করুন: mdjeehad@gmail.com"
+      ]
+    },
+    {
+      id: "refund",
+      titleEn: "7-Day Money-Back Guarantee Policy",
+      titleBn: "৭ দিনের রিফান্ড পলিসি",
+      icon: <Landmark className="w-5 h-5 text-indigo-600" />,
+      contentEn: [
+        "1. No-Questions-Asked Guarantee: We are fully confident in our plugin. If you decide that WP NewsMaster does not meet your business needs, you can claim a 100% full refund within 7 days of your purchase.",
+        "2. Easy Refund Request: To initiate a refund request, simply write an email to mdjeehad@gmail.com with your Order ID. No complicated forms or sales pitches.",
+        "3. Instant Processing: Once your request is received, your license will be deactivated and your refund will be processed and returned to your original payment channel within 2-3 business days.",
+        "4. Fair Play: Refund policies are designed to protect genuine buyers. Repetitive purchases and refund cycles by the same customer are subject to restriction."
+      ],
+      contentBn: [
+        "১. কোনো প্রশ্ন ছাড়াই রিফান্ড: আমরা প্লাগইনের গুণগত মান নিয়ে আত্মবিশ্বাসী। প্লাগইন ক্রয়ের প্রথম ৭ দিনের মধ্যে আপনার যদি মনে হয় এটি আপনার সাইটের জন্য উপযুক্ত নয়, তবে আপনি ১০০% রিফান্ড দাবি করতে পারবেন।",
+        "২. সহজ রিফান্ড আবেদন: রিফান্ড দাবি করার জন্য কোনো জটিল ফর্ম পূরণ করতে হবে না। শুধু আপনার অর্ডার আইডি উল্লেখ করে মেইল করুন: mdjeehad@gmail.com",
+        "৩. দ্রুত প্রসেসিং: আপনার রিফান্ড আবেদন পাওয়ার পর আমরা সাথে সাথে প্লাগইন লাইসেন্সটি ডিঅ্যাক্টিভেট করে দেব এবং ২-৩ কার্যদিবসের মধ্যে আপনার অরিজিনাল পেমেন্ট চ্যানেলে টাকা ফেরত পাঠিয়ে দেওয়া হবে।",
+        "৪. নিয়মাবলী: রিফান্ড পলিসিটি শুধুমাত্র প্রকৃত ক্রেতাদের সুরক্ষার জন্য প্রণীত। একই গ্রাহক দ্বারা বারবার ক্রয় এবং রিফান্ড করার চেষ্টা গ্রহণযোগ্য নয়।"
+      ]
+    },
+    {
+      id: "license",
+      titleEn: "End User License Agreement (EULA)",
+      titleBn: "এন্ড ইউজার লাইসেন্স এগ্রিমেন্ট",
+      icon: <FileText className="w-5 h-5 text-indigo-600" />,
+      contentEn: [
+        "1. Ownership: WP NewsMaster is owned, designed, and maintained by Md Ziarul Islam Jeehad and team. All source codes, designs, and brand elements are protected under copyright laws.",
+        "2. Redistribution Prohibited: Reselling, modifying for public redistribution, cracking, or copying source components is strictly forbidden and subject to international copyright claims.",
+        "3. Automatic Updates: Active premium keys receive lifetime automated security, model optimization, and compatibility updates directly inside the WordPress plugin dashboard.",
+        "4. Contact & Audits: We reserve the right to audit license activations. For licensing questions or volume agency plans, contact mdjeehad@gmail.com."
+      ],
+      contentBn: [
+        "১. মালিকানা সত্ত্ব: WP NewsMaster প্লাগইনের সম্পূর্ণ মালিকানা মোঃ জিয়ারুল ইসলাম জিহাদ এবং ডেভেলপমেন্ট টিমের। প্লাগইনের সমস্ত সোর্স কোড ও ডিজাইন কপিরাইট আইন দ্বারা সুরক্ষিত।",
+        "২. পুনরুৎপাদন নিষিদ্ধ: আমাদের প্লাগইন বা এর কোনো কোড মডিফাই করে অন্য কোথাও বিক্রি করা, ক্র্যাক করা বা ডিস্ট্রিবিউট করা কঠোরভাবে নিষিদ্ধ এবং এটি আইনত দণ্ডনীয় অপরাধ।",
+        "৩. স্বয়ংক্রিয় আপডেট: সচল লাইসেন্স কি সমৃদ্ধ ওয়েবসাইটগুলো ওয়ার্ডপ্রেস ড্যাশবোর্ড থেকেই লাইফটাইম নিরাপত্তা এবং জেমিনি এআই মডেলের রেগুলার আপডেট স্বয়ংক্রিয়ভাবে লাভ করবে।",
+        "৪. অডিট ও এজেন্সি লাইসেন্স: আমরা প্লাগইন অ্যাক্টিভেশন সাইটগুলো মনিটর করার অধিকার রাখি। এজেন্সি বা কাস্টম লাইসেন্স এগ্রিমেন্টের জন্য যোগাযোগ করুন: mdjeehad@gmail.com"
+      ]
+    }
+  ];
+
+  const activeDoc = legalDocs.find((doc) => doc.id === selectedDocId);
+
+  return (
+    <footer className="bg-slate-900 text-slate-400 mt-20 border-t border-slate-800" id="global-saas-footer">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16">
+        
+        {/* Main Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 pb-12 border-b border-slate-800">
+          
+          {/* Column 1: Brand details */}
+          <div className="md:col-span-5 space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/10">
+                <Sparkles className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <span className="font-black text-white tracking-tight text-sm uppercase block">
+                  WP NewsMaster
+                </span>
+                <span className="text-[10px] text-blue-500 font-extrabold uppercase tracking-wider block -mt-0.5">
+                  AI News Auto Publisher
+                </span>
+              </div>
+            </div>
+            
+            <p className="text-xs text-slate-400 leading-relaxed max-w-sm">
+              {language === "bn"
+                ? "গুগল জেমিনি এআই দ্বারা চালিত বিশ্বের সবচেয়ে আধুনিক ওয়ার্ডপ্রেস অটোমেশন প্লাগইন। চোখের পলকে আরএসএস ফিড থেকে বাংলা সংবাদ প্যারাফ্রেজ এবং পাবলিশ করুন সম্পূর্ণ ইউনিক উপায়ে।"
+                : "The world's most advanced WordPress news automation plugin powered by Google Gemini AI. Fetch, rewrite, optimize, and publish highly engaging Bengali news articles automatically."}
+            </p>
+
+            <div className="space-y-1.5 pt-2">
+              <div className="flex items-center gap-2 text-xs text-slate-300">
+                <Mail className="w-4 h-4 text-blue-500 shrink-0" />
+                <a href="mailto:mdjeehad@gmail.com" className="hover:text-blue-400 transition-all font-semibold underline">
+                  mdjeehad@gmail.com
+                </a>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-slate-300">
+                <Phone className="w-4 h-4 text-blue-500 shrink-0" />
+                <span>+880 1600-294494 (WhatsApp Support)</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Column 2: Navigation Links */}
+          <div className="md:col-span-3 space-y-4">
+            <h4 className="text-xs uppercase font-extrabold text-slate-200 tracking-wider">
+              {language === "bn" ? "নেভিগেশন পেজ" : "Quick Navigation"}
+            </h4>
+            <ul className="space-y-2.5 text-xs">
+              <li>
+                <button onClick={() => onNavigatePage("home")} className="hover:text-white transition-all text-slate-400 font-bold cursor-pointer">
+                  {language === "bn" ? "হোম পেজ" : "Home Portal"}
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onNavigatePage("about")} className="hover:text-white transition-all text-slate-400 font-bold cursor-pointer">
+                  {language === "bn" ? "আমাদের সম্পর্কে" : "About WP NewsMaster"}
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onNavigatePage("contact")} className="hover:text-white transition-all text-slate-400 font-bold cursor-pointer">
+                  {language === "bn" ? "যোগাযোগ ও সাপোর্ট" : "Contact & Support"}
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onNavigatePage("guide")} className="hover:text-white transition-all text-slate-400 font-bold cursor-pointer flex items-center gap-1.5">
+                  <span>{language === "bn" ? "ইউজার ও ইন্সটলেশন গাইড" : "Installation Guide"}</span>
+                  <ExternalLink className="w-3 h-3 text-slate-500" />
+                </button>
+              </li>
+              <li>
+                <button onClick={() => onNavigatePage("sandbox")} className="hover:text-white transition-all text-slate-400 font-bold cursor-pointer text-blue-400">
+                  {language === "bn" ? "লাইভ স্যান্ডবক্স সিমুলেটর" : "Live Sandbox Simulator"}
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          {/* Column 3: Required Policy Pages */}
+          <div className="md:col-span-4 space-y-4">
+            <h4 className="text-xs uppercase font-extrabold text-slate-200 tracking-wider">
+              {language === "bn" ? "প্রয়োজনীয় আইনি পেজসমূহ" : "Required Policy Pages"}
+            </h4>
+            <ul className="space-y-2.5 text-xs">
+              {legalDocs.map((doc) => (
+                <li key={doc.id}>
+                  <button
+                    onClick={() => setSelectedDocId(doc.id)}
+                    className="hover:text-white text-slate-400 transition-all font-bold flex items-center gap-1.5 cursor-pointer text-left"
+                  >
+                    <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span>{language === "bn" ? doc.titleBn : doc.titleEn}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="bg-slate-800/50 border border-slate-800 rounded-xl p-3.5 space-y-2 mt-4">
+              <span className="text-[10px] font-extrabold text-amber-400 uppercase tracking-widest block">
+                {language === "bn" ? "৭ দিনের মানি-ব্যাক গ্যারান্টি" : "7-Day Money-Back Guarantee"}
+              </span>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                {language === "bn"
+                  ? "আমাদের প্লাগইনে কোনো লুকানো শর্ত নেই। কেনার প্রথম ৭ দিনের মধ্যে যেকোনো সময় রিফান্ড দাবি করতে পারবেন সরাসরি।"
+                  : "Try our plugin risk-free for 7 days. If you are not completely satisfied, we will issue a full refund immediately."}
+              </p>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Footer Bottom copyright info */}
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+          <div className="text-center sm:text-left space-y-1">
+            <span className="block text-slate-300 font-medium">
+              WP NewsMaster &copy; {new Date().getFullYear()}. Designed & Managed by {" "}
+              <span className="text-white font-extrabold">Md Ziarul Islam Jeehad</span>.
+            </span>
+            <span className="block text-slate-500 text-[10px]">
+              All rights reserved. Powered by Google Gemini Pro & WordPress OOP.
+            </span>
+          </div>
+
+          <div className="flex items-center gap-4 text-[10px] text-slate-500">
+            <span className="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded-md text-slate-400">
+              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
+              <span>Server Online</span>
+            </span>
+            <span className="bg-slate-800 px-2 py-1 rounded-md text-slate-400">Version 1.2.0</span>
+          </div>
+        </div>
+
+      </div>
+
+      {/* Dynamic Required Policy Modals */}
+      {selectedDocId && activeDoc && (
+        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in select-none">
+          <div 
+            className="w-full max-w-2xl bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh] animate-slide-up"
+            id={`policy-modal-${selectedDocId}`}
+          >
+            {/* Header */}
+            <div className="p-6 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-indigo-50 flex items-center justify-center shrink-0">
+                  {activeDoc.icon}
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-black text-slate-900">
+                    {language === "bn" ? activeDoc.titleBn : activeDoc.titleEn}
+                  </h3>
+                  <span className="text-[10px] font-extrabold text-indigo-600 uppercase tracking-widest block">
+                    {language === "bn" ? "অফিসিয়াল পলিসি ডকুমেন্ট" : "Official Policy Document"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => window.print()}
+                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-all cursor-pointer"
+                  title="Print Policy Document"
+                >
+                  <Printer className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setSelectedDocId(null)}
+                  className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-all cursor-pointer"
+                >
+                  <X className="w-4.5 h-4.5 font-bold" />
+                </button>
+              </div>
+            </div>
+
+            {/* Content Body */}
+            <div className="p-6 sm:p-8 overflow-y-auto space-y-6 text-xs sm:text-sm text-slate-600 leading-relaxed bg-white">
+              <div className="border border-slate-100 bg-slate-50/50 p-4 rounded-xl text-[11px] sm:text-xs text-slate-500 mb-2">
+                <strong>{language === "bn" ? "সর্বশেষ সংস্করণ:" : "Last Updated:"}</strong> {new Date().toLocaleDateString(language === "bn" ? "bn-BD" : "en-US", { year: 'numeric', month: 'long', day: 'numeric' })} | <strong>{language === "bn" ? "অনুমোদিত কর্মকর্তা:" : "Authorized officer:"}</strong> Md Ziarul Islam Jeehad
+              </div>
+
+              {(language === "bn" ? activeDoc.contentBn : activeDoc.contentEn).map((paragraph, index) => (
+                <p key={index} className="pl-2 border-l-2 border-indigo-500 py-1 font-medium">
+                  {paragraph}
+                </p>
+              ))}
+
+              <div className="border-t border-slate-100 pt-6 mt-6 text-center space-y-2">
+                <p className="text-xs text-slate-500">
+                  {language === "bn"
+                    ? "এই পলিসি নিয়ে কোনো জিজ্ঞাসা থাকলে অনুগ্রহ করে সরাসরি যোগাযোগ করুন:"
+                    : "For legal, licensing, or compliance queries, please reach out to:"}
+                </p>
+                <div className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-100 text-blue-700 px-3 py-1 rounded-xl font-bold">
+                  <Mail className="w-4 h-4 text-blue-600" />
+                  <a href="mailto:mdjeehad@gmail.com" className="hover:underline">mdjeehad@gmail.com</a>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions Footer */}
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => setSelectedDocId(null)}
+                className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all cursor-pointer shadow-sm active:scale-95"
+              >
+                {language === "bn" ? "বন্ধ করুন" : "Close Document"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </footer>
+  );
+}

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="bn" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    
+    <!-- Primary Meta Tags -->
+    <title>WP NewsMaster - WordPress AI Auto Publisher & RSS Translator</title>
+    <meta name="title" content="WP NewsMaster - WordPress AI Auto Publisher & RSS Translator" />
+    <meta name="description" content="WP NewsMaster is an advanced WordPress AI Auto-Publisher plugin that fetches RSS feeds, translates & rewrites them into high-quality, plagiarism-free Bengali news articles using Google Gemini 3.5 Flash, complete with auto-generated images and SEO schema." />
+    <meta name="keywords" content="WordPress AI Publisher, RSS Translator, Gemini AI News, Automatic Publisher Bengali, WP NewsMaster, RSS auto-post, WordPress autoblogging, Google Indexing API, IndexNow, XML Sitemap" />
+    <meta name="robots" content="index, follow" />
+    <meta name="author" content="WP NewsMaster" />
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://deshnetrow.com" />
+    <meta property="og:title" content="WP NewsMaster - WordPress AI Auto Publisher & RSS Translator" />
+    <meta property="og:description" content="Instantly fetch, translate, rewrite and publish plagiarism-free news in Bengali using state-of-the-art Gemini AI with built-in image harvesting and Google Indexing." />
+    <meta property="og:image" content="https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=1200&auto=format&fit=crop" />
+
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image" />
+    <meta property="twitter:url" content="https://deshnetrow.com" />
+    <meta property="twitter:title" content="WP NewsMaster - WordPress AI Auto Publisher & RSS Translator" />
+    <meta property="twitter:description" content="Instantly fetch, translate, rewrite and publish plagiarism-free news in Bengali using state-of-the-art Gemini AI with built-in image harvesting and Google Indexing." />
+    <meta property="twitter:image" content="https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=1200&auto=format&fit=crop" />
+
+    <!-- Canonical link -->
+    <link rel="canonical" href="https://deshnetrow.com" />
+    <script>
+      (function() {
+        try {
+          var originalFetch = window.fetch;
+          var currentFetch = originalFetch;
+          Object.defineProperty(window, 'fetch', {
+            get: function() {
+              return currentFetch;
+            },
+            set: function(val) {
+              currentFetch = val;
+            },
+            configurable: true,
+            enumerable: true
+          });
+        } catch (e) {
+          console.warn("Failed to patch fetch property getter:", e);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
