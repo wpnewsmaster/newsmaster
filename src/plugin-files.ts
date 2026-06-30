@@ -22,7 +22,7 @@ export const wordpressPluginFiles: PluginFile[] = [
  * Plugin Name:       WP NewsMaster
  * Plugin URI:        https://github.com/example/wp-newsmaster
  * Description:       Automatically fetch news from RSS feeds, rewrite using Gemini AI to generate original, non-plagiarized Bengali summaries with SEO-friendly titles, and auto-publish them in WordPress.
- * Version:           1.0.4
+ * Version:           1.0.5
  * Author:            Md Ziarul Islam Jeehad (Full Stack Digital Solution Expert)
  * License:           Apache-2.0
  * Text Domain:       wp-newsmaster
@@ -47,7 +47,7 @@ if ( ! function_exists( 'mb_strpos' ) ) {
 }
 
 // Define plugin constants
-define( 'AINAP_VERSION', '1.0.4' );
+define( 'AINAP_VERSION', '1.0.5' );
 define( 'AINAP_UPDATE_SERVER_URL', 'https://wpnewsmaster.netlify.app/' );
 define( 'AINAP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AINAP_URL', plugin_dir_url( __FILE__ ) );
@@ -111,6 +111,7 @@ register_activation_hook( __FILE__, function() {
         'auto_tags'        => 'yes',
         'image_fallback'   => 'yes',
         'auto_extract_source_image' => 'yes',
+        'draft_if_no_image'         => 'no',
         'rewrite_tone'     => 'standard',
         'rewrite_format'   => 'standard',
         'google_indexing_api' => 'yes',
@@ -428,6 +429,9 @@ class Plugin {
         if ( empty( $api_key ) || strpos( $api_key, 'AIzaSySimulated' ) === 0 || $api_key === '••••••••••••••••' ) {
             $server_url = !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL;
             $plugin_folder = basename( dirname( __FILE__ ) );
+            if ( $plugin_folder === 'includes' || $plugin_folder === 'templates' ) {
+                $plugin_folder = basename( dirname( dirname( __FILE__ ) ) );
+            }
             $update_check_url = rtrim($server_url, '/') . '/api/plugin-update/check?current_version=' . AINAP_VERSION . '&folder=' . urlencode( $plugin_folder );
             $check_response = wp_remote_get( $update_check_url, [ 'timeout' => 8, 'sslverify' => false ] );
             if ( ! is_wp_error( $check_response ) && wp_remote_retrieve_response_code( $check_response ) === 200 ) {
@@ -539,13 +543,21 @@ class Plugin {
                 }
 
                 $image_url = ! empty( $item['image'] ) ? $item['image'] : '';
+                $has_real_image = ! empty( $image_url );
                 if ( empty( $image_url ) && ( ! isset( $settings['auto_extract_source_image'] ) || $settings['auto_extract_source_image'] === 'yes' ) ) {
                     Logger::log( sprintf( __( 'Scraping cover image from original source: %s', 'ai-news-auto-publisher' ), esc_url( $item['link'] ) ), 'info' );
                     $scraped = Rss_Fetcher::scrape_og_image( $item['link'] );
                     if ( ! empty( $scraped ) ) {
                         $image_url = $scraped;
+                        $has_real_image = true;
                         Logger::log( __( 'Successfully auto-scraped and copied cover image from original source.', 'ai-news-auto-publisher' ), 'success' );
                     }
+                }
+
+                $current_post_status = $post_status;
+                if ( ! $has_real_image && isset( $settings['draft_if_no_image'] ) && $settings['draft_if_no_image'] === 'yes' ) {
+                    $current_post_status = 'draft';
+                    Logger::log( __( 'Failsafe: No real image found in feed or scraped from source. Setting article status to DRAFT as requested.', 'ai-news-auto-publisher' ), 'info' );
                 }
 
                 // If image is still empty, apply dynamic fallback strategy to ensure an image is ALWAYS present
@@ -567,7 +579,7 @@ class Plugin {
                     'original_title'   => $item['title'],
                     'original_url'     => $item['link'],
                     'guid'             => $item['guid'],
-                    'status'           => $post_status,
+                    'status'           => $current_post_status,
                     'author_id'        => $author_id,
                     'categories'       => $rewritten['categories'],
                     'tags'             => $rewritten['tags'],
@@ -1235,6 +1247,7 @@ class Admin_Settings {
         $output['auto_tags']        = isset( $input['auto_tags'] ) && $input['auto_tags'] === 'yes' ? 'yes' : 'no';
         $output['image_fallback']   = isset( $input['image_fallback'] ) && $input['image_fallback'] === 'yes' ? 'yes' : 'no';
         $output['auto_extract_source_image'] = isset( $input['auto_extract_source_image'] ) && $input['auto_extract_source_image'] === 'yes' ? 'yes' : 'no';
+        $output['draft_if_no_image']         = isset( $input['draft_if_no_image'] ) && $input['draft_if_no_image'] === 'yes' ? 'yes' : 'no';
         $output['global_fallback_image']     = isset( $input['global_fallback_image'] ) ? esc_url_raw( trim( $input['global_fallback_image'] ) ) : '';
         
         $output['rewrite_tone']     = isset( $input['rewrite_tone'] ) && in_array( $input['rewrite_tone'], [ 'standard', 'editorial', 'bulletin', 'creative' ] ) ? $input['rewrite_tone'] : 'standard';
@@ -1244,7 +1257,7 @@ class Admin_Settings {
         $output['xml_sitemap']      = isset( $input['xml_sitemap'] ) && $input['xml_sitemap'] === 'yes' ? 'yes' : 'no';
         
         $output['cron_interval']    = isset( $input['cron_interval'] ) && in_array( $input['cron_interval'], [ 'one_minute', 'five_minutes', 'fifteen_minutes', 'thirty_minutes', 'one_hour', 'two_hours', 'daily' ] ) ? $input['cron_interval'] : 'daily';
-        $output['gemini_model']     = isset( $input['gemini_model'] ) && in_array( $input['gemini_model'], [ 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-3.1-pro-preview' ] ) ? $input['gemini_model'] : 'gemini-3.1-flash-lite';
+        $output['gemini_model']     = isset( $input['gemini_model'] ) && in_array( $input['gemini_model'], [ 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite' ] ) ? $input['gemini_model'] : 'gemini-1.5-flash';
         
         $output['avoid_categories'] = isset( $input['avoid_categories'] ) && is_array( $input['avoid_categories'] ) ? array_map( 'sanitize_text_field', $input['avoid_categories'] ) : [];
         
@@ -1254,7 +1267,7 @@ class Admin_Settings {
         
         // Enforce Free Tier limitations if premium activation is missing
         if ( ! License_Manager::is_activated() ) {
-            $output['gemini_model']     = 'gemini-3.1-flash-lite';
+            $output['gemini_model']     = 'gemini-1.5-flash';
             $output['rewrite_tone']     = 'standard';
             $output['rewrite_format']   = 'standard';
             $output['google_indexing_api'] = 'no';
@@ -1398,6 +1411,9 @@ class Admin_Settings {
             $settings = get_option( 'ainap_settings', [] );
             $server_url = !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL;
             $plugin_folder = basename( dirname( __FILE__ ) );
+            if ( $plugin_folder === 'includes' || $plugin_folder === 'templates' ) {
+                $plugin_folder = basename( dirname( dirname( __FILE__ ) ) );
+            }
             $zip_url = rtrim($server_url, '/') . '/api/export-zip?update=true&folder=' . urlencode( $plugin_folder );
             
             Logger::log( sprintf( __( 'Downloading latest plugin archive from update server: %s', 'ai-news-auto-publisher' ), $zip_url ), 'info' );
@@ -1437,32 +1453,27 @@ class Admin_Settings {
                 define( 'FS_METHOD', 'direct' );
             }
             
-            // Capture credentials securely
-            $creds = request_filesystem_credentials( '', '', false, false, null );
-            if ( false === $creds ) {
-                $creds = [];
-            }
-            
             $unzip_to = WP_PLUGIN_DIR;
             $unzip_result = false;
 
-            if ( ! WP_Filesystem( $creds ) ) {
-                // If WordPress filesystem fails, use native PHP ZipArchive as robust fallback
-                if ( class_exists( 'ZipArchive' ) ) {
-                    $zip = new \ZipArchive;
-                    if ( $zip->open( $temp_zip ) === TRUE ) {
-                        $unzip_result = $zip->extractTo( $unzip_to );
-                        $zip->close();
-                    } else {
-                        $unzip_result = new \WP_Error( 'zip_extract_failed', __( 'PHP ZipArchive extraction failed.', 'ai-news-auto-publisher' ) );
-                    }
-                } else {
-                    @unlink( $temp_zip );
-                    throw new \Exception( __( 'WordPress direct filesystem failed and native ZipArchive class is not available.', 'ai-news-auto-publisher' ) );
+            // Try to use ZipArchive first for maximum stability and bypassing WP's FTP restrictions/prompts entirely
+            if ( class_exists( 'ZipArchive' ) ) {
+                $zip = new \ZipArchive;
+                if ( $zip->open( $temp_zip ) === TRUE ) {
+                    $unzip_result = $zip->extractTo( $unzip_to );
+                    $zip->close();
                 }
-            } else {
-                global $wp_filesystem;
-                $unzip_result = unzip_file( $temp_zip, $unzip_to );
+            }
+
+            // Fallback to WordPress Filesystem API if ZipArchive failed or is not available
+            if ( $unzip_result === false || is_wp_error( $unzip_result ) ) {
+                ob_start();
+                $fs_initialized = WP_Filesystem();
+                ob_end_clean();
+
+                if ( $fs_initialized ) {
+                    $unzip_result = unzip_file( $temp_zip, $unzip_to );
+                }
             }
             
             @unlink( $temp_zip );
@@ -1752,6 +1763,9 @@ class Admin_Settings {
             if ( $update_info === false ) {
                 $server_url = !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL;
                 $plugin_folder = basename( dirname( __FILE__ ) );
+                if ( $plugin_folder === 'includes' || $plugin_folder === 'templates' ) {
+                    $plugin_folder = basename( dirname( dirname( __FILE__ ) ) );
+                }
                 $update_check_url = rtrim($server_url, '/') . '/api/plugin-update/check?current_version=' . AINAP_VERSION . '&folder=' . urlencode( $plugin_folder );
                 $check_response = wp_remote_get( $update_check_url, [ 'timeout' => 8, 'sslverify' => false ] );
                 if ( ! is_wp_error( $check_response ) && wp_remote_retrieve_response_code( $check_response ) === 200 ) {
@@ -2262,12 +2276,122 @@ class Admin_Settings {
                             <tr>
                                 <th scope="row"><label for="ainap_gemini_model"><?php esc_html_e( 'Gemini AI Model', 'ai-news-auto-publisher' ); ?></label></th>
                                 <td>
-                                    <select id="ainap_gemini_model" name="ainap_settings[gemini_model]" style="min-width: 450px;">
-                                        <option value="gemini-3.5-flash" <?php selected( isset( $settings['gemini_model'] ) ? $settings['gemini_model'] : 'gemini-3.1-flash-lite', 'gemini-3.5-flash' ); ?>><?php esc_html_e( 'Gemini 3.5 Flash (Smarter & Ultra-Fast - Recommended)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-3.1-flash-lite" <?php selected( isset( $settings['gemini_model'] ) ? $settings['gemini_model'] : 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite' ); ?>><?php esc_html_e( 'Gemini 3.1 Flash Lite (Lightweight & Fast)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-3.1-pro-preview" <?php selected( isset( $settings['gemini_model'] ) ? $settings['gemini_model'] : 'gemini-3.1-flash-lite', 'gemini-3.1-pro-preview' ); ?>><?php esc_html_e( 'Gemini 3.1 Pro (State-of-the-art Reasoning & Quality)', 'ai-news-auto-publisher' ); ?></option>
+                                    <?php
+                                    $has_quota_error = false;
+                                    $logs = Logger::get_logs();
+                                    if ( is_array( $logs ) ) {
+                                        foreach ( $logs as $log_entry ) {
+                                            if ( isset( $log_entry['message'] ) && ( strpos( $log_entry['message'], 'Quota exceeded' ) !== false || strpos( $log_entry['message'], 'rate-limit' ) !== false || strpos( $log_entry['message'], '429' ) !== false ) ) {
+                                                $has_quota_error = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    $current_model = isset( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'gemini-1.5-flash';
+                                    ?>
+                                    <select id="ainap_gemini_model" name="ainap_settings[gemini_model]" style="min-width: 450px; padding: 6px 12px; border-radius: 4px; border: 1px solid #8c8f94; font-size: 13px; height: 35px;">
+                                        <option value="gemini-2.5-flash" <?php selected( $current_model, 'gemini-2.5-flash' ); ?>><?php esc_html_e( 'Gemini 2.5 Flash (Smarter, Faster & Context-Rich - Recommended)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-1.5-flash" <?php selected( $current_model, 'gemini-1.5-flash' ); ?>><?php esc_html_e( 'Gemini 1.5 Flash (High Stability - Perfect for Free API Keys)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-1.5-pro" <?php selected( $current_model, 'gemini-1.5-pro' ); ?>><?php esc_html_e( 'Gemini 1.5 Pro (State-of-the-art Complex Reasoning)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-2.0-flash" <?php selected( $current_model, 'gemini-2.0-flash' ); ?>><?php esc_html_e( 'Gemini 2.0 Flash (Next-Gen Fast Processing)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-3.5-flash" <?php selected( $current_model, 'gemini-3.5-flash' ); ?>><?php esc_html_e( 'Gemini 3.5 Flash (Simulator Sandbox Mode)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-3.1-flash-lite" <?php selected( $current_model, 'gemini-3.1-flash-lite' ); ?>><?php esc_html_e( 'Gemini 3.1 Flash Lite (Simulator Lightweight)', 'ai-news-auto-publisher' ); ?></option>
                                     </select>
-                                    <p class="description"><?php esc_html_e( 'Select the Google Gemini model to use. Premium membership is required to unlock Gemini 3.5 Flash and Gemini 3.1 Pro.', 'ai-news-auto-publisher' ); ?></p>
+                                    <p class="description" style="margin-top: 5px;"><?php esc_html_e( 'Select the Google Gemini model to use. Free/Trial supports standard Flash models, Premium unlocks advanced reasoning options.', 'ai-news-auto-publisher' ); ?></p>
+                                    
+                                    <!-- Interactive Smart Model Advisor & Status Card -->
+                                    <div id="ainap_model_advisor_card" style="margin-top: 12px; padding: 14px 18px; border-radius: 6px; background: #f8fafc; border: 1px solid #e2e8f0; max-width: 550px; font-size: 13px; line-height: 1.6; color: #334155; transition: all 0.3s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+                                        <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #0f172a; margin-bottom: 8px;">
+                                            <span id="advisor_icon" class="dashicons dashicons-idea" style="color: #eab308; font-size: 18px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;"></span>
+                                            <span><?php esc_html_e( 'Smart Model Advisor & Key Status', 'ai-news-auto-publisher' ); ?></span>
+                                            <span id="advisor_badge" style="margin-left: auto; background: #f1f5f9; color: #475569; padding: 2px 10px; border-radius: 9999px; font-size: 11px; font-weight: bold;">Loading...</span>
+                                        </div>
+                                        <div id="advisor_message" style="color: #475569;">
+                                            <!-- Dynamically injected -->
+                                        </div>
+                                    </div>
+
+                                    <script>
+                                        jQuery(document).ready(function($) {
+                                            var hasRecentQuotaError = <?php echo $has_quota_error ? 'true' : 'false'; ?>;
+                                            
+                                            function updateAdvisorUI() {
+                                                var selectedModel = $('#ainap_gemini_model').val();
+                                                var apiKey = $('#ainap_api_key').val() || '';
+                                                apiKey = apiKey.trim();
+                                                
+                                                var isDemoKey = apiKey === '' || apiKey === '••••••••••••••••' || apiKey.indexOf('AIzaSySimulated') === 0;
+                                                var badge = $('#advisor_badge');
+                                                var msgContainer = $('#advisor_message');
+                                                var card = $('#ainap_model_advisor_card');
+                                                var icon = $('#advisor_icon');
+                                                
+                                                // Reset styling
+                                                card.css({'background-color': '#f8fafc', 'border-color': '#e2e8f0'});
+                                                badge.css({'background-color': '#f1f5f9', 'color': '#475569'}).text('Free Demo Tier');
+                                                
+                                                // 1. Quota Error state check
+                                                if (hasRecentQuotaError) {
+                                                    card.css({'background-color': '#fffbeb', 'border-color': '#fef08a'});
+                                                    badge.css({'background-color': '#fef3c7', 'color': '#b45309'}).text('⚠️ Quota Limit Hit');
+                                                    
+                                                    var html = '<p style="margin: 0; font-weight: 600; color: #b45309;">⚠️ রেট লিমিট সতর্কতা (Quota Warning):</p>';
+                                                    html += '<p style="margin: 4px 0 0 0; color: #78350f; font-size: 12.5px;">আপনার এপিআই কি-তে Google-এর ফ্রি কোটা লিমিট শেষ হয়েছে। কোটা ত্রুটি এড়াতে <strong>Gemini 1.5 Flash</strong> মডেলটি ব্যবহার করুন। এটি ফ্রি অ্যাকাউন্টের জন্য সবচেয়ে বেশি স্থায়ী এবং নিরাপদ।</p>';
+                                                    html += '<p style="margin: 4px 0 0 0; color: #78350f; font-size: 11px; font-style: italic;">(English: Your API key hit Google\'s Free tier limits. We strongly suggest switching to <strong>Gemini 1.5 Flash</strong> which has much higher free limits.)</p>';
+                                                    msgContainer.html(html);
+                                                    return;
+                                                }
+                                                
+                                                // 2. Build custom suggestions based on active Key & Model
+                                                if (isDemoKey) {
+                                                    badge.text('Demo Simulator').css({'background-color': '#ecfdf5', 'color': '#047857'});
+                                                    
+                                                    var html = '<p style="margin: 0;"><strong>সিমুলেটর মোড সক্রিয় (Demo Active):</strong></p>';
+                                                    html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;">আপনি বর্তমানে আমাদের অফলাইন ক্লাউড সিমুলেটর ব্যবহার করছেন। এপিআই কি ছাড়া টেস্ট করতে চাইলে <strong>Gemini 3.1 Flash Lite</strong> বা <strong>Gemini 3.5 Flash</strong> সিলেক্ট করুন।</p>';
+                                                    html += '<p style="margin: 4px 0 0 0; color: #4b5563; font-size: 11px; font-style: italic;">(English: Running in simulation mode. Keep <strong>Gemini 3.5 Flash</strong> or <strong>Gemini 3.1 Flash Lite</strong> selected for fast sandbox results.)</p>';
+                                                    msgContainer.html(html);
+                                                } else {
+                                                    badge.text('🔑 Active API Key').css({'background-color': '#e0f2fe', 'color': '#0369a1'});
+                                                    
+                                                    var html = '';
+                                                    if (selectedModel === 'gemini-1.5-flash') {
+                                                        html += '<p style="margin: 0; font-weight: 600; color: #0284c7;">✅ রিকমেন্ডেড ফ্রি মডেল (Highly Stable for Free Keys):</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 1.5 Flash</strong> ফ্রি এপিআই কি এর জন্য সবচেয়ে উপযোগী। এটি অত্যন্ত স্থিতিশীল, দ্রুত এবং কোটা লিমিট (429 Error) এড়িয়ে নিরবচ্ছিন্নভাবে বাংলা অনুবাদ করে।</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 1.5 Flash</strong> is the most stable choice for free API keys, offering excellent speed and robust quota resilience.)</p>';
+                                                    } else if (selectedModel === 'gemini-2.5-flash') {
+                                                        html += '<p style="margin: 0; font-weight: 600; color: #059669;">🔥 প্রিমিয়াম কোয়ালিটি ফ্ল্যাশ (Best Journalism Vocabulary):</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 2.5 Flash</strong> আধুনিক সাংবাদিকতাসুলভ বাংলা শব্দচয়ন এবং অন-পেজ এসইও নিশ্চিত করে। দ্রুত ও চমৎকার সংবাদের জন্য এটিই সেরা নির্বাচন।</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 2.5 Flash</strong> provides the highest-quality Bengali journalistic vocabulary and optimized SEO schemas.)</p>';
+                                                    } else if (selectedModel === 'gemini-1.5-pro') {
+                                                        html += '<p style="margin: 0; font-weight: 600; color: #7c3aed;">🧠 ডিরেক্ট রিজননিং মডেল (Advanced Analytical Translating):</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 1.5 Pro</strong> অত্যন্ত নিখুঁত এবং গভীর যুক্তিযুক্ত অনুবাদ প্রদান করে। জটিল বৈশ্বিক সংবাদের গভীর বিশ্লেষণের জন্য পারফেক্ট, তবে এটি উচ্চ কোটা চার্জ করে।</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 1.5 Pro</strong> delivers top-tier translation intelligence for highly analytical deep news, using more tokens.)</p>';
+                                                    } else {
+                                                        html += '<p style="margin: 0; font-weight: 600; color: #475569;">⚙️ স্ট্যান্ডার্ড প্রসেসিং মডেল (Standard Model):</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>' + selectedModel + '</strong> স্ট্যান্ডার্ড গতিতে কাজ করে। আপনার এপিআই কি-তে কোটা সচল থাকলে এটি সাধারণ রিপোর্টিংয়ের কাজ চমৎকারভাবে সম্পন্ন করবে।</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: Running standard model ' + selectedModel + '. Excellent for typical automated publications.)</p>';
+                                                    }
+                                                    msgContainer.html(html);
+                                                }
+                                            }
+                                            
+                                            // Handle triggers on key input and model changes
+                                            $('#ainap_gemini_model').change(function() {
+                                                updateAdvisorUI();
+                                            });
+                                            $('#ainap_api_key').on('input keyup change', function() {
+                                                // Reset quota error flag if they start typing a new key
+                                                var key = $(this).val() || '';
+                                                if (key.length > 20 && key !== '••••••••••••••••' && key.indexOf('AIzaSySimulated') === -1) {
+                                                    hasRecentQuotaError = false;
+                                                }
+                                                updateAdvisorUI();
+                                            });
+                                            
+                                            // Initial call
+                                            updateAdvisorUI();
+                                        });
+                                    </script>
                                 </td>
                             </tr>
 
@@ -2412,6 +2536,19 @@ class Admin_Settings {
                                         <label for="ainap_auto_extract_source_image">
                                             <input type="checkbox" id="ainap_auto_extract_source_image" name="ainap_settings[auto_extract_source_image]" value="yes" <?php checked( ! isset( $settings['auto_extract_source_image'] ) || $settings['auto_extract_source_image'] === 'yes' ); ?>>
                                             <?php esc_html_e( 'Automatically extract and copy thumbnail/cover image URL from reference news website pages (via og:image metadata) if not found in RSS feed standard tags.', 'ai-news-auto-publisher' ); ?>
+                                        </label>
+                                    </fieldset>
+                                </td>
+                            </tr>
+
+                            <!-- Draft if No Featured Image -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Draft if No Image', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_draft_if_no_image">
+                                            <input type="checkbox" id="ainap_draft_if_no_image" name="ainap_settings[draft_if_no_image]" value="yes" <?php checked( isset( $settings['draft_if_no_image'] ) && $settings['draft_if_no_image'] === 'yes' ); ?>>
+                                            <?php esc_html_e( 'If enabled, any generated news articles that do not have a valid featured image (due to no image in feed, extraction failure, or placeholder failure) will be saved as "Draft" instead of "Publish".', 'ai-news-auto-publisher' ); ?>
                                         </label>
                                     </fieldset>
                                 </td>
@@ -3331,7 +3468,14 @@ You are a professional journalist and expert translator. Translate and rewrite t
 
 {$format_instruction}
 
-CRITICAL INSTRUCTION: If the "Source Text" is very short (e.g., a brief summary, single sentence, or truncated snippet), you MUST use your own extensive journalistic knowledge, creativity, and context based on the title to write a complete, rich, fully-fleshed, and highly detailed multi-paragraph news report (approx. 400-600 words) in Bengali. Do not limit yourself to translating the snippet; elaborate on the topic, explain the background context, implications, and provide a full-length article structure with multiple paragraphs so the reader gets a complete, satisfying news story.
+CRITICAL REWRITING RULES:
+1. FULL ARTICLE REWRITE: You MUST rewrite the entire news article fully, comprehensively, and in detail (minimum 400-600 words). If the "Source Text" is very short, brief, or truncated, do NOT write a brief summary. Instead, use your extensive journalistic knowledge, background context, and creativity to elaborate on the topic, explain the causes, context, and potential implications, structured into multiple rich paragraphs.
+2. NO PLAGIARISM: Fully rephrase every single sentence. Do not copy sentence structures or word orders. Write in a natural, native, and engaging Bengali journalistic style.
+3. FACTUAL ACCURACY & CURRENT BD POLITICAL STATUS: You must adhere strictly to factual accuracy. Never output hallucinated or outdated facts, especially concerning the political or government structure of Bangladesh. Specifically, note the current state in Bangladesh:
+   - Bangladesh is currently under an Interim Government led by Chief Adviser Dr. Muhammad Yunus (ড. মুহাম্মদ ইউনূস).
+   - Sheikh Hasina is NOT the Prime Minister (she resigned and fled). Referring to her as the current Prime Minister or current government leader is a critical, dangerous, and unacceptable error.
+   - Do NOT confuse political figures (e.g., Tareq Rahman is a BNP leader, not the current head of the Bangladesh government).
+   - Carefully verify all names, designations, and roles from the source text and current global context before writing. Always write objective, verified, and strictly factual news.
 
 Source Title: {$original_title}
 Source Text: {$body_text}
@@ -3352,20 +3496,29 @@ EOT;
 
         // Retrieve selected Gemini model from settings
         $settings = get_option( 'ainap_settings', [] );
-        $model = isset( $settings['gemini_model'] ) && ! empty( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'gemini-3.1-flash-lite';
+        $model = isset( $settings['gemini_model'] ) && ! empty( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'gemini-1.5-flash';
 
-        // Map simulated model names to real, existing production Gemini API models
-        $real_model = 'gemini-2.0-flash'; // Standard globally active fallback
-        if ( strpos( $model, 'pro' ) !== false ) {
+        // Map selected/simulated model names to real, existing production Gemini API models
+        $real_model = 'gemini-1.5-flash'; // Standard globally active fallback
+        if ( strpos( $model, 'pro' ) !== false || strpos( $model, '1.5-pro' ) !== false ) {
             $real_model = 'gemini-1.5-pro';
-        } elseif ( strpos( $model, '3.5' ) !== false ) {
+        } elseif ( strpos( $model, '2.5' ) !== false || strpos( $model, '2.5-flash' ) !== false ) {
+            $real_model = 'gemini-2.5-flash';
+        } elseif ( strpos( $model, '2.0' ) !== false || strpos( $model, '2.0-flash' ) !== false ) {
             $real_model = 'gemini-2.0-flash';
+        } elseif ( strpos( $model, '1.5-flash' ) !== false ) {
+            $real_model = 'gemini-1.5-flash';
+        } elseif ( strpos( $model, '3.5' ) !== false ) {
+            $real_model = 'gemini-2.0-flash'; // Mapping for compatibility
         } else {
             $real_model = 'gemini-1.5-flash';
         }
 
         // Construct list of alternative model failovers to try in order
         $models_to_try = [ $real_model ];
+        if ( ! in_array( 'gemini-2.5-flash', $models_to_try ) ) {
+            $models_to_try[] = 'gemini-2.5-flash';
+        }
         if ( ! in_array( 'gemini-2.0-flash', $models_to_try ) ) {
             $models_to_try[] = 'gemini-2.0-flash';
         }
@@ -3615,9 +3768,171 @@ class Post_Publisher {
             if ( $meta_title_query->have_posts() ) {
                 return true;
             }
+
+            // Quaternary check: Semantic/Fuzzy title similarity check against recently published posts to prevent different news sources from rewriting the same story.
+            $recent_args = [
+                'post_type'      => 'post',
+                'post_status'    => [ 'publish', 'draft', 'pending', 'private' ],
+                'posts_per_page' => 30,
+                'orderby'        => 'date',
+                'order'          => 'DESC',
+                'fields'         => 'ids',
+            ];
+            $recent_query = new \\WP_Query( $recent_args );
+            if ( $recent_query->have_posts() ) {
+                foreach ( $recent_query->posts as $p_id ) {
+                    // Check against original title if available
+                    $orig_title = get_post_meta( $p_id, '_ainap_original_title', true );
+                    if ( ! empty( $orig_title ) ) {
+                        $metrics = self::calculate_title_similarity( $title, $orig_title );
+                        if ( $metrics['jaccard'] >= 0.48 || ( $metrics['jaccard'] >= 0.38 && $metrics['containment'] >= 0.75 ) ) {
+                            Logger::log( sprintf( 'Semantic duplicate detected! New title "%s" matches existing original title "%s" (Jaccard: %d%%, Containment: %d%%)', $title, $orig_title, round( $metrics['jaccard'] * 100 ), round( $metrics['containment'] * 100 ) ), 'info' );
+                            return true;
+                        }
+                    }
+                    // Also check against published Bengali title (translated/rewritten title)
+                    $pub_title = get_the_title( $p_id );
+                    if ( ! empty( $pub_title ) ) {
+                        $metrics = self::calculate_title_similarity( $title, $pub_title );
+                        if ( $metrics['jaccard'] >= 0.48 || ( $metrics['jaccard'] >= 0.38 && $metrics['containment'] >= 0.75 ) ) {
+                            Logger::log( sprintf( 'Semantic duplicate detected! New title "%s" matches existing published title "%s" (Jaccard: %d%%, Containment: %d%%)', $title, $pub_title, round( $metrics['jaccard'] * 100 ), round( $metrics['containment'] * 100 ) ), 'info' );
+                            return true;
+                        }
+                    }
+                }
+            }
         }
 
         return false;
+    }
+
+    /**
+     * Calculates the token similarity between two titles using Jaccard and containment metrics
+     */
+    public static function calculate_title_similarity( $title1, $title2 ) {
+        // Lowercase and decode HTML entities
+        $t1 = mb_strtolower( html_entity_decode( $title1, ENT_QUOTES, 'UTF-8' ), 'UTF-8' );
+        $t2 = mb_strtolower( html_entity_decode( $title2, ENT_QUOTES, 'UTF-8' ), 'UTF-8' );
+        
+        // Normalize Unicode (FORM C) to resolve composable character representation differences (e.g. nukta-based rra ড় vs composite rra)
+        if ( class_exists( 'Normalizer' ) ) {
+            $t1 = \\Normalizer::normalize( $t1, \\Normalizer::FORM_C );
+            $t2 = \\Normalizer::normalize( $t2, \\Normalizer::FORM_C );
+        }
+        
+        // Remove common Bangladeshi media/publisher branding/agency names from end or beginning of titles
+        $branding_patterns = [
+            '/\\s*[-|•।:\\/]+\\s*(প্রথম আলো|prothom alo|কালের কণ্ঠ|kaler kantho|যুগান্তর|jugantor|সমকাল|samakal|বিডিনিউজ|bdnews24|ইত্তেফাক|ittefaq|banglanews24|বাংলানিউজ|নয়া দিগন্ত|noya diganto|বাংলাদেশ প্রতিদিন|bd pratidin|ডেইলি স্টার|daily star|ঢাকা পোস্ট|dhaka post|যমুনা টিভি|jamuna tv|время новостей|সময় সংবাদ|somoy news)/ui',
+            '/^(প্রথম আলো|prothom alo|কালের কণ্ঠ|kaler kantho|যুগান্তর|jugantor|সমকাল|samakal|বিডিনিউজ|bdnews24|ইত্তেফাক|ittefaq|banglanews24|বাংলানিউজ|নয়া দিগন্ত|noya diganto|বাংলাদেশ প্রতিদিন|bd pratidin|ডেইলি স্টার|daily star|ঢাকা পোস্ট|dhaka post|যমুনা টিভি|jamuna tv|время новостей|সময় সংবাদ|somoy news)\\s*[-|•।:\\/]+\\s*/ui'
+        ];
+        $t1 = preg_replace( $branding_patterns, '', $t1 );
+        $t2 = preg_replace( $branding_patterns, '', $t2 );
+
+        // Extract numbers and perform a Numeric Compatibility Failsafe Check
+        $t1_nums = self::extract_normalized_numbers( $t1 );
+        $t2_nums = self::extract_normalized_numbers( $t2 );
+        if ( ! empty( $t1_nums ) && ! empty( $t2_nums ) ) {
+            $common_nums = array_intersect( $t1_nums, $t2_nums );
+            // If both titles contain numbers but don't share at least one common number, they cannot be duplicates
+            if ( empty( $common_nums ) ) {
+                return [ 'jaccard' => 0, 'containment' => 0 ];
+            }
+        }
+        
+        // Clean up non-letter and non-numeric characters using proper Unicode properties
+        $t1 = preg_replace( '/[^\\p{L}\\p{N}\\s]/u', ' ', $t1 );
+        $t2 = preg_replace( '/[^\\p{L}\\p{N}\\s]/u', ' ', $t2 );
+        
+        $words1 = array_filter( explode( ' ', $t1 ) );
+        $words2 = array_filter( explode( ' ', $t2 ) );
+        
+        // Comprehensive Bengali and English Stop Words (Grammar Particles, Pronouns, Copulas)
+        $stop_words = [
+            // English Stop Words
+            'the', 'is', 'in', 'and', 'to', 'of', 'for', 'on', 'with', 'a', 'an', 'at', 'by', 'from', 'up', 'about', 'over', 'after', 'before', 'out', 'into', 'under', 'again', 'then', 'once', 'this', 'that', 'these', 'those', 'it', 'its', 'they', 'them', 'their', 'who', 'whom', 'which', 'what', 'why', 'how', 'where', 'when',
+            // Bengali Stop Words
+            'এবং', 'ও', 'কিন্তু', 'আর', 'কিংবা', 'চেয়ে', 'থেকে', 'হতে', 'করতে', 'করে', 'হয়ে', 'জন্য', 'সাথে', 'দ্বারা', 'প্রতি', 'নিয়ে', 'মাধ্যমে', 'এই', 'সেই', 'তা', 'তারা', 'তিনি', 'সে', 'আমি', 'তুমি', 'আমরা', 'তোমরা', 'নিজে', 'কি', 'কী', 'কেন', 'কীভাবে', 'কোথায়', 'কখন', 'কোন', 'কোনো', 'সব', 'অনেক', 'কিছু', 'এক', 'একটি', 'একটা', 'হয়', 'ছিল', 'হবে', 'হচ্ছে', 'হয়েছিল', 'করছেন', 'করছে', 'করলো', 'দিল', 'দিলো', 'গেল', 'পেল', 'জানালেন', 'বললেন', 'যে', 'যা', 'তাঁরা', 'তাঁর', 'তার', 'কাকে', 'কার', 'আমাদের', 'তোমাদের', 'তাদের', 'নিজের', 'নিজেদের', 'আমার', 'তোমার', 'উচিৎ', 'учит', 'তখন', 'এখন', 'তখনই', 'এখনই', 'আজ', 'কাল', 'গতকাল', 'আগামীকাল', 'পরশু', 'সবাই', 'সবাইকে', 'সবাইর', 'মতো', 'মত', 'মতই', 'মতোই', 'মতোন', 'অবশ্যই', 'হঠাৎ', 'হতো', 'হতেন', 'ছিলো', 'ছিলেন', 'থাকে', 'থাকবে', 'থাকেন', 'থাকলে', 'হলেও', 'নয়', 'নয়', 'হলো', 'হল'
+        ];
+        
+        // Filter stop words, short tokens, and apply lightweight stemming
+        $words1_clean = [];
+        foreach ( $words1 as $w ) {
+            if ( ! in_array( $w, $stop_words ) ) {
+                $stemmed = self::stem_bangla_word( $w );
+                if ( mb_strlen( $stemmed, 'UTF-8' ) >= 2 || is_numeric( $stemmed ) ) {
+                    $words1_clean[] = $stemmed;
+                }
+            }
+        }
+        
+        $words2_clean = [];
+        foreach ( $words2 as $w ) {
+            if ( ! in_array( $w, $stop_words ) ) {
+                $stemmed = self::stem_bangla_word( $w );
+                if ( mb_strlen( $stemmed, 'UTF-8' ) >= 2 || is_numeric( $stemmed ) ) {
+                    $words2_clean[] = $stemmed;
+                }
+            }
+        }
+        
+        if ( empty( $words1_clean ) || empty( $words2_clean ) ) {
+            return [ 'jaccard' => 0, 'containment' => 0 ];
+        }
+        
+        $intersection = array_intersect( $words1_clean, $words2_clean );
+        $union = array_unique( array_merge( $words1_clean, $words2_clean ) );
+        
+        $jaccard = count( $intersection ) / count( $union );
+        
+        $min_count = min( count( $words1_clean ), count( $words2_clean ) );
+        $containment = $min_count > 0 ? count( $intersection ) / $min_count : 0;
+        
+        return [
+            'jaccard'     => $jaccard,
+            'containment' => $containment,
+        ];
+    }
+
+    /**
+     * Extracts and normalizes numbers from Bengali text to English digits for cross-comparison
+     */
+    public static function extract_normalized_numbers( $text ) {
+        $bn_digits = [ '০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯' ];
+        $en_digits = [ '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' ];
+        
+        $normalized = str_replace( $bn_digits, $en_digits, $text );
+        preg_match_all( '/\\d+/u', $normalized, $matches );
+        
+        return ! empty( $matches[0] ) ? $matches[0] : [];
+    }
+
+    /**
+     * Lightweight Bengali suffix stripper (stemmer) to extract root words
+     */
+    public static function stem_bangla_word( $word ) {
+        $len = mb_strlen( $word, 'UTF-8' );
+        if ( $len <= 3 ) {
+            return $word;
+        }
+        
+        // Grammatical inflections and suffixes ordered by length (longest first)
+        $suffixes = [
+            'নিজেদের', 'গুলোর', 'গুলির', 'গুলোকে', 'গুলিকে',
+            'দেরকে', 'গুলোতে', 'গুলিতে',
+            'দের', 'গুলো', 'গুলি', 'টিকে', 'টাকে', 'কার',
+            'ের', 'কে', 'তে', 'রা', 'টা', 'টি', 'য়', 'ে'
+        ];
+        
+        foreach ( $suffixes as $suffix ) {
+            $s_len = mb_strlen( $suffix, 'UTF-8' );
+            if ( $len - $s_len >= 2 ) { // Keep at least 2 characters of root
+                if ( mb_substr( $word, -$s_len, null, 'UTF-8' ) === $suffix ) {
+                    return mb_substr( $word, 0, $len - $s_len, 'UTF-8' );
+                }
+            }
+        }
+        
+        return $word;
     }
 
     /**

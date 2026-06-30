@@ -358,8 +358,8 @@ async function startServer() {
     license_type: "Free Demo (Inactive)",
     license_email: "",
     license_expiry: "",
-    plugin_version: "1.0.4",
-    update_available: true,
+    plugin_version: "1.0.5",
+    update_available: false,
     latest_version: "1.0.5",
     changelog: "Optimized RSS parser, fixed website category mapping filters, upgraded Gemini API response processing, and refined Bengali translation accuracy."
   };
@@ -2003,7 +2003,10 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
   // Download plugin ZIP file
   app.get("/api/export-zip", async (req, res) => {
     try {
-      const folderName = (req.query.folder as string) || "wp-newsmaster";
+      let folderName = (req.query.folder as string) || "wp-newsmaster";
+      if (folderName === "includes" || folderName === "templates" || !folderName || folderName.trim() === "") {
+        folderName = "wp-newsmaster";
+      }
       const zip = new JSZip();
       const rootFolder = zip.folder(folderName);
 
