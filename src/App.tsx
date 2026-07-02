@@ -31,6 +31,9 @@ interface SimulatedLog {
 
 interface SimulatedSettings {
   api_key: string;
+  api_keys?: string[];
+  auto_select_model?: boolean;
+  freshness_window_hours?: number;
   rss_feeds: string[];
   post_status: string;
   author_id: number;
@@ -57,6 +60,7 @@ interface SimulatedSettings {
   update_available?: boolean;
   latest_version?: string;
   changelog?: string;
+  openai_key?: string;
 }
 
 interface SimulatedPost {
@@ -96,8 +100,15 @@ export default function App() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [language, setLanguage] = useState<"en" | "bn">("en");
   const [licensePresetKey, setLicensePresetKey] = useState<string>("");
-  const [isSandboxUnlocked, setIsSandboxUnlocked] = useState<boolean>(false);
-  const [sandboxRole, setSandboxRole] = useState<"admin" | "guest">("guest");
+  const [isSandboxUnlocked, setIsSandboxUnlocked] = useState<boolean>(() => {
+    return localStorage.getItem("isSandboxUnlocked") === "true";
+  });
+  const [sandboxRole, setSandboxRole] = useState<"admin" | "guest">(() => {
+    return (localStorage.getItem("sandboxRole") as "admin" | "guest") || "guest";
+  });
+  const [sandboxToken, setSandboxToken] = useState<string>(() => {
+    return localStorage.getItem("sandboxToken") || "";
+  });
   const [activeTab, setActiveTab] = useState<"simulator" | "posts" | "code">("simulator");
   const [settings, setSettings] = useState<SimulatedSettings | null>(null);
   const [posts, setPosts] = useState<SimulatedPost[]>([]);
@@ -106,6 +117,34 @@ export default function App() {
   const [isFetchingFeeds, setIsFetchingFeeds] = useState<boolean>(false);
   const [isKeyConfigured, setIsKeyConfigured] = useState<boolean>(false);
   const [isClientOnlyMode, setIsClientOnlyMode] = useState<boolean>(false);
+  const [smartAiState, setSmartAiState] = useState<any>(null);
+
+  // Secure proxy fetch that appends sandbox tokens for server-side authorization
+  const sandboxFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const role = localStorage.getItem("sandboxRole") || sandboxRole || "guest";
+    const token = localStorage.getItem("sandboxToken") || sandboxToken || "";
+    
+    const headers = new Headers(init?.headers);
+    headers.set("x-sandbox-role", role);
+    headers.set("x-sandbox-token", token);
+    
+    return fetch(input, {
+      ...init,
+      headers
+    });
+  };
+
+  const loadSmartAiStatus = async () => {
+    try {
+      const res = await sandboxFetch("/api/simulator/ai-status");
+      if (res.ok) {
+        const data = await res.json();
+        setSmartAiState(data.state);
+      }
+    } catch (err) {
+      console.warn("Could not load Smart AI Status from server", err);
+    }
+  };
 
   const addSimulatedLogClient = (message: string, type: "info" | "success" | "warning" | "error" = "info") => {
     const newLog: SimulatedLog = {
@@ -213,7 +252,7 @@ export default function App() {
   // Sync simulator state on load
   const loadSimulatorStatus = async () => {
     try {
-      const response = await fetch("/api/simulator/status");
+      const response = await sandboxFetch("/api/simulator/status");
       if (response.ok) {
         const data = await response.json();
         setSettings(data.settings);
@@ -221,6 +260,8 @@ export default function App() {
         setLogs(data.logs);
         setIsKeyConfigured(!!data.settings.api_key || data.settings.api_key === "••••••••••••••••");
         setIsClientOnlyMode(false);
+        // Load our advanced Smart AI State
+        await loadSmartAiStatus();
       } else {
         initClientOnlyState();
       }
@@ -283,7 +324,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/settings", {
+      const response = await sandboxFetch("/api/simulator/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newSettings),
@@ -307,7 +348,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/clear-logs", { method: "POST" });
+      const response = await sandboxFetch("/api/simulator/clear-logs", { method: "POST" });
       if (response.ok) {
         const data = await response.json();
         setLogs(data.logs);
@@ -326,7 +367,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/clear-posts", { method: "POST" });
+      const response = await sandboxFetch("/api/simulator/clear-posts", { method: "POST" });
       if (response.ok) {
         const data = await response.json();
         setPosts(data.posts);
@@ -443,7 +484,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/fetch-feeds");
+      const response = await sandboxFetch("/api/simulator/fetch-feeds");
       if (response.ok) {
         const data = await response.json();
         await loadSimulatorStatus();
@@ -532,7 +573,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/process-article", {
+      const response = await sandboxFetch("/api/simulator/process-article", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(item),
@@ -576,7 +617,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/trigger-cron", { method: "POST" });
+      const response = await sandboxFetch("/api/simulator/trigger-cron", { method: "POST" });
       if (response.ok) {
         await loadSimulatorStatus();
       }
@@ -599,7 +640,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/update-post", {
+      const response = await sandboxFetch("/api/simulator/update-post", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedPost),
@@ -651,7 +692,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/activate-license", {
+      const response = await sandboxFetch("/api/simulator/activate-license", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ license_key: licenseKey, license_email: licenseEmail }),
@@ -687,7 +728,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/deactivate-license", {
+      const response = await sandboxFetch("/api/simulator/deactivate-license", {
         method: "POST"
       });
       if (response.ok) {
@@ -716,7 +757,7 @@ export default function App() {
     }
 
     try {
-      const response = await fetch("/api/simulator/update-plugin-version", {
+      const response = await sandboxFetch("/api/simulator/update-plugin-version", {
         method: "POST"
       });
       if (response.ok) {
@@ -1130,8 +1171,12 @@ Happy Publishing!`;
             >
               <SandboxLogin 
                 language={language} 
-                onUnlock={async (role) => {
+                onUnlock={async (role, token) => {
+                  localStorage.setItem("isSandboxUnlocked", "true");
+                  localStorage.setItem("sandboxRole", role);
+                  localStorage.setItem("sandboxToken", token);
                   setSandboxRole(role);
+                  setSandboxToken(token);
                   setIsSandboxUnlocked(true);
                   if (role === "guest") {
                     await handleActivateLicense("WPMS-7DAY-PRO1-7777", "guest-test@newsauto.com");
@@ -1259,8 +1304,15 @@ Happy Publishing!`;
 
                     {/* Lock Sandbox Button */}
                     <button
-                      onClick={() => setIsSandboxUnlocked(false)}
-                      className="px-3 py-2 text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-100 rounded-md shadow-xs flex items-center gap-1.5 transition-all cursor-pointer mr-1"
+                      onClick={() => {
+                        localStorage.removeItem("isSandboxUnlocked");
+                        localStorage.removeItem("sandboxRole");
+                        localStorage.removeItem("sandboxToken");
+                        setSandboxRole("guest");
+                        setSandboxToken("");
+                        setIsSandboxUnlocked(false);
+                      }}
+                      className="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-md shadow-xs flex items-center gap-1.5 transition-all cursor-pointer mr-1"
                       title="Lock developer workspace"
                     >
                       <Lock className="w-3.5 h-3.5" />
@@ -1395,13 +1447,15 @@ Happy Publishing!`;
                             language={language}
                             role={sandboxRole}
                             isClientOnlyMode={isClientOnlyMode}
+                            smartAiState={smartAiState}
+                            onReloadSmartAi={loadSmartAiStatus}
                           />
                         )}
 
                         {activeTab === "posts" && (
                           <PublishedPosts
                             posts={posts}
-                            onClear={handleClearPosts}
+                            onClear={sandboxRole === "admin" ? handleClearPosts : undefined}
                             onUpdatePost={handleUpdatePost}
                           />
                         )}

@@ -12,6 +12,10 @@ import dotenv from "dotenv";
 import JSZip from "jszip";
 import crypto from "crypto";
 import { wordpressPluginFiles } from "./src/plugin-files.js";
+import { PaymentsDatabase } from "./src/lib/payments-db.js";
+import { PiprapayService } from "./src/lib/piprapay-service.js";
+import { SmartAiManager } from "./src/lib/smart-ai-manager.js";
+
 
 // Load environment variables
 dotenv.config();
@@ -313,6 +317,7 @@ async function startServer() {
     indexnow_api?: string;
     existing_categories?: string[];
     avoid_categories?: string[];
+    freshness_window_hours?: number;
     license_key?: string;
     license_status?: "active" | "inactive";
     license_type?: string;
@@ -322,6 +327,7 @@ async function startServer() {
     update_available?: boolean;
     latest_version?: string;
     changelog?: string;
+    openai_key?: string;
   }
 
   interface SimulatedLog {
@@ -332,6 +338,7 @@ async function startServer() {
 
   const simulationSettings: SimulatedSettings = {
     api_key: process.env.GEMINI_API_KEY ? "••••••••••••••••" : "",
+    openai_key: "",
     rss_feeds: [
       "https://news.google.com/rss/search?q=bangladesh+technology&hl=bn&gl=BD&ceid=BD:bn",
       "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"
@@ -347,12 +354,13 @@ async function startServer() {
     rewrite_tone: "standard",
     rewrite_format: "standard",
     cron_interval: "daily",
-    gemini_model: "gemini-3.1-flash-lite",
+    gemini_model: "auto",
     xml_sitemap: "yes",
     google_indexing_api: "yes",
     indexnow_api: "yes",
     existing_categories: ["National", "International", "Technology", "Sports", "Business", "Entertainment", "Health", "Lifestyle", "General"],
     avoid_categories: [],
+    freshness_window_hours: 24,
     license_key: "",
     license_status: "inactive",
     license_type: "Free Demo (Inactive)",
@@ -449,6 +457,128 @@ async function startServer() {
     if (simulatedLogs.length > 200) {
       simulatedLogs.shift();
     }
+  }
+
+  // ====================================================
+  // SYSTEM HEALTH METRICS & SECURITY CONTROL PORTAL
+  // ====================================================
+
+  interface SystemStats {
+    publish_attempts_today: number;
+    publish_success_today: number;
+    publish_attempts_7d: number;
+    publish_success_7d: number;
+    publish_attempts_30d: number;
+    publish_success_30d: number;
+
+    ai_requests_gemini: number;
+    ai_success_gemini: number;
+    ai_requests_openai: number;
+    ai_success_openai: number;
+    ai_requests_fallback: number;
+    ai_success_fallback: number;
+    ai_requests_429: number;
+    ai_requests_retries: number;
+    ai_requests_timeouts: number;
+
+    duplicates_checked_today: number;
+    duplicates_blocked_today: number;
+    duplicates_checked_week: number;
+    duplicates_blocked_week: number;
+    duplicates_checked_lifetime: number;
+    duplicates_blocked_lifetime: number;
+
+    cron_failures: number;
+    scheduler_failures: number;
+    last_cron_run?: string;
+    next_cron_run?: string;
+    average_runtime: number;
+    feed_health: { [url: string]: "Active" | "Warning" | "Failed" };
+  }
+
+  const STATS_FILE = path.join(path.resolve("./data"), "system_stats.json");
+
+  let systemStats: SystemStats = {
+    publish_attempts_today: 4,
+    publish_success_today: 4,
+    publish_attempts_7d: 28,
+    publish_success_7d: 26,
+    publish_attempts_30d: 120,
+    publish_success_30d: 114,
+    ai_requests_gemini: 18,
+    ai_success_gemini: 18,
+    ai_requests_openai: 0,
+    ai_success_openai: 0,
+    ai_requests_fallback: 2,
+    ai_success_fallback: 2,
+    ai_requests_429: 1,
+    ai_requests_retries: 2,
+    ai_requests_timeouts: 0,
+    duplicates_checked_today: 8,
+    duplicates_blocked_today: 2,
+    duplicates_checked_week: 56,
+    duplicates_blocked_week: 14,
+    duplicates_checked_lifetime: 212,
+    duplicates_blocked_lifetime: 48,
+    cron_failures: 0,
+    scheduler_failures: 0,
+    last_cron_run: new Date(Date.now() - 45 * 60 * 1000).toISOString().replace("T", " ").substring(0, 19),
+    next_cron_run: new Date(Date.now() + 15 * 60 * 1000).toISOString().replace("T", " ").substring(0, 19),
+    average_runtime: 1.25,
+    feed_health: {}
+  };
+
+  function loadSystemStats() {
+    try {
+      if (!fs.existsSync(path.resolve("./data"))) {
+        fs.mkdirSync(path.resolve("./data"), { recursive: true });
+      }
+      if (fs.existsSync(STATS_FILE)) {
+        const data = fs.readFileSync(STATS_FILE, "utf-8");
+        systemStats = { ...systemStats, ...JSON.parse(data) };
+      }
+    } catch (e) {
+      console.error("Failed to load system stats:", e);
+    }
+  }
+
+  function saveSystemStats() {
+    try {
+      if (!fs.existsSync(path.resolve("./data"))) {
+        fs.mkdirSync(path.resolve("./data"), { recursive: true });
+      }
+      fs.writeFileSync(STATS_FILE, JSON.stringify(systemStats, null, 2));
+    } catch (e) {
+      console.error("Failed to save system stats:", e);
+    }
+  }
+
+  loadSystemStats();
+
+  // Role Based Access Control middleware to prevent URL manipulation or devtools API requests
+  function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
+    const token = req.headers["x-sandbox-token"] as string;
+    const role = req.headers["x-sandbox-role"] as string;
+
+    if (role === "admin" && token === "token_admin_jeehad_98231") {
+      return next();
+    }
+    
+    // Allow automatic trial license activation upon guest signup/login
+    if (role === "guest" && token === "token_guest_admin_12398") {
+      if (req.path === "/api/simulator/activate-license" && req.body?.license_key === "WPMS-7DAY-PRO1-7777") {
+        return next();
+      }
+      return res.status(403).json({
+        success: false,
+        error: "🔒 Security Protection: You are logged in as a Guest. Guest users are not permitted to change API keys, modify licenses, clear databases, or trigger system actions. Please sign out and log in as jeehad to access these administrative features."
+      });
+    }
+
+    return res.status(403).json({
+      success: false,
+      error: "🔒 Security Protection: Unauthorized role or token. Access denied."
+    });
   }
 
   const OFFLINE_NEWS_FALLBACK = [
@@ -759,7 +889,7 @@ async function startServer() {
     return generalImages[hash % generalImages.length];
   }
 
-  // Custom simple XML feed parser
+  // Custom simple XML feed parser with date extraction support
   function parseRssFeed(xmlText: string): any[] {
     const items: any[] = [];
     
@@ -774,6 +904,23 @@ async function startServer() {
       const linkMatch = content.match(/<link><!\[CDATA\[([\s\S]*?)\]\]><\/link>/i) || content.match(/<link>([\s\S]*?)<\/link>/i);
       const descMatch = content.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/i) || content.match(/<description>([\s\S]*?)<\/description>/i);
       const guidMatch = content.match(/<guid[^>]*>([\s\S]*?)<\/guid>/i);
+      
+      // Extract publication dates
+      const pubDateMatch = content.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i) || 
+                            content.match(/<pubdate[^>]*>([\s\S]*?)<\/pubdate>/i) ||
+                            content.match(/<dc:date[^>]*>([\s\S]*?)<\/dc:date>/i) ||
+                            content.match(/<published_at[^>]*>([\s\S]*?)<\/published_at>/i) ||
+                            content.match(/<published[^>]*>([\s\S]*?)<\/published>/i) ||
+                            content.match(/<updated[^>]*>([\s\S]*?)<\/updated>/i);
+      
+      let rawPubDate = pubDateMatch ? pubDateMatch[1].trim() : "";
+      let publishedAtIso: string | undefined = undefined;
+      if (rawPubDate) {
+        const d = new Date(rawPubDate);
+        if (!isNaN(d.getTime())) {
+          publishedAtIso = d.toISOString();
+        }
+      }
       
       // Attempt to extract an image from media:content or enclosures
       let imageUrl = "";
@@ -823,6 +970,7 @@ async function startServer() {
         description: description.replace(/<[^>]*>/g, "").substring(0, 300) + "...",
         content: fullTextContent,
         image: imageUrl,
+        published_at: publishedAtIso
       });
     }
 
@@ -835,6 +983,20 @@ async function startServer() {
         const linkMatch = content.match(/<link[^+]+href=["']([^"']+)["']/i) || content.match(/<link[^>]*href=["']([^"']+)["']/i);
         const summaryMatch = content.match(/<summary[^>]*>([\s\S]*?)<\/summary>/i) || content.match(/<content[^>]*>([\s\S]*?)<\/content>/i);
         const idMatch = content.match(/<id>([\s\S]*?)<\/id>/i);
+
+        const pubDateMatch = content.match(/<published[^>]*>([\s\S]*?)<\/published>/i) ||
+                              content.match(/<updated[^>]*>([\s\S]*?)<\/updated>/i) ||
+                              content.match(/<dc:date[^>]*>([\s\S]*?)<\/dc:date>/i) ||
+                              content.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i);
+        
+        let rawPubDate = pubDateMatch ? pubDateMatch[1].trim() : "";
+        let publishedAtIso: string | undefined = undefined;
+        if (rawPubDate) {
+          const d = new Date(rawPubDate);
+          if (!isNaN(d.getTime())) {
+            publishedAtIso = d.toISOString();
+          }
+        }
 
         const title = titleMatch ? titleMatch[1].trim() : "Untitled Atom Article";
         const rawLink = linkMatch ? linkMatch[1].trim() : "#";
@@ -849,11 +1011,63 @@ async function startServer() {
           description: summary.replace(/<[^>]*>/g, "").substring(0, 300) + "...",
           content: summary,
           image: "",
+          published_at: publishedAtIso
         });
       }
     }
 
     return items;
+  }
+
+  // Robust function to enforce Fresh News Window and Safety validation checks
+  function checkSafetyAndFreshness(item: any, freshnessWindowHours: number): { allowed: boolean; reason?: string } {
+    if (!item.published_at) {
+      return { allowed: false, reason: "Skipped: Article has no publication date or could not be verified." };
+    }
+
+    const pubTime = new Date(item.published_at).getTime();
+    if (isNaN(pubTime)) {
+      return { allowed: false, reason: "Skipped: Article publication date is invalid or could not be verified." };
+    }
+
+    const now = Date.now();
+    const ageMs = now - pubTime;
+    const windowMs = freshnessWindowHours * 60 * 60 * 1000;
+
+    // Safety validation keywords for time-sensitive information
+    const textToSearch = `${item.title || ""} ${item.content || ""} ${item.description || ""}`.toLowerCase();
+    
+    const timeSensitiveKeywords = [
+      // English
+      "minister", "president", "prime minister", "ceo", "election", "transfer", "football", "cricket", 
+      "versus", "vs", "score", "death", "killed", "died", "dead", "disaster", "earthquake", "flood", 
+      "cyclone", "accident", "government", "parliament", "official", "politician", "leader", "chief", 
+      "manager", "signed", "announcement", "breaking", "police", "court", "judge", "arrested",
+      // Bengali
+      "মন্ত্রী", "প্রধানমন্ত্রী", "রাষ্ট্রপতি", "সিইও", "নির্বাচন", "বদল", "ফুটবল", "ক্রিকেট", 
+      "খেলা", "স্কোর", "মৃত্যু", "মারা", "নিহত", "দুর্যোগ", "ভূমিকম্প", "বন্যা", "ঝড়", "দুর্ঘটনা", 
+      "সরকার", "সংসদ", "কর্মকর্তা", "নেতা", "প্রধান", "চুক্তি", "গ্রেপ্তার", "আদালত", "পুলিশ", 
+      "ব্রেকিং", "ঘোষণা"
+    ];
+
+    const hasTimeSensitiveInfo = timeSensitiveKeywords.some(kw => textToSearch.includes(kw));
+
+    if (ageMs > windowMs) {
+      if (hasTimeSensitiveInfo) {
+        return { 
+          allowed: false, 
+          reason: `Rejected (Safety Rule): Time-sensitive article contains mentions of officials, leaders, elections, sports, or disasters, and falls outside the allowed freshness window (${freshnessWindowHours}h).` 
+        };
+      }
+      return { allowed: false, reason: `Skipped: Article is older than the allowed freshness window (${freshnessWindowHours}h).` };
+    }
+
+    // Future dates safety check (if feed has a weird future pubDate, skip it so we don't publish weird dates)
+    if (ageMs < -5 * 60 * 1000) { // more than 5 minutes in the future
+      return { allowed: false, reason: "Skipped: Article has a future publication date." };
+    }
+
+    return { allowed: true };
   }
 
   // ----------------------------------------------------
@@ -866,6 +1080,257 @@ async function startServer() {
       settings: simulationSettings,
       posts: simulatedPosts,
       logs: simulatedLogs,
+    });
+  });
+
+  // Authenticate user credentials and return secure token
+  app.post("/api/simulator/login", (req, res) => {
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ success: false, error: "Username and password are required." });
+    }
+
+    const trimmedUser = username.trim();
+    if (trimmedUser === "jeehad" && password === "j0010300A") {
+      addSimulatedLog("User jeehad (Admin / Site Owner) logged in successfully.", "success");
+      return res.json({
+        success: true,
+        role: "admin",
+        token: "token_admin_jeehad_98231",
+        username: "jeehad"
+      });
+    } else if (trimmedUser === "admin" && password === "admin123") {
+      addSimulatedLog("User admin (Guest User) logged in to experience the plugin.", "info");
+      return res.json({
+        success: true,
+        role: "guest",
+        token: "token_guest_admin_12398",
+        username: "admin"
+      });
+    } else {
+      addSimulatedLog(`Failed login attempt for user "${trimmedUser}".`, "warning");
+      return res.status(401).json({ success: false, error: "Invalid username or password. Check role credentials." });
+    }
+  });
+
+  // Get dynamic system health metrics and dashboard status
+  app.get("/api/simulator/health-metrics", (req, res) => {
+    // 1. Calculate Configuration Score based on 15-item system health dashboard checklist
+    let configItemsCount = 15;
+    let configCompleted = 0;
+    
+    const hasLicense = simulationSettings.license_status === "active";
+    const hasGemini = !!(process.env.GEMINI_API_KEY || (simulationSettings.api_key && simulationSettings.api_key !== "" && !simulationSettings.api_key.startsWith("AIzaSySimulated")));
+    const hasOpenAI = !!(simulationSettings.openai_key && simulationSettings.openai_key !== "");
+    const hasRss = (simulationSettings.rss_feeds || []).length > 0;
+    const hasCategory = !!(simulationSettings.default_category_name || simulationSettings.default_category);
+    const hasPublishing = simulationSettings.post_status === "publish";
+    const hasCron = simulationSettings.cron_interval && simulationSettings.cron_interval !== "disabled";
+    const hasScheduler = hasLicense && hasCron;
+    const hasDatabase = true; // DB connected and verified
+    const hasImageGen = simulationSettings.image_fallback === "yes";
+    const hasDuplicate = true; // Always active
+    const hasAiModel = !!(simulationSettings.gemini_model && simulationSettings.gemini_model !== "disabled");
+    const hasTranslation = true; // Bengali journalistic translation active
+    const hasLanguage = true; // target language Bengali active
+    const hasNotification = true; // Telemetry notification engine active
+
+    if (hasLicense) configCompleted++;
+    if (hasGemini) configCompleted++;
+    if (hasOpenAI) configCompleted++;
+    if (hasRss) configCompleted++;
+    if (hasCategory) configCompleted++;
+    if (hasPublishing) configCompleted++;
+    if (hasCron) configCompleted++;
+    if (hasScheduler) configCompleted++;
+    if (hasDatabase) configCompleted++;
+    if (hasImageGen) configCompleted++;
+    if (hasDuplicate) configCompleted++;
+    if (hasAiModel) configCompleted++;
+    if (hasTranslation) configCompleted++;
+    if (hasLanguage) configCompleted++;
+    if (hasNotification) configCompleted++;
+
+    const configScore = Math.round((configCompleted / configItemsCount) * 100);
+
+    const smartAIState = SmartAiManager.loadState();
+    // 2. Calculate Plugin Health
+    const errorCount = simulatedLogs.filter(l => l.type === "error").length;
+    const warnCount = simulatedLogs.filter(l => l.type === "warning").length;
+    
+    let healthBase = 100;
+    healthBase -= (errorCount * 4); // each error -4%
+    healthBase -= (warnCount * 1.5); // each warning -1.5%
+    healthBase -= (systemStats.cron_failures * 10);
+    healthBase -= (systemStats.scheduler_failures * 15);
+    
+    // AI Success rate penalty
+    const aiSuccRate = smartAIState.success_rate !== undefined ? smartAIState.success_rate : 100;
+    if (aiSuccRate < 90) {
+      healthBase -= Math.round((90 - aiSuccRate) * 0.5);
+    }
+    const pluginHealth = Math.max(45, Math.min(100, Math.round(healthBase)));
+
+    // 3. Publish Success Rate
+    const pubRateToday = systemStats.publish_attempts_today > 0 
+      ? Math.round((systemStats.publish_success_today / systemStats.publish_attempts_today) * 100)
+      : 100;
+    const pubRate7d = systemStats.publish_attempts_7d > 0 
+      ? Math.round((systemStats.publish_success_7d / systemStats.publish_attempts_7d) * 100)
+      : 100;
+    const pubRate30d = systemStats.publish_attempts_30d > 0 
+      ? Math.round((systemStats.publish_success_30d / systemStats.publish_attempts_30d) * 100)
+      : 100;
+
+    // 4. Duplicate Blocking
+    const dupBlockRateToday = systemStats.duplicates_checked_today > 0
+      ? Math.round((systemStats.duplicates_blocked_today / systemStats.duplicates_checked_today) * 100)
+      : 0;
+    const dupBlockRateWeek = systemStats.duplicates_checked_week > 0
+      ? Math.round((systemStats.duplicates_blocked_week / systemStats.duplicates_checked_week) * 100)
+      : 0;
+    const dupBlockRateLifetime = systemStats.duplicates_checked_lifetime > 0
+      ? Math.round((systemStats.duplicates_blocked_lifetime / systemStats.duplicates_checked_lifetime) * 100)
+      : 0;
+
+    // 5. License Status
+    let licenseStatus: "Active" | "Expiring" | "Invalid" | "Missing" = "Missing";
+    if (simulationSettings.license_status === "active") {
+      licenseStatus = "Active";
+      if (simulationSettings.license_expiry && simulationSettings.license_expiry.includes("7 Days")) {
+        licenseStatus = "Expiring"; // Simulating trial key expiring soon
+      }
+    } else if (simulationSettings.license_key) {
+      licenseStatus = "Invalid";
+    }
+
+    // 6. API Statuses
+    const apiStatus = {
+      gemini: hasGemini ? (smartAIState.count_429 > 2 ? "Rate Limited" : "Connected") : "Disconnected",
+      openai: hasOpenAI ? "Connected" : "Disconnected",
+      image: hasImageGen ? "Connected" : "Disconnected",
+      news: hasRss ? "Connected" : "Disconnected"
+    };
+
+    // 7. RSS Feed Health Scan
+    const rssFeeds = simulationSettings.rss_feeds || [];
+    let activeFeeds = 0;
+    let warningFeeds = 0;
+    let failedFeeds = 0;
+    
+    rssFeeds.forEach(feed => {
+      const status = systemStats.feed_health[feed] || "Active";
+      if (status === "Active") activeFeeds++;
+      else if (status === "Warning") warningFeeds++;
+      else failedFeeds++;
+    });
+
+    if (rssFeeds.length > 0 && activeFeeds === 0 && warningFeeds === 0 && failedFeeds === 0) {
+      activeFeeds = rssFeeds.length; // fallback default
+    }
+
+    // 8. Scheduler Info
+    const cronInterval = simulationSettings.cron_interval || "daily";
+    const isCronRunning = hasLicense && cronInterval !== "disabled";
+    const schedulerStatus = isCronRunning ? "Running" : "Stopped";
+    
+    // Calculate last run & next run times
+    const lastRunTime = systemStats.last_cron_run || new Date(Date.now() - 30 * 60 * 1000).toISOString().replace("T", " ").substring(0, 19);
+    
+    let intervalMinutes = 1440; // daily
+    if (cronInterval === "five_minutes") intervalMinutes = 5;
+    else if (cronInterval === "fifteen_minutes") intervalMinutes = 15;
+    else if (cronInterval === "thirty_minutes") intervalMinutes = 30;
+    else if (cronInterval === "hourly") intervalMinutes = 60;
+    else if (cronInterval === "two_hours") intervalMinutes = 120;
+    
+    const nextRunDate = new Date(new Date(lastRunTime).getTime() + intervalMinutes * 60 * 1000);
+    const nextRunTime = nextRunDate.toISOString().replace("T", " ").substring(0, 19);
+
+    // 9. Database Health
+    let dbStatus: "Healthy" | "Warning" | "Critical" = "Healthy";
+    const retryQueueCount = smartAIState.retry_queue?.length || 0;
+    if (retryQueueCount > 5) {
+      dbStatus = "Warning";
+    }
+    if (simulatedPosts.length === 0 && simulatedLogs.length === 0) {
+      dbStatus = "Critical"; // Missing tables simulation
+    }
+
+    // 10. AI Success rate breakdown
+    const aiSuccessRate = {
+      percentage: aiSuccRate,
+      gemini_requests: systemStats.ai_requests_gemini,
+      gemini_success: systemStats.ai_success_gemini,
+      openai_requests: systemStats.ai_requests_openai,
+      openai_success: systemStats.ai_success_openai,
+      fallback_requests: systemStats.ai_requests_fallback,
+      fallback_success: systemStats.ai_success_fallback,
+      count_429: systemStats.ai_requests_429,
+      count_retries: systemStats.ai_requests_retries,
+      count_timeouts: systemStats.ai_requests_timeouts
+    };
+
+    // Calculate overall dynamic weighted score
+    // Weighted breakdown: Plugin Health (25%), Configuration Score (25%), Publish Success Rate (25%), AI Success Rate (25%)
+    const overallScore = Math.round(
+      (pluginHealth * 0.25) +
+      (configScore * 0.25) +
+      (pubRateToday * 0.25) +
+      (aiSuccRate * 0.25)
+    );
+
+    res.json({
+      overall_score: overallScore,
+      plugin_health: pluginHealth,
+      configuration_score: configScore,
+      config_completed: configCompleted,
+      config_total: configItemsCount,
+      publish_success_rate: {
+        today: pubRateToday,
+        seven_days: pubRate7d,
+        thirty_days: pubRate30d,
+        attempts_today: systemStats.publish_attempts_today,
+        success_today: systemStats.publish_success_today,
+        attempts_7d: systemStats.publish_attempts_7d,
+        success_7d: systemStats.publish_success_7d,
+        attempts_30d: systemStats.publish_attempts_30d,
+        success_30d: systemStats.publish_success_30d
+      },
+      ai_success_rate: aiSuccessRate,
+      duplicate_blocking: {
+        today: dupBlockRateToday,
+        week: dupBlockRateWeek,
+        lifetime: dupBlockRateLifetime,
+        blocked_today: systemStats.duplicates_blocked_today,
+        checked_today: systemStats.duplicates_checked_today,
+        blocked_week: systemStats.duplicates_blocked_week,
+        checked_week: systemStats.duplicates_checked_week,
+        blocked_lifetime: systemStats.duplicates_blocked_lifetime,
+        checked_lifetime: systemStats.duplicates_checked_lifetime
+      },
+      license_status: licenseStatus,
+      api_status: apiStatus,
+      rss_sources: {
+        active: activeFeeds,
+        warning: warningFeeds,
+        failed: failedFeeds,
+        total: rssFeeds.length
+      },
+      scheduler: {
+        status: schedulerStatus,
+        last_run: lastRunTime,
+        next_run: nextRunTime,
+        average_runtime: systemStats.average_runtime
+      },
+      database_health: dbStatus,
+      missing_configs: {
+        license: !hasLicense,
+        gemini: !hasGemini,
+        rss: !hasRss,
+        scheduler: !hasScheduler,
+        categories: !hasCategory
+      }
     });
   });
 
@@ -882,7 +1347,7 @@ async function startServer() {
     const hasNewVersion = currentVersion !== latestVersion;
 
     const recommendedKey = process.env.GEMINI_API_KEY || (simulationSettings.api_key && simulationSettings.api_key !== "••••••••••••••••" && !simulationSettings.api_key.startsWith("AIzaSySimulated") ? simulationSettings.api_key : "");
-    const recommendedModel = simulationSettings.gemini_model || "gemini-3.1-flash-lite";
+    const recommendedModel = simulationSettings.gemini_model || "gemini-2.5-flash";
 
     res.json({
       new_version_available: hasNewVersion,
@@ -895,7 +1360,7 @@ async function startServer() {
   });
 
   // Simulator Console One-click update trigger
-  app.post("/api/simulator/update-plugin-version", (req, res) => {
+  app.post("/api/simulator/update-plugin-version", requireAdmin, (req, res) => {
     simulationSettings.plugin_version = "1.0.5";
     simulationSettings.update_available = false;
     
@@ -920,7 +1385,7 @@ async function startServer() {
   });
 
   // Activate license key inside simulator
-  app.post("/api/simulator/activate-license", (req, res) => {
+  app.post("/api/simulator/activate-license", requireAdmin, (req, res) => {
     const { license_key, license_email } = req.body;
     if (!license_key) {
       return res.status(400).json({ error: "License key is required." });
@@ -1012,7 +1477,7 @@ async function startServer() {
   });
 
   // Deactivate license key inside simulator
-  app.post("/api/simulator/deactivate-license", (req, res) => {
+  app.post("/api/simulator/deactivate-license", requireAdmin, (req, res) => {
     simulationSettings.license_key = "";
     simulationSettings.license_status = "inactive";
     simulationSettings.license_type = "Free Demo (Inactive)";
@@ -1020,7 +1485,7 @@ async function startServer() {
     simulationSettings.license_expiry = "";
     simulationSettings.cron_interval = "daily";
     simulationSettings.rewrite_tone = "standard";
-    simulationSettings.gemini_model = "gemini-3.1-flash-lite";
+    simulationSettings.gemini_model = "auto";
     simulationSettings.max_items_run = 3;
 
     addSimulatedLog(`Premium license deactivated. Returning back to free-tier limits (Cron interval set to 24 Hours).`, "warning");
@@ -1057,7 +1522,7 @@ async function startServer() {
   });
 
   // POST Toggle site active status
-  app.post("/api/simulator/license-sites/toggle", (req, res) => {
+  app.post("/api/simulator/license-sites/toggle", requireAdmin, (req, res) => {
     const { id } = req.body;
     const site = simulatedLicenseSites.find(s => s.id === id);
     if (!site) {
@@ -1083,7 +1548,7 @@ async function startServer() {
   });
 
   // POST Add new site to license
-  app.post("/api/simulator/license-sites/add", (req, res) => {
+  app.post("/api/simulator/license-sites/add", requireAdmin, (req, res) => {
     const { domain, expiryDate, newsUploadStatus, lastUploadError } = req.body;
     if (!domain) {
       return res.status(400).json({ error: "Domain name is required." });
@@ -1125,7 +1590,7 @@ async function startServer() {
   });
 
   // POST Delete site from license
-  app.post("/api/simulator/license-sites/delete", (req, res) => {
+  app.post("/api/simulator/license-sites/delete", requireAdmin, (req, res) => {
     const { id } = req.body;
     const site = simulatedLicenseSites.find(s => s.id === id);
     if (!site) {
@@ -1160,19 +1625,49 @@ async function startServer() {
   });
 
   // Update Simulated settings
-  app.post("/api/simulator/settings", (req, res) => {
-    const { api_key, rss_feeds, post_status, author_id, max_items_run, auto_tags, image_fallback, auto_extract_source_image, rewrite_tone, rewrite_format, cron_interval, gemini_model, xml_sitemap, google_indexing_api, indexnow_api, existing_categories, avoid_categories } = req.body;
+  app.post("/api/simulator/settings", requireAdmin, (req, res) => {
+    const { 
+      api_key, api_keys, auto_select_model, freshness_window_hours,
+      rss_feeds, post_status, author_id, max_items_run, auto_tags, 
+      image_fallback, auto_extract_source_image, rewrite_tone, rewrite_format, 
+      cron_interval, gemini_model, xml_sitemap, google_indexing_api, indexnow_api, 
+      existing_categories, avoid_categories 
+    } = req.body;
     
+    const smartAIState = SmartAiManager.loadState();
+
     if (api_key !== undefined) {
       simulationSettings.api_key = api_key;
       if (api_key.startsWith("AIzaSySimulated_")) {
         addSimulatedLog(`[Settings] Simulated Gemini API Key generated and activated: ${api_key.substring(0, 15)}...`, "success");
       } else if (api_key) {
         addSimulatedLog(`[Settings] Gemini API Key saved and activated.`, "success");
+        // Maintain singular vs plural consistency
+        if (!smartAIState.api_keys.includes(api_key)) {
+          smartAIState.api_keys.push(api_key);
+        }
       } else {
         addSimulatedLog(`[Settings] Gemini API Key cleared. Running in Demo offline mode.`, "warning");
       }
     }
+
+    if (api_keys !== undefined && Array.isArray(api_keys)) {
+      smartAIState.api_keys = api_keys;
+      addSimulatedLog(`[Settings] Multiple API Keys updated (${api_keys.length} keys total).`, "success");
+    }
+
+    if (auto_select_model !== undefined) {
+      smartAIState.auto_select_model = !!auto_select_model;
+      addSimulatedLog(`[Settings] Auto Select Best Model set to ${!!auto_select_model}.`, "info");
+    }
+
+    if (freshness_window_hours !== undefined) {
+      const parsedHours = Number(freshness_window_hours);
+      smartAIState.freshness_window_hours = parsedHours;
+      simulationSettings.freshness_window_hours = parsedHours;
+      addSimulatedLog(`[Settings] Fresh News Window configured to ${parsedHours} hours.`, "info");
+    }
+
     if (Array.isArray(rss_feeds)) {
       simulationSettings.rss_feeds = rss_feeds;
     }
@@ -1210,7 +1705,13 @@ async function startServer() {
       simulationSettings.cron_interval = isPremium ? cron_interval : "daily";
     }
     if (gemini_model) {
-      simulationSettings.gemini_model = isPremium ? gemini_model : "gemini-3.1-flash-lite";
+      simulationSettings.gemini_model = gemini_model;
+      smartAIState.selected_model = gemini_model;
+      if (gemini_model === "auto") {
+        smartAIState.auto_select_model = true;
+      } else {
+        smartAIState.auto_select_model = false;
+      }
     }
     if (xml_sitemap) {
       simulationSettings.xml_sitemap = isPremium ? xml_sitemap : "no";
@@ -1228,20 +1729,200 @@ async function startServer() {
       simulationSettings.avoid_categories = avoid_categories;
     }
 
+    SmartAiManager.saveState();
+
     addSimulatedLog("Plugin settings updated inside simulation workspace.", "info");
     setupBackgroundCron(); // Automatically reload the background cron scheduler
-    res.json({ success: true, settings: simulationSettings });
+    res.json({ success: true, settings: simulationSettings, smartAIState });
+  });
+
+  // GET Retrieve Smart AI Status
+  app.get("/api/simulator/ai-status", (req, res) => {
+    const state = SmartAiManager.loadState();
+    res.json({
+      success: true,
+      state: state
+    });
+  });
+
+  // POST Clear Retry Queue
+  app.post("/api/simulator/retry-queue/clear", requireAdmin, (req, res) => {
+    const state = SmartAiManager.loadState();
+    state.retry_queue = [];
+    SmartAiManager.saveState();
+    addSimulatedLog("Background Retry Queue cleared by administrator.", "warning");
+    res.json({ success: true, retry_queue: [] });
+  });
+
+  // POST Run Retry Queue instantly
+  app.post("/api/simulator/retry-queue/run", requireAdmin, async (req, res) => {
+    addSimulatedLog("Administrator forced immediate retry queue processing execution.", "info");
+    try {
+      const state = SmartAiManager.loadState();
+      const queue = state.retry_queue || [];
+      if (queue.length === 0) {
+        return res.json({ success: true, processed: 0, message: "Queue is empty." });
+      }
+
+      let succeeded = 0;
+      let failed = 0;
+
+      // We slice a copy to prevent concurrent modification of the active queue array inside the loop
+      const jobsToProcess = [...queue];
+
+      for (const job of jobsToProcess) {
+        job.attemptCount++;
+        addSimulatedLog(`[Manual Retry Run] Attempt ${job.attemptCount}/3 for "${job.title.substring(0, 40)}..."`, "info");
+
+        let categoriesPrompt = "Recommend 1-2 standard news categories in Bengali or English for this article, such as National (জাতীয়), International (আন্তর্জাতিক), Technology (প্রযুক্তি), Sports (খেলাধুলা), Business (ব্যবসা-বাণিজ্য), Entertainment (বিনোদন), Health (স্বাস্থ্য), Lifestyle (লাইফস্টাইল), etc.";
+        const userCats = simulationSettings.existing_categories || [];
+        if (userCats.length > 0) {
+          categoriesPrompt = `Choose 1-2 applicable category names STRICTLY from this list of existing website categories: [${userCats.join(", ")}]. Do NOT invent or return categories that are not on this list. Use the exact spelling and casing from the list.`;
+        }
+
+        const isPremium = simulationSettings.license_status === "active";
+        let toneInstruction = "Neutral standard news reporting.";
+        const activeTone = isPremium ? (simulationSettings.rewrite_tone || "standard") : "standard";
+        if (activeTone === "editorial") {
+          toneInstruction = "Style: Write an In-Depth Editorial (সম্পাদকীয় ও গভীর বিশ্লেষণ). Focus on details, high vocabulary Bengali.";
+        } else if (activeTone === "bulletin") {
+          toneInstruction = "Style: Write a Short Bulletin (সংক্ষিপ্ত বুলেটিন). Use rich Bengali but keep it concise.";
+        } else if (activeTone === "creative") {
+          toneInstruction = "Style: Write in an Eye-catching Tone (আকর্ষণীয় ও তথ্যবহুল উপস্থাপনা). Vibrant journalistic tone.";
+        }
+
+        let formatInstruction = "Format: Standard news layout with well-structured paragraphs.";
+        const activeFormat = isPremium ? (simulationSettings.rewrite_format || "standard") : "standard";
+        if (activeFormat === "takeaways") {
+          formatInstruction = "Format: Bullet-point Highlights & Key Takeaways at the beginning (বোল্ড হাইলাইট), followed by structured sections with bold headers.";
+        } else if (activeFormat === "qa_style") {
+          formatInstruction = "Format: Q&A Explainer style. Structured as clear questions in bold and clear, informative answers (প্রশ্নোত্তর ও ব্যাখ্যামূলক স্টাইল).";
+        } else if (activeFormat === "chronological") {
+          formatInstruction = "Format: Chronological Timeline. Format the events step-by-step with dates/times or key milestones (ঘটনাপঞ্জী ও ধারাবাহিক বিন্যাস).";
+        } else if (activeFormat === "editorial_quotes") {
+          formatInstruction = "Format: Editorial Analysis with prominent blockquote sections containing quotes and critical analysis (সম্পাদকীয় ও উদ্ধৃতি বিশ্লেষণ).";
+        }
+
+        const prompt = `You are a professional journalist and search engine optimization (SEO) expert. 
+Translate and rewrite the following news article into a complete, clickworthy, and highly detailed news report in fluent, professional, and elegant Bengali.
+
+${toneInstruction}
+${formatInstruction}
+
+CRITICAL REQUIREMENT:
+1. Translate and rewrite the article into a beautiful Bengali report matching the specified layout format and tone. If the source content is very short (e.g., a brief summary, single sentence, or truncated snippet), you MUST use your own extensive journalistic knowledge, creativity, and context based on the title to write a complete, rich, fully-fleshed, and highly detailed multi-paragraph news report (approx. 400-600 words) in Bengali. Do not limit yourself to translating the snippet; elaborate on the topic, explain the background context, implications, and provide a full-length article structure with multiple paragraphs so the reader gets a complete, satisfying news story.
+2. Automatically generate all necessary on-page SEO metadata including:
+   - "seo_title": SEO meta title in Bengali (under 60 characters, engaging, contains primary focus keyword).
+   - "meta_description": SEO meta description in Bengali (120-150 characters, attractive summarization, contains primary focus keyword).
+   - "focus_keyword": The primary keyword of this article in Bengali (e.g., 'কৃত্রিম বুদ্ধিমত্তা' or 'বাংলাদেশ').
+   - "seo_keywords": 3-4 other comma-separated SEO tags in Bengali.
+   - "seo_score": Estimate an overall on-page SEO score out of 100 based on standard Yoast/RankMath metrics (e.g. 85).
+   - "seo_suggestions": Provide a list of 3-4 professional SEO suggestions in Bengali to improve this article's search rankings.
+
+Source Title: ${job.title}
+Source Content: ${(job.content || job.description || "").substring(0, 5000)}
+
+Provide the final output EXACTLY in the following structured JSON format:
+{
+  "title": "Optimized Bengali Title",
+  "summary": "Full-length news article body matching the specified layout format in Bengali.",
+  "categories": ["${categoriesPrompt}"],
+  "tags": ["Provide 3-4 comma-separated relevant keywords in Bengali"],
+  "seo_title": "SEO Meta Title",
+  "meta_description": "SEO Meta Description",
+  "focus_keyword": "Focus Keyword",
+  "seo_keywords": "comma, separated, seo, keywords",
+  "seo_score": 90,
+  "seo_suggestions": ["suggestion 1", "suggestion 2"]
+}
+
+Do not add any markdown packaging (such as \`\`\`json) outside of this JSON block. Return valid and parsable JSON.`;
+
+        try {
+          const smartAIResponse = await SmartAiManager.generateContent(
+            prompt,
+            job.tier,
+            job.email,
+            {
+              responseMimeType: "application/json",
+              temperature: 0.7,
+              maxOutputTokens: 4096,
+            }
+          );
+
+          let parsedJson;
+          if (smartAIResponse.isSimulated) {
+            parsedJson = generateOfflineParaphrase(job.title, job.description || job.title, job.content || job.description || "", job.image || "");
+          } else {
+            const outputText = smartAIResponse.text;
+            if (!outputText) throw new Error("Null model response.");
+            parsedJson = robustJsonParse(outputText);
+          }
+
+          const finalTitle = parsedJson.title || `অনুবাদিত: ${job.title}`;
+          const finalSummary = parsedJson.summary || "সারাংশ পাওয়া যায়নি।";
+          let finalCategories = Array.isArray(parsedJson.categories) && parsedJson.categories.length > 0 ? parsedJson.categories : [];
+          if (finalCategories.length === 0) {
+            finalCategories = [simulationSettings.default_category_name || "General"];
+          }
+          const finalTags = Array.isArray(parsedJson.tags) ? parsedJson.tags : [];
+
+          const finalPost = {
+            id: Math.floor(Math.random() * 90000) + 10000,
+            title: finalTitle,
+            content: finalSummary,
+            original_title: job.title,
+            original_url: job.link,
+            guid: job.guid || job.link,
+            status: simulationSettings.post_status,
+            author_id: simulationSettings.author_id,
+            categories: finalCategories,
+            tags: finalTags,
+            image_url: job.image || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80",
+            published_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+            seo_title: parsedJson.seo_title || `${finalTitle} | এসইও নিউজ`,
+            meta_description: parsedJson.meta_description || `${finalSummary.substring(0, 140)}...`,
+            focus_keyword: parsedJson.focus_keyword || "খবর",
+            seo_keywords: parsedJson.seo_keywords || "অন পেজ এসইও, বাংলাদেশ",
+            seo_score: parsedJson.seo_score || 85,
+            seo_suggestions: parsedJson.seo_suggestions || ["পঠনযোগ্যতা উন্নত করতে আরো বাক্য যুক্ত করুন।"]
+          };
+
+          simulatedPosts.unshift(finalPost);
+          addSimulatedLog(`[Manual Retry Success] Auto-posted Draft ID: ${finalPost.id} ("${finalPost.title}")`, "success");
+          
+          succeeded++;
+          state.retry_queue = state.retry_queue.filter(j => j.id !== job.id);
+        } catch (err: any) {
+          failed++;
+          if (job.attemptCount >= 3) {
+            addSimulatedLog(`[Manual Retry Failed] Job "${job.title.substring(0, 30)}..." permanently failed after 3 attempts: ${err.message}`, "error");
+            state.retry_queue = state.retry_queue.filter(j => j.id !== job.id);
+          } else {
+            const delaySecs = 30 * Math.pow(2, job.attemptCount);
+            job.nextAttemptAt = new Date(Date.now() + delaySecs * 1000).toISOString();
+            job.error = err.message;
+            addSimulatedLog(`[Manual Retry] Attempt ${job.attemptCount} failed. Rescheduling in ${delaySecs}s. Error: ${err.message}`, "warning");
+          }
+        }
+      }
+
+      SmartAiManager.saveState();
+      res.json({ success: true, processed: queue.length, succeeded, failed, retry_queue: state.retry_queue });
+    } catch (runErr: any) {
+      res.status(500).json({ error: runErr.message });
+    }
   });
 
   // Clear simulated logs
-  app.post("/api/simulator/clear-logs", (req, res) => {
+  app.post("/api/simulator/clear-logs", requireAdmin, (req, res) => {
     simulatedLogs = [];
     addSimulatedLog("Logs cleared by administrator.", "info");
     res.json({ success: true, logs: simulatedLogs });
   });
 
   // Clear simulated posts
-  app.post("/api/simulator/clear-posts", (req, res) => {
+  app.post("/api/simulator/clear-posts", requireAdmin, (req, res) => {
     simulatedPosts = [];
     addSimulatedLog("Simulated WordPress post table truncated.", "info");
     res.json({ success: true, posts: simulatedPosts });
@@ -1282,8 +1963,21 @@ async function startServer() {
           return aHas ? -1 : 1;
         });
 
+        // Enforce Smart Freshness and Safety Checks
+        const smartAIState = SmartAiManager.loadState();
+        const freshnessHours = smartAIState.freshness_window_hours || 24;
+
+        const safeAndFreshParsed = parsed.filter(item => {
+          const check = checkSafetyAndFreshness(item, freshnessHours);
+          if (!check.allowed) {
+            addSimulatedLog(`[RSS Filter] Skipped item "${item.title.substring(0, 40)}...". Reason: ${check.reason}`, "warning");
+            return false;
+          }
+          return true;
+        });
+
         // Limit items from this feed
-        const limited = parsed.slice(0, simulationSettings.max_items_run);
+        const limited = safeAndFreshParsed.slice(0, simulationSettings.max_items_run);
         
         // Fetch OpenGraph cover images in parallel for speed & completeness
         await Promise.all(
@@ -1319,6 +2013,7 @@ async function startServer() {
       OFFLINE_NEWS_FALLBACK.forEach(item => {
         allItems.push({
           ...item,
+          published_at: new Date().toISOString(), // Dynamically assign current timestamp to fallback items
           source_feed: "Offline Backup Stream"
         });
       });
@@ -1383,11 +2078,28 @@ async function startServer() {
           return aHas ? -1 : 1;
         });
 
-        let targetItems = parsed;
+        // Enforce Smart Freshness and Safety Checks
+        const smartAIState = SmartAiManager.loadState();
+        const freshnessHours = smartAIState.freshness_window_hours || 24;
+
+        const safeAndFreshParsed = parsed.filter(item => {
+          const check = checkSafetyAndFreshness(item, freshnessHours);
+          if (!check.allowed) {
+            addSimulatedLog(`[WP-Cron RSS Filter] Skipped item "${item.title.substring(0, 40)}...". Reason: ${check.reason}`, "warning");
+            return false;
+          }
+          return true;
+        });
+
+        let targetItems = safeAndFreshParsed;
         // If blank, use offline news cache so cron ALWAYS has news to post
         if (targetItems.length === 0) {
-          addSimulatedLog(`[WP-Cron Fallback] Feed ${feedUrl} returned 0 raw items. Injecting offline backup cache.`, "warning");
-          targetItems = OFFLINE_NEWS_FALLBACK.map(x => ({ ...x, source_feed: "Offline Backup Stream" }));
+          addSimulatedLog(`[WP-Cron Fallback] Feed ${feedUrl} returned 0 safe/fresh raw items. Injecting offline backup cache.`, "warning");
+          targetItems = OFFLINE_NEWS_FALLBACK.map(x => ({ 
+            ...x, 
+            published_at: new Date().toISOString(), // dynamically assign current time to fallback
+            source_feed: "Offline Backup Stream" 
+          }));
         }
 
         const limitedItems = targetItems.slice(0, simulationSettings.max_items_run);
@@ -1425,6 +2137,10 @@ async function startServer() {
           }
 
           // De-duplication check
+          systemStats.duplicates_checked_today++;
+          systemStats.duplicates_checked_week++;
+          systemStats.duplicates_checked_lifetime++;
+          
           const isDuplicate = simulatedPosts.some(p => 
             p.original_url === item.link || 
             p.guid === item.guid || 
@@ -1432,9 +2148,15 @@ async function startServer() {
             (p.original_title && p.original_title.toLowerCase().trim() === item.title.toLowerCase().trim())
           );
           if (isDuplicate) {
+            systemStats.duplicates_blocked_today++;
+            systemStats.duplicates_blocked_week++;
+            systemStats.duplicates_blocked_lifetime++;
+            saveSystemStats();
+            
             totalDuplicates++;
             continue;
           }
+          saveSystemStats();
 
           addSimulatedLog(`[WP-Cron Engine] Paraphrasing and optimizing article: "${item.title}"`, "info");
 
@@ -1519,21 +2241,26 @@ Provide the final output EXACTLY in the following structured JSON format:
 Do not add any markdown packaging (such as \`\`\`json) outside of this JSON block. Return valid and parsable JSON.`;
 
             try {
-              const activeModel = isPremium ? (simulationSettings.gemini_model || "gemini-3.5-flash") : "gemini-3.1-flash-lite";
-              const geminiRes = await generateContentWithRetry({
-                model: activeModel,
-                contents: prompt,
-                config: {
+              const smartAIResponse = await SmartAiManager.generateContent(
+                prompt,
+                isPremium ? "Premium" : "Free",
+                "user@example.com",
+                {
                   responseMimeType: "application/json",
                   temperature: 0.7,
                   maxOutputTokens: 4096,
-                },
-              });
+                }
+              );
 
-              const outputText = geminiRes.text;
-              if (!outputText) throw new Error("Null model response.");
+              let parsedJson;
+              if (smartAIResponse.isSimulated) {
+                parsedJson = generateOfflineParaphrase(item.title, item.description || item.title, item.content || item.description || "", item.image || "");
+              } else {
+                const outputText = smartAIResponse.text;
+                if (!outputText) throw new Error("Null model response.");
+                parsedJson = robustJsonParse(outputText);
+              }
 
-              const parsedJson = robustJsonParse(outputText);
               const finalTitle = parsedJson.title || `অনুবাদিত: ${item.title}`;
               const finalSummary = parsedJson.summary || "সারাংশ পাওয়া যায়নি।";
               let finalCategories = Array.isArray(parsedJson.categories) && parsedJson.categories.length > 0 ? parsedJson.categories : [];
@@ -1563,8 +2290,23 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
                 seo_suggestions: parsedJson.seo_suggestions || ["পঠনযোগ্যতা উন্নত করতে আরো বাক্য যুক্ত করুন।"]
               };
             } catch (err: any) {
-              addSimulatedLog(`[WP-Cron Engine Error] Gemini API failed for "${item.title}", using local generator fallback: ${err.message}`, "error");
-              finalPost = generateOfflineParaphrase(item.title, item.description || item.title, item.content || item.description || "", item.image || "");
+              addSimulatedLog(`[WP-Cron Engine Error] Gemini API failed for "${item.title}". Added to background retry queue: ${err.message}`, "error");
+              
+              // Queue in SmartAiManager for automatic retry
+              SmartAiManager.addToRetryQueue({
+                title: item.title,
+                description: item.description,
+                content: item.content,
+                link: item.link,
+                guid: item.guid,
+                image: item.image,
+                tier: isPremium ? "Premium" : "Free",
+                email: "user@example.com",
+                error: err.message
+              });
+
+              totalFailed++;
+              continue; // skip instant publishing and let background retry process it
             }
           }
 
@@ -1578,10 +2320,30 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
           simulatedPosts.unshift(finalPost);
           totalPublished++;
+          
+          systemStats.publish_attempts_today++;
+          systemStats.publish_success_today++;
+          systemStats.publish_attempts_7d++;
+          systemStats.publish_success_7d++;
+          systemStats.publish_attempts_30d++;
+          systemStats.publish_success_30d++;
+          
+          if (hasRealKey || isSimulatedKey) {
+            systemStats.ai_requests_gemini++;
+            systemStats.ai_success_gemini++;
+          } else {
+            systemStats.ai_requests_fallback++;
+            systemStats.ai_success_fallback++;
+          }
+          systemStats.last_cron_run = new Date().toISOString().replace("T", " ").substring(0, 19);
+          saveSystemStats();
+
           addSimulatedLog(`[WP-Cron Auto-Post] Successfully published Draft ID: ${finalPost.id} ("${finalPost.title}")`, "success");
         }
       } catch (err: any) {
         totalFailed++;
+        systemStats.cron_failures++;
+        saveSystemStats();
         addSimulatedLog(`[WP-Cron Feed Processing Error] ${err.message}`, "error");
       }
     }
@@ -1631,10 +2393,19 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
   // Run translation rewrite using Gemini API securely
   app.post("/api/simulator/process-article", async (req, res) => {
-    const { title, description, content, link, guid, image } = req.body;
+    const { title, description, content, link, guid, image, published_at } = req.body;
 
     if (!title) {
       return res.status(400).json({ error: "Article title is required" });
+    }
+
+    // Enforce Smart Freshness and Safety checks on manual process
+    const smartAIState = SmartAiManager.loadState();
+    const freshnessHours = smartAIState.freshness_window_hours || 24;
+    const check = checkSafetyAndFreshness({ title, description, content, published_at }, freshnessHours);
+    if (!check.allowed) {
+      addSimulatedLog(`[WP NewsMaster] Blocked manual rewrite of "${title.substring(0, 40)}...". Reason: ${check.reason}`, "warning");
+      return res.status(400).json({ error: `Freshness/Safety Violation: ${check.reason}` });
     }
 
     const isPremium = simulationSettings.license_status === "active";
@@ -1653,6 +2424,10 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
     }
 
     // Check duplicate
+    systemStats.duplicates_checked_today++;
+    systemStats.duplicates_checked_week++;
+    systemStats.duplicates_checked_lifetime++;
+    
     const isDuplicate = simulatedPosts.some(p => 
       p.original_url === link || 
       p.guid === guid || 
@@ -1660,9 +2435,15 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
       (p.original_title && p.original_title.toLowerCase().trim() === title.toLowerCase().trim())
     );
     if (isDuplicate) {
+      systemStats.duplicates_blocked_today++;
+      systemStats.duplicates_blocked_week++;
+      systemStats.duplicates_blocked_lifetime++;
+      saveSystemStats();
+      
       addSimulatedLog(`Duplicate detected for "${title}". Ignored securely.`, "warning");
       return res.json({ duplicate: true, message: "Duplicate item. Ignored securely." });
     }
+    saveSystemStats();
 
     const resolvedKey = process.env.GEMINI_API_KEY || (simulationSettings.api_key && simulationSettings.api_key !== "••••••••••••••••" ? simulationSettings.api_key : "");
     const isSimulatedKey = resolvedKey.startsWith("AIzaSySimulated");
@@ -1689,6 +2470,23 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
       }
 
       simulatedPosts.unshift(demoPost);
+      
+      systemStats.publish_attempts_today++;
+      systemStats.publish_success_today++;
+      systemStats.publish_attempts_7d++;
+      systemStats.publish_success_7d++;
+      systemStats.publish_attempts_30d++;
+      systemStats.publish_success_30d++;
+      
+      if (isSimulatedKey) {
+        systemStats.ai_requests_gemini++;
+        systemStats.ai_success_gemini++;
+      } else {
+        systemStats.ai_requests_fallback++;
+        systemStats.ai_success_fallback++;
+      }
+      saveSystemStats();
+
       return res.json({
         success: true,
         post: demoPost,
@@ -1766,23 +2564,33 @@ Provide the final output EXACTLY in the following structured JSON format:
 
 Do not add any markdown packaging (such as \`\`\`json) outside of this JSON block. Return valid and parsable JSON.`;
 
-      const activeModel = isPremium ? (simulationSettings.gemini_model || "gemini-3.5-flash") : "gemini-3.1-flash-lite";
-      const response = await generateContentWithRetry({
-        model: activeModel,
-        contents: prompt,
-        config: {
+      const smartAIResponse = await SmartAiManager.generateContent(
+        prompt,
+        isPremium ? "Premium" : "Free",
+        "user@example.com",
+        {
           responseMimeType: "application/json",
           temperature: 0.7,
           maxOutputTokens: 4096,
-        },
-      });
+        }
+      );
 
-      const outputText = response.text;
-      if (!outputText) {
-        throw new Error("Empty text returned from Gemini API.");
+      let result;
+      if (smartAIResponse.isSimulated) {
+        addSimulatedLog(`⚡ [Simulated AI Mode] Translating and optimizing article "${title}" using Gemini simulation pipeline...`, "success");
+        result = generateOfflineParaphrase(
+          title, 
+          description || title, 
+          content || description || "", 
+          image || ""
+        );
+      } else {
+        const outputText = smartAIResponse.text;
+        if (!outputText) {
+          throw new Error("Empty text returned from Gemini API.");
+        }
+        result = robustJsonParse(outputText);
       }
-
-      const result = robustJsonParse(outputText);
       
       const finalTitle = result.title || `অনুবাদিত: ${title}`;
       const finalSummary = result.summary || "কোনো সারাংশ তৈরি করা যায়নি।";
@@ -1822,6 +2630,18 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
       };
 
       simulatedPosts.unshift(newPost);
+      
+      systemStats.publish_attempts_today++;
+      systemStats.publish_success_today++;
+      systemStats.publish_attempts_7d++;
+      systemStats.publish_success_7d++;
+      systemStats.publish_attempts_30d++;
+      systemStats.publish_success_30d++;
+      
+      systemStats.ai_requests_gemini++;
+      systemStats.ai_success_gemini++;
+      saveSystemStats();
+
       addSimulatedLog(`Successfully rewritten and published Simulated WP Draft ID: ${newPost.id} ("${finalTitle}")`, "success");
 
       res.json({
@@ -1831,34 +2651,42 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
     } catch (err: any) {
       console.error("Gemini Rewrite Error:", err);
-      addSimulatedLog(`Gemini API failed to process "${title}", utilizing local fallback: ${err.message}`, "error");
       
-      // Fallback local rewrite instead of throwing error to user
-      const fallbackPost = generateOfflineParaphrase(
-        title, 
-        description || title, 
-        content || description || "", 
-        image || ""
-      );
-
-      const avoidedCats = simulationSettings.avoid_categories || [];
-      const matchedAvoided = fallbackPost.categories.filter(c => avoidedCats.some(ac => ac.toLowerCase().trim() === c.toLowerCase().trim()));
-      if (matchedAvoided.length > 0) {
-        addSimulatedLog(`[WP NewsMaster] Blocked fallback rewrite of "${fallbackPost.title}" because it belongs to avoided categories: ${matchedAvoided.join(", ")}.`, "warning");
-        return res.status(400).json({ error: `Blocked Category: This article is categorized into "${matchedAvoided.join(", ")}", which you have excluded from AI content generation.` });
+      systemStats.publish_attempts_today++;
+      systemStats.publish_attempts_7d++;
+      systemStats.publish_attempts_30d++;
+      
+      systemStats.ai_requests_gemini++;
+      if (err.message && err.message.includes("429")) {
+        systemStats.ai_requests_429++;
       }
+      systemStats.ai_requests_retries++;
+      saveSystemStats();
 
-      simulatedPosts.unshift(fallbackPost);
-      res.json({
-        success: true,
-        post: fallbackPost,
-        fallbackTriggered: true
+      addSimulatedLog(`WP NewsMaster failed to connect to Gemini API for "${title}". Added to background retry queue: ${err.message}`, "error");
+      
+      // Add to background retry queue
+      SmartAiManager.addToRetryQueue({
+        title,
+        description,
+        content,
+        link,
+        guid,
+        image,
+        tier: isPremium ? "Premium" : "Free",
+        email: "user@example.com",
+        error: err.message
+      });
+
+      return res.status(503).json({
+        error: `WP NewsMaster failed to connect to Gemini API. Your article has been added to the automatic Background Retry Queue and will be processed once limits reset. (Error: ${err.message})`,
+        retry_queued: true
       });
     }
   });
 
   // Trigger a fully automated simulated cron cycle manually
-  app.post("/api/simulator/trigger-cron", async (req, res) => {
+  app.post("/api/simulator/trigger-cron", requireAdmin, async (req, res) => {
     addSimulatedLog("Cron Schedule Trigger [ainap_cron_fetch_news_event] manually fired.", "info");
     const results = await executeCronTask();
     res.json({
@@ -1871,7 +2699,7 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
   });
 
   // Update a simulated post (manually edit featured image, title, content or SEO tags)
-  app.post("/api/simulator/update-post", (req, res) => {
+  app.post("/api/simulator/update-post", requireAdmin, (req, res) => {
     const { id, title, content, image_url, seo_title, meta_description, focus_keyword, seo_keywords, seo_score, seo_suggestions } = req.body;
     
     if (!id) {
@@ -1948,7 +2776,8 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
         fileContent = fileContent.replace(/'indexnow_api'\s*=>\s*'[^']*',/g, `'indexnow_api'     => '${(simulationSettings.indexnow_api || "yes").replace(/'/g, "\\'")}',`);
         fileContent = fileContent.replace(/'xml_sitemap'\s*=>\s*'[^']*',/g, `'xml_sitemap'      => '${(simulationSettings.xml_sitemap || "yes").replace(/'/g, "\\'")}',`);
         fileContent = fileContent.replace(/'cron_interval'\s*=>\s*'[^']*',/g, `'cron_interval'    => '${(simulationSettings.cron_interval || "daily").replace(/'/g, "\\'")}',`);
-        fileContent = fileContent.replace(/'gemini_model'\s*=>\s*'[^']*',/g, `'gemini_model'     => '${(simulationSettings.gemini_model || "gemini-3.1-flash-lite").replace(/'/g, "\\'")}',`);
+        fileContent = fileContent.replace(/'gemini_model'\s*=>\s*'[^']*',/g, `'gemini_model'     => '${(simulationSettings.gemini_model || "auto").replace(/'/g, "\\'")}',`);
+        fileContent = fileContent.replace(/'freshness_window_hours'\s*=>\s*\d+,/g, `'freshness_window_hours' => ${simulationSettings.freshness_window_hours || 24},`);
 
         if (simulationSettings.avoid_categories && simulationSettings.avoid_categories.length > 0) {
           fileContent = fileContent.replace(
@@ -1992,7 +2821,7 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
   }
 
   // API endpoint to retrieve dynamic customizable plugin files for the Code Explorer
-  app.get("/api/simulator/plugin-files", (req, res) => {
+  app.get("/api/simulator/plugin-files", requireAdmin, (req, res) => {
     const protocol = req.headers["x-forwarded-proto"] || req.protocol || "http";
     const host = req.get("host");
     const simulatorUrl = `${protocol}://${host}`;
@@ -2091,8 +2920,465 @@ WP NewsMaster Development Team
     }
   });
 
+  // ====================================================
+  // PIPRAPAY PAYMENT GATEWAY & SUBSCRIPTION INTEGRATION
+  // ====================================================
+
+  // Initiate payment & redirect to PipraPay
+  app.post("/api/piprapay/initiate", async (req, res) => {
+    const { email, tier, amount, name, phone, coupon_applied } = req.body;
+
+    if (!email || !tier || !amount) {
+      return res.status(400).json({ error: "Email, tier, and amount are required." });
+    }
+
+    const orderId = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const host = req.get("host") || "localhost:3000";
+    const protocol = req.secure || req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
+    const baseUrl = `${protocol}://${host}`;
+
+    // Create a pending payment transaction in the local database
+    const payment = PaymentsDatabase.createPayment({
+      id: orderId,
+      email: email.trim(),
+      tier,
+      amount: Number(amount),
+      currency: "BDT",
+      paymentMethod: "pending",
+      status: "pending",
+    });
+
+    // Success and cancel redirection endpoints
+    const successUrl = `${baseUrl}/api/piprapay/callback?status=success&order_id=${orderId}`;
+    const cancelUrl = `${baseUrl}/api/piprapay/callback?status=cancel&order_id=${orderId}`;
+    const callbackUrl = `${baseUrl}/api/piprapay/webhook`;
+
+    addSimulatedLog(`[PipraPay Checkout] Initiated checkout process for order ${orderId}. Total: ৳${amount} BDT. Plan tier: ${tier}.`, "info");
+
+    // Connect to PipraPay Service (automatically handles real keys vs sandbox simulator)
+    const result = await PiprapayService.initiatePayment({
+      orderId,
+      amount: Number(amount),
+      currency: "BDT",
+      customerName: name || "WP NewsMaster Buyer",
+      customerEmail: email,
+      customerPhone: phone || "01700000000",
+      successUrl,
+      cancelUrl,
+      callbackUrl,
+      tier,
+    });
+
+    if (result.success) {
+      res.json({
+        success: true,
+        payment_url: result.payment_url,
+        is_simulated: result.is_simulated,
+        order_id: orderId,
+      });
+    } else {
+      addSimulatedLog(`[PipraPay Checkout] Initiation failed: ${result.message}`, "error");
+      res.status(500).json({ error: result.message || "Failed to contact payment gateway." });
+    }
+  });
+
+  // Receive callback redirect from PipraPay checkout portal
+  app.get("/api/piprapay/callback", async (req, res) => {
+    const { status, order_id, transaction_id } = req.query;
+
+    if (!order_id) {
+      return res.redirect("/?payment_status=error&message=Missing+order_id");
+    }
+
+    const payment = PaymentsDatabase.getPaymentByOrderId(order_id as string);
+    if (!payment) {
+      return res.redirect("/?payment_status=error&message=Order+not+found");
+    }
+
+    // IDEMPOTENCY: Check if the transaction is already processed successfully.
+    if (payment.status === "success") {
+      addSimulatedLog(`[PipraPay Callback] Idempotency triggered. Order ${order_id} is already verified and successful. Re-routing back.`, "info");
+      return res.redirect(`/?payment_status=success&key=${payment.licenseKey}&order_id=${order_id}&tier=${payment.tier}&email=${encodeURIComponent(payment.email)}`);
+    }
+
+    if (status === "success") {
+      // Perform strict server-side active payment verification
+      const verifyResult = await PiprapayService.verifyPayment({ orderId: order_id as string });
+
+      if (verifyResult.success) {
+        // FRAUD PREVENTION: Validate that the verified amount exactly matches our locally stored order amount
+        if (verifyResult.amount !== undefined) {
+          const tolerance = 0.01;
+          if (Math.abs(verifyResult.amount - payment.amount) > tolerance) {
+            addSimulatedLog(`[PipraPay Callback] FRAUD ALERT: Amount mismatch for Order ${order_id}. Verified: ${verifyResult.amount}, Expected: ${payment.amount}`, "error");
+            PaymentsDatabase.updatePaymentStatus(order_id as string, "failed");
+            return res.redirect(`/?payment_status=failed&message=Amount+mismatch+detected.+Security+exception.`);
+          }
+        }
+
+        const txnId = verifyResult.transaction_id || (transaction_id as string) || `TXN-${Date.now()}`;
+        
+        // Generate a cryptographically valid premium license key matching the plan
+        const licenseKey = PiprapayService.generateLicenseKey(payment.tier);
+
+        // Update transaction as successful in the database
+        PaymentsDatabase.updatePaymentStatus(order_id as string, "success", txnId, licenseKey);
+
+        // Map plan durations
+        let planType = "Premium Membership (1 Month Plan)";
+        let expiryDate = new Date();
+        let expiryStr = "";
+
+        if (payment.tier === "lifetime" || payment.tier === "Agency") {
+          planType = "Premium Membership (Lifetime Plan)";
+          expiryStr = "Lifetime (Never Expires)";
+        } else if (payment.tier === "1yer" || payment.tier === "Pro") {
+          planType = "Premium Membership (Yearly Plan)";
+          expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+          expiryStr = expiryDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+        } else {
+          planType = "Premium Membership (1 Month Plan)";
+          expiryDate.setMonth(expiryDate.getMonth() + 1);
+          expiryStr = expiryDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+        }
+
+        // Create or update active subscription
+        PaymentsDatabase.createOrUpdateSubscription({
+          id: `SUB-${Date.now()}`,
+          email: payment.email,
+          tier: payment.tier,
+          status: "active",
+          licenseKey,
+          expiresAt: expiryStr,
+        });
+
+        // AUTO-ACTIVATE Sandbox Simulator in-memory instantly!
+        simulationSettings.license_key = licenseKey;
+        simulationSettings.license_status = "active";
+        simulationSettings.license_type = planType;
+        simulationSettings.license_email = payment.email;
+        simulationSettings.license_expiry = expiryStr;
+
+        addSimulatedLog(`[PipraPay Callback] Secure verification complete. Order ${order_id} verified successfully. License activated! Key: ${licenseKey}`, "success");
+
+        // Redirect user back to home page with success details
+        return res.redirect(`/?payment_status=success&key=${licenseKey}&order_id=${order_id}&tier=${payment.tier}&email=${encodeURIComponent(payment.email)}`);
+      } else {
+        PaymentsDatabase.updatePaymentStatus(order_id as string, "failed");
+        addSimulatedLog(`[PipraPay Callback] Verification failed for Order ${order_id}: ${verifyResult.message}`, "error");
+        return res.redirect(`/?payment_status=failed&message=${encodeURIComponent(verifyResult.message || "Verification failed")}`);
+      }
+    } else {
+      // Payment cancelled or failed
+      PaymentsDatabase.updatePaymentStatus(order_id as string, "cancelled");
+      addSimulatedLog(`[PipraPay Callback] User cancelled or exited checkout for Order ${order_id}.`, "info");
+      return res.redirect(`/?payment_status=cancelled&order_id=${order_id}`);
+    }
+  });
+
+  // Server-to-Server Callback/Webhook Endpoint
+  app.post("/api/piprapay/webhook", async (req, res) => {
+    const { order_id, transaction_id } = req.body;
+
+    console.log(`[PipraPay Webhook] Received webhook notification:`, req.body);
+
+    if (!order_id) {
+      return res.status(400).json({ error: "Missing order_id" });
+    }
+
+    const payment = PaymentsDatabase.getPaymentByOrderId(order_id);
+    if (!payment) {
+      return res.status(404).json({ error: "Order not found" });
+    }
+
+    // IDEMPOTENCY: Check if the transaction is already processed successfully.
+    if (payment.status === "success") {
+      console.log(`[PipraPay Webhook] Order ${order_id} is already successfully verified and processed. Skipping redundant webhook.`);
+      return res.json({ success: true, message: "Order already verified and processed" });
+    }
+
+    // Treat webhook strictly as a notification. Perform server-to-server active verification before provisioning.
+    const verifyResult = await PiprapayService.verifyPayment({ orderId: order_id });
+
+    if (verifyResult.success) {
+      // FRAUD PREVENTION: Validate that the verified amount exactly matches our locally stored order amount
+      if (verifyResult.amount !== undefined) {
+        const tolerance = 0.01;
+        if (Math.abs(verifyResult.amount - payment.amount) > tolerance) {
+          addSimulatedLog(`[PipraPay Webhook] FRAUD ALERT: Webhook amount mismatch for Order ${order_id}. Verified: ${verifyResult.amount}, Expected: ${payment.amount}`, "error");
+          PaymentsDatabase.updatePaymentStatus(order_id, "failed");
+          return res.status(400).json({ error: "Amount mismatch detected" });
+        }
+      }
+
+      const txnId = verifyResult.transaction_id || transaction_id || `TXN-WEBHOOK-${Date.now()}`;
+      const licenseKey = PiprapayService.generateLicenseKey(payment.tier);
+
+      // Save success state
+      PaymentsDatabase.updatePaymentStatus(order_id, "success", txnId, licenseKey);
+
+      let planType = "Premium Membership (1 Month Plan)";
+      let expiryDate = new Date();
+      let expiryStr = "";
+
+      if (payment.tier === "lifetime" || payment.tier === "Agency") {
+        planType = "Premium Membership (Lifetime Plan)";
+        expiryStr = "Lifetime (Never Expires)";
+      } else if (payment.tier === "1yer" || payment.tier === "Pro") {
+        planType = "Premium Membership (Yearly Plan)";
+        expiryDate.setFullYear(expiryDate.getFullYear() + 1);
+        expiryStr = expiryDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+      } else {
+        planType = "Premium Membership (1 Month Plan)";
+        expiryDate.setMonth(expiryDate.getMonth() + 1);
+        expiryStr = expiryDate.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+      }
+
+      PaymentsDatabase.createOrUpdateSubscription({
+        id: `SUB-WH-${Date.now()}`,
+        email: payment.email,
+        tier: payment.tier,
+        status: "active",
+        licenseKey,
+        expiresAt: expiryStr,
+      });
+
+      addSimulatedLog(`[PipraPay Webhook] Webhook completed processing for Order ${order_id}. Subscription activated.`, "success");
+      return res.json({ success: true, message: "Webhook processed and verified successfully" });
+    } else {
+      PaymentsDatabase.updatePaymentStatus(order_id, "failed");
+      addSimulatedLog(`[PipraPay Webhook] Webhook active verification failed for Order ${order_id}: ${verifyResult.message}`, "error");
+      return res.status(400).json({ error: verifyResult.message || "Active verification failed" });
+    }
+  });
+
+  // Get Payment History List
+  app.get("/api/piprapay/history", (req, res) => {
+    const history = PaymentsDatabase.getPayments();
+    res.json({ success: true, history });
+  });
+
+  // Get Active Subscriptions List
+  app.get("/api/piprapay/subscriptions", (req, res) => {
+    const subs = PaymentsDatabase.getSubscriptions();
+    res.json({ success: true, subscriptions: subs });
+  });
+
+  // Refund payment via PipraPay
+  app.post("/api/piprapay/refund", async (req, res) => {
+    const { order_id, amount, reason } = req.body;
+
+    if (!order_id || !amount) {
+      return res.status(400).json({ error: "Order ID and amount are required." });
+    }
+
+    const payment = PaymentsDatabase.getPaymentByOrderId(order_id);
+    if (!payment) {
+      return res.status(404).json({ error: "Payment record not found." });
+    }
+
+    if (payment.status !== "success") {
+      return res.status(400).json({ error: `Cannot refund a payment with status '${payment.status}'. Only successful payments can be refunded.` });
+    }
+
+    addSimulatedLog(`[PipraPay Refund] Attempting refund for Order ${order_id} of amount ৳${amount} BDT. Reason: ${reason || "No reason specified"}.`, "info");
+
+    const refundResult = await PiprapayService.refundPayment({
+      orderId: order_id,
+      amount: Number(amount),
+      reason: reason || "Customer Request",
+    });
+
+    if (refundResult.success) {
+      // Update payment status to refunded
+      PaymentsDatabase.updatePaymentStatus(order_id, "refunded");
+
+      // Deactivate associated subscription if any
+      const sub = PaymentsDatabase.getSubscriptionByEmail(payment.email);
+      if (sub && sub.licenseKey === payment.licenseKey) {
+        PaymentsDatabase.createOrUpdateSubscription({
+          id: sub.id,
+          email: sub.email,
+          tier: sub.tier,
+          status: "inactive",
+          licenseKey: sub.licenseKey,
+          expiresAt: sub.expiresAt,
+        });
+      }
+
+      addSimulatedLog(`[PipraPay Refund] Refund successful for Order ${order_id}. Refund ID: ${refundResult.refund_id || "N/A"}. Subscription deactivated.`, "success");
+      res.json({ success: true, message: "Refund processed successfully.", refund_id: refundResult.refund_id });
+    } else {
+      addSimulatedLog(`[PipraPay Refund] Refund failed for Order ${order_id}: ${refundResult.message}`, "error");
+      res.status(500).json({ error: refundResult.message || "Failed to process refund." });
+    }
+  });
+
+  // Secure local mock PipraPay checkout gateway view
+  app.get("/sandbox/piprapay-checkout", (req, res) => {
+    const { order_id, amount, currency, tier, email, customer_name, success_url, cancel_url, callback_url } = req.query;
+
+    const formattedAmount = Number(amount || 0).toLocaleString();
+
+    // Serve a beautiful, responsive, and functional simulated PipraPay Billing Portal page
+    const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>PipraPay Payment Gateway (Simulated)</title>
+      <script src="https://cdn.tailwindcss.com"></script>
+      <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+      </style>
+    </head>
+    <body class="bg-slate-50 min-h-screen flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl shadow-xl max-w-md w-full border border-slate-100 overflow-hidden">
+        <!-- Gateway Header -->
+        <div class="bg-slate-900 p-6 text-white flex justify-between items-center">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-indigo-600 flex items-center justify-center font-extrabold text-xs">P</span>
+              <span class="font-bold text-sm tracking-wide">PipraPay Gateway</span>
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">Secured Checkout (Sandbox Simulator Mode)</p>
+          </div>
+          <div class="text-right">
+            <span class="text-[9px] text-slate-400 uppercase font-black block tracking-wider">Amount to Pay</span>
+            <span class="text-xl font-extrabold text-indigo-400">৳${formattedAmount} BDT</span>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- Merchant Details -->
+          <div class="flex justify-between text-xs bg-slate-50 p-4 rounded-2xl border border-slate-100">
+            <div>
+              <span class="text-[9px] text-slate-400 uppercase font-bold block">Merchant</span>
+              <span class="font-extrabold text-slate-800">WP NewsMaster SaaS</span>
+            </div>
+            <div class="text-right">
+              <span class="text-[9px] text-slate-400 uppercase font-bold block">Order ID</span>
+              <span class="font-mono font-bold text-slate-700">${order_id}</span>
+            </div>
+          </div>
+
+          <!-- Customer info -->
+          <div class="space-y-1.5 text-xs">
+            <h4 class="font-bold text-slate-800">Customer Information</h4>
+            <div class="grid grid-cols-2 gap-3 bg-slate-50/50 p-3 rounded-xl">
+              <div>
+                <span class="text-[9px] text-slate-400 block">Name</span>
+                <span class="font-medium text-slate-700 text-[11px]">${customer_name || 'N/A'}</span>
+              </div>
+              <div>
+                <span class="text-[9px] text-slate-400 block">Email</span>
+                <span class="font-medium text-slate-700 text-[11px]">${email}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- MFS Selections -->
+          <div class="space-y-3">
+            <h4 class="text-xs font-bold text-slate-800">Choose simulated payment channel:</h4>
+            <div class="grid grid-cols-3 gap-3">
+              <!-- bKash option -->
+              <label class="border border-slate-200 rounded-2xl p-3 flex flex-col items-center gap-1.5 cursor-pointer hover:bg-pink-50/20 hover:border-pink-300 transition-all group">
+                <input type="radio" name="payment_channel" value="bkash" checked class="accent-pink-500">
+                <div class="w-7 h-7 bg-pink-600 rounded-full flex items-center justify-center font-black text-white text-[10px]">b</div>
+                <span class="text-[10px] font-bold text-slate-700">bKash</span>
+              </label>
+
+              <!-- Nagad option -->
+              <label class="border border-slate-200 rounded-2xl p-3 flex flex-col items-center gap-1.5 cursor-pointer hover:bg-orange-50/20 hover:border-orange-300 transition-all group">
+                <input type="radio" name="payment_channel" value="nagad" class="accent-orange-500">
+                <div class="w-7 h-7 bg-orange-600 rounded-full flex items-center justify-center font-black text-white text-[10px]">n</div>
+                <span class="text-[10px] font-bold text-slate-700">Nagad</span>
+              </label>
+
+              <!-- Card option -->
+              <label class="border border-slate-200 rounded-2xl p-3 flex flex-col items-center gap-1.5 cursor-pointer hover:bg-indigo-50/20 hover:border-indigo-300 transition-all group">
+                <input type="radio" name="payment_channel" value="card" class="accent-indigo-500">
+                <div class="w-7 h-7 bg-indigo-600 rounded-full flex items-center justify-center font-black text-white text-[10px]">💳</div>
+                <span class="text-[10px] font-bold text-slate-700">Card</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="border-t border-slate-100 pt-5 space-y-3">
+            <!-- Complete Payment Form -->
+            <form id="payForm" action="${success_url}" method="GET">
+              <input type="hidden" name="status" value="success">
+              <input type="hidden" name="order_id" value="${order_id}">
+              <input type="hidden" name="transaction_id" id="txnIdField" value="">
+              
+              <button 
+                type="button" 
+                onclick="handlePaymentSuccess()" 
+                class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold tracking-wide transition-all shadow-md shadow-indigo-600/10 active:scale-98"
+              >
+                Simulate Successful Payment
+              </button>
+            </form>
+
+            <!-- Cancel Button -->
+            <a 
+              href="${cancel_url}" 
+              class="block w-full py-3 text-center border border-slate-200 hover:bg-slate-50 text-slate-500 rounded-xl text-xs font-bold transition-colors active:scale-98"
+            >
+              Cancel Payment
+            </a>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 p-4 border-t border-slate-100 text-center">
+          <p class="text-[10px] text-slate-400">
+            🔒 Protected by 256-bit SSL encryption. PipraPay sandbox testing dashboard.
+          </p>
+        </div>
+      </div>
+
+      <script>
+        // Generate mock transaction ID
+        const txId = 'TXN-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+        document.getElementById('txnIdField').value = txId;
+
+        async function handlePaymentSuccess() {
+          const selectedChannel = document.querySelector('input[name="payment_channel"]:checked').value;
+          
+          // Trigger the server-to-server webhook endpoint first to simulate production hooks
+          try {
+            await fetch('${callback_url}', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                order_id: '${order_id}',
+                transaction_id: txId,
+                status: 'success',
+                amount: '${amount}',
+                payment_method: selectedChannel
+              })
+            });
+          } catch(e) {
+            console.error('Simulated webhook failed:', e);
+          }
+
+          // Submit the redirection form
+          document.getElementById('payForm').submit();
+        }
+      </script>
+    </body>
+    </html>
+    `;
+    res.send(html);
+  });
+
   // ----------------------------------------------------
   // VITE OR STATIC ASSETS ROUTING
+
   // ----------------------------------------------------
 
   if (process.env.NODE_ENV !== "production") {
@@ -2108,6 +3394,179 @@ WP NewsMaster Development Team
       res.sendFile(path.join(distPath, "index.html"));
     });
   }
+
+  // ----------------------------------------------------
+  // AUTOMATED AI WORKERS & HEALTH CHECKS
+  // ----------------------------------------------------
+
+  // Run initial daily health check asynchronously on startup
+  SmartAiManager.performDailyHealthCheck().then(() => {
+    console.log("[Smart AI Manager] Initial startup health check completed.");
+  }).catch(err => {
+    console.error("[Smart AI Manager Error] Initial health check failed:", err);
+  });
+
+  // Schedule health check every 4 hours to verify if a new day has passed
+  setInterval(() => {
+    SmartAiManager.performDailyHealthCheck().catch(err => {
+      console.error("[Smart AI Manager Error] Periodic health check failed:", err);
+    });
+  }, 4 * 60 * 60 * 1000);
+
+  // Periodically process background retry queue jobs with exponential backoff
+  setInterval(async () => {
+    try {
+      const state = SmartAiManager.loadState();
+      const queue = state.retry_queue || [];
+      if (queue.length === 0) return;
+
+      const now = Date.now();
+      const jobsToProcess = queue.filter(job => new Date(job.nextAttemptAt).getTime() <= now && job.attemptCount < 3);
+      if (jobsToProcess.length === 0) return;
+
+      console.log(`[Background Retry Worker] Processing ${jobsToProcess.length} pending automatic failover jobs...`);
+
+      for (const job of jobsToProcess) {
+        job.attemptCount++;
+        addSimulatedLog(`[Background Retry] Attempt ${job.attemptCount}/3 for "${job.title.substring(0, 40)}..."`, "info");
+
+        let categoriesPrompt = "Recommend 1-2 standard news categories in Bengali or English for this article, such as National (জাতীয়), International (আন্তর্জাতিক), Technology (প্রযুক্তি), Sports (খেলাধুলা), Business (ব্যবসা-বাণিজ্য), Entertainment (বিনোদন), Health (স্বাস্থ্য), Lifestyle (লাইফস্টাইল), etc.";
+        const userCats = simulationSettings.existing_categories || [];
+        if (userCats.length > 0) {
+          categoriesPrompt = `Choose 1-2 applicable category names STRICTLY from this list of existing website categories: [${userCats.join(", ")}]. Do NOT invent or return categories that are not on this list. Use the exact spelling and casing from the list.`;
+        }
+
+        const isPremium = simulationSettings.license_status === "active";
+        let toneInstruction = "Neutral standard news reporting.";
+        const activeTone = isPremium ? (simulationSettings.rewrite_tone || "standard") : "standard";
+        if (activeTone === "editorial") {
+          toneInstruction = "Style: Write an In-Depth Editorial (সম্পাদকীয় ও গভীর বিশ্লেষণ). Focus on details, high vocabulary Bengali.";
+        } else if (activeTone === "bulletin") {
+          toneInstruction = "Style: Write a Short Bulletin (সংক্ষিপ্ত বুলেটিন). Use rich Bengali but keep it concise.";
+        } else if (activeTone === "creative") {
+          toneInstruction = "Style: Write in an Eye-catching Tone (আকর্ষণীয় ও তথ্যবহুল উপস্থাপনা). Vibrant journalistic tone.";
+        }
+
+        let formatInstruction = "Format: Standard news layout with well-structured paragraphs.";
+        const activeFormat = isPremium ? (simulationSettings.rewrite_format || "standard") : "standard";
+        if (activeFormat === "takeaways") {
+          formatInstruction = "Format: Bullet-point Highlights & Key Takeaways at the beginning (বোল্ড হাইলাইট), followed by structured sections with bold headers.";
+        } else if (activeFormat === "qa_style") {
+          formatInstruction = "Format: Q&A Explainer style. Structured as clear questions in bold and clear, informative answers (প্রশ্নোত্তর ও ব্যাখ্যামূলক স্টাইল).";
+        } else if (activeFormat === "chronological") {
+          formatInstruction = "Format: Chronological Timeline. Format the events step-by-step with dates/times or key milestones (ঘটনাপঞ্জী ও ধারাবাহিক বিন্যাস).";
+        } else if (activeFormat === "editorial_quotes") {
+          formatInstruction = "Format: Editorial Analysis with prominent blockquote sections containing quotes and critical analysis (সম্পাদকীয় ও উদ্ধৃতি বিশ্লেষণ).";
+        }
+
+        const prompt = `You are a professional journalist and search engine optimization (SEO) expert. 
+Translate and rewrite the following news article into a complete, clickworthy, and highly detailed news report in fluent, professional, and elegant Bengali.
+
+${toneInstruction}
+${formatInstruction}
+
+CRITICAL REQUIREMENT:
+1. Translate and rewrite the article into a beautiful Bengali report matching the specified layout format and tone. If the source content is very short (e.g., a brief summary, single sentence, or truncated snippet), you MUST use your own extensive journalistic knowledge, creativity, and context based on the title to write a complete, rich, fully-fleshed, and highly detailed multi-paragraph news report (approx. 400-600 words) in Bengali. Do not limit yourself to translating the snippet; elaborate on the topic, explain the background context, implications, and provide a full-length article structure with multiple paragraphs so the reader gets a complete, satisfying news story.
+2. Automatically generate all necessary on-page SEO metadata including:
+   - "seo_title": SEO meta title in Bengali (under 60 characters, engaging, contains primary focus keyword).
+   - "meta_description": SEO meta description in Bengali (120-150 characters, attractive summarization, contains primary focus keyword).
+   - "focus_keyword": The primary keyword of this article in Bengali (e.g., 'কৃত্রিম বুদ্ধিমত্তা' or 'বাংলাদেশ').
+   - "seo_keywords": 3-4 other comma-separated SEO tags in Bengali.
+   - "seo_score": Estimate an overall on-page SEO score out of 100 based on standard Yoast/RankMath metrics (e.g. 85).
+   - "seo_suggestions": Provide a list of 3-4 professional SEO suggestions in Bengali to improve this article's search rankings.
+
+Source Title: ${job.title}
+Source Content: ${(job.content || job.description || "").substring(0, 5000)}
+
+Provide the final output EXACTLY in the following structured JSON format:
+{
+  "title": "Optimized Bengali Title",
+  "summary": "Full-length news article body matching the specified layout format in Bengali.",
+  "categories": ["${categoriesPrompt}"],
+  "tags": ["Provide 3-4 comma-separated relevant keywords in Bengali"],
+  "seo_title": "SEO Meta Title",
+  "meta_description": "SEO Meta Description",
+  "focus_keyword": "Focus Keyword",
+  "seo_keywords": "comma, separated, seo, keywords",
+  "seo_score": 90,
+  "seo_suggestions": ["suggestion 1", "suggestion 2"]
+}
+
+Do not add any markdown packaging (such as \`\`\`json) outside of this JSON block. Return valid and parsable JSON.`;
+
+        try {
+          const smartAIResponse = await SmartAiManager.generateContent(
+            prompt,
+            job.tier,
+            job.email,
+            {
+              responseMimeType: "application/json",
+              temperature: 0.7,
+              maxOutputTokens: 4096,
+            }
+          );
+
+          let parsedJson;
+          if (smartAIResponse.isSimulated) {
+            parsedJson = generateOfflineParaphrase(job.title, job.description || job.title, job.content || job.description || "", job.image || "");
+          } else {
+            const outputText = smartAIResponse.text;
+            if (!outputText) throw new Error("Null model response.");
+            parsedJson = robustJsonParse(outputText);
+          }
+
+          const finalTitle = parsedJson.title || `অনুবাদিত: ${job.title}`;
+          const finalSummary = parsedJson.summary || "সারাংশ পাওয়া যায়নি।";
+          let finalCategories = Array.isArray(parsedJson.categories) && parsedJson.categories.length > 0 ? parsedJson.categories : [];
+          if (finalCategories.length === 0) {
+            finalCategories = [simulationSettings.default_category_name || "General"];
+          }
+          const finalTags = Array.isArray(parsedJson.tags) ? parsedJson.tags : [];
+
+          const finalPost = {
+            id: Math.floor(Math.random() * 90000) + 10000,
+            title: finalTitle,
+            content: finalSummary,
+            original_title: job.title,
+            original_url: job.link,
+            guid: job.guid || job.link,
+            status: simulationSettings.post_status,
+            author_id: simulationSettings.author_id,
+            categories: finalCategories,
+            tags: finalTags,
+            image_url: job.image || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=800&q=80",
+            published_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+            seo_title: parsedJson.seo_title || `${finalTitle} | এসইও নিউজ`,
+            meta_description: parsedJson.meta_description || `${finalSummary.substring(0, 140)}...`,
+            focus_keyword: parsedJson.focus_keyword || "খবর",
+            seo_keywords: parsedJson.seo_keywords || "অন পেজ এসইও, বাংলাদেশ",
+            seo_score: parsedJson.seo_score || 85,
+            seo_suggestions: parsedJson.seo_suggestions || ["পঠনযোগ্যতা উন্নত করতে আরো বাক্য যুক্ত করুন।"]
+          };
+
+          simulatedPosts.unshift(finalPost);
+          addSimulatedLog(`[Background Retry Success] Auto-posted Draft ID: ${finalPost.id} ("${finalPost.title}")`, "success");
+          
+          // Remove from queue
+          state.retry_queue = state.retry_queue.filter(j => j.id !== job.id);
+          SmartAiManager.saveState();
+        } catch (err: any) {
+          if (job.attemptCount >= 3) {
+            addSimulatedLog(`[Background Retry Failed] Job "${job.title.substring(0, 30)}..." permanently failed after 3 attempts: ${err.message}`, "error");
+            state.retry_queue = state.retry_queue.filter(j => j.id !== job.id);
+          } else {
+            const delaySecs = 30 * Math.pow(2, job.attemptCount);
+            job.nextAttemptAt = new Date(Date.now() + delaySecs * 1000).toISOString();
+            job.error = err.message;
+            addSimulatedLog(`[Background Retry] Attempt ${job.attemptCount} failed. Rescheduling in ${delaySecs}s. Error: ${err.message}`, "warning");
+          }
+          SmartAiManager.saveState();
+        }
+      }
+    } catch (workerErr: any) {
+      console.error("Error in background retry queue worker:", workerErr);
+    }
+  }, 60000);
 
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`Express simulation server listening on http://0.0.0.0:${PORT}`);

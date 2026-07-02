@@ -4,7 +4,7 @@ import { Lock, User, Key, ShieldAlert, ArrowRight, CheckCircle2 } from "lucide-r
 
 interface SandboxLoginProps {
   language: "en" | "bn";
-  onUnlock: (role: "admin" | "guest") => void;
+  onUnlock: (role: "admin" | "guest", token: string) => void;
 }
 
 export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
@@ -12,31 +12,35 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
   const [password, setPassword] = useState("admin123");
   const [error, setError] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
-  const [detectedRole, setDetectedRole] = useState<"admin" | "guest">("guest");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setIsLoading(true);
 
-    const trimmedUser = username.trim();
-    if (trimmedUser === "jeehad" && password === "j0010300A") {
-      setDetectedRole("admin");
-      setIsSuccess(true);
-      setTimeout(() => {
-        onUnlock("admin");
-      }, 800);
-    } else if (trimmedUser === "admin" && password === "admin123") {
-      setDetectedRole("guest");
-      setIsSuccess(true);
-      setTimeout(() => {
-        onUnlock("guest");
-      }, 800);
-    } else {
-      if (language === "en") {
-        setError("Invalid username or password. Please try again.");
-      } else {
-        setError("ভুল ইউজারনেম অথবা পাসওয়ার্ড! অনুগ্রহ করে আবার চেষ্টা করুন।");
+    try {
+      const response = await fetch("/api/simulator/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || (language === "en" ? "Invalid login details." : "ভুল লগইন তথ্য।"));
       }
+
+      setIsSuccess(true);
+      setTimeout(() => {
+        onUnlock(data.role, data.token);
+      }, 600);
+    } catch (err: any) {
+      setError(err.message || "Connection failed.");
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -97,7 +101,7 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
                 placeholder={language === "en" ? "Enter username (e.g., jeehad)" : "ইউজারনেম দিন (যেমন: jeehad)"}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                disabled={isSuccess}
+                disabled={isSuccess || isLoading}
                 className="w-full pl-10 pr-4 py-3 bg-slate-50/50 border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded-xl text-xs transition-all outline-none text-slate-900 shadow-3xs"
               />
             </div>
@@ -117,7 +121,7 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
                 placeholder={language === "en" ? "••••••••••••" : "••••••••••••"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                disabled={isSuccess}
+                disabled={isSuccess || isLoading}
                 className="w-full pl-10 pr-4 py-3 bg-slate-50/50 border border-slate-200 hover:border-slate-300 focus:border-blue-500 focus:bg-white rounded-xl text-xs transition-all outline-none text-slate-900 shadow-3xs"
               />
             </div>
@@ -125,16 +129,22 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
 
           <button
             type="submit"
-            disabled={isSuccess}
+            disabled={isSuccess || isLoading}
             className={`w-full py-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm ${
               isSuccess
                 ? "bg-emerald-600 text-white"
+                : isLoading
+                ? "bg-slate-400 text-white cursor-not-allowed"
                 : "bg-blue-600 hover:bg-blue-700 text-white active:scale-[0.98]"
             }`}
           >
             {isSuccess ? (
               <>
                 <span>{language === "en" ? "Access Granted!" : "অনুমতি পাওয়া গেছে!"}</span>
+              </>
+            ) : isLoading ? (
+              <>
+                <span>{language === "en" ? "Authenticating..." : "যাচাই করা হচ্ছে..."}</span>
               </>
             ) : (
               <>

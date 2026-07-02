@@ -292,6 +292,35 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
     return () => clearInterval(interval);
   }, []);
 
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const paymentStatus = params.get("payment_status");
+    const key = params.get("key");
+    const email = params.get("email");
+    const tier = params.get("tier");
+
+    if (paymentStatus === "success" && key) {
+      setCheckoutEmail(email ? decodeURIComponent(email) : "");
+      if (tier) setSelectedTier(tier as any);
+      setGeneratedLicense(key);
+      setPaymentSuccess(true);
+      setCheckoutModalOpen(true);
+
+      const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+      window.history.replaceState({ path: newUrl }, "", newUrl);
+    } else if (paymentStatus === "cancelled") {
+      alert(language === "bn" ? "পেমেন্ট বাতিল করা হয়েছে।" : "Payment was cancelled by the user.");
+      const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+      window.history.replaceState({ path: newUrl }, "", newUrl);
+    } else if (paymentStatus === "failed") {
+      const msg = params.get("message");
+      alert((language === "bn" ? "পেমেন্ট ব্যর্থ হয়েছে: " : "Payment failed: ") + (msg ? decodeURIComponent(msg) : "Unknown error"));
+      const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
+      window.history.replaceState({ path: newUrl }, "", newUrl);
+    }
+  }, [language]);
+
+
   const faqItems = language === "en" ? [
     {
       q: "Does WP NewsMaster guarantee 100% Google Search ranking success?",
@@ -1828,25 +1857,60 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                     ) : (
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={async () => {
                           if (!checkoutEmail || !checkoutEmail.includes("@")) {
                             alert(language === "bn" ? "দয়া করে একটি সঠিক ইমেল টাইপ করুন!" : "Please write a valid email address!");
                             return;
                           }
                           setPaymentProcessing(true);
-                          setPaymentStep(language === "bn" ? "মার্চেন্ট গেটওয়েতে সংযোগ করা হচ্ছে..." : "Establishing contact with secure merchant gateway...");
+                          setPaymentStep(language === "bn" ? "সার্ভার ডাটাবেজ প্রসেস করা হচ্ছে..." : "Processing order parameters in database...");
                           
-                          setTimeout(() => {
-                            setPaymentStep(language === "bn" ? "ট্যাক্স এবং ভাউচার যাচাইকরণ করা হচ্ছে..." : "Validating secure session & discount codes...");
-                            setTimeout(() => {
-                              setPaymentStep(language === "bn" ? "প্রিমিয়াম লাইসেন্স কি জেনারেট করা হচ্ছে..." : "Generating premium plugin license key...");
-                              setTimeout(() => {
-                                setPaymentProcessing(false);
-                                setPaymentSuccess(true);
-                                setGeneratedLicense(tierDetails[selectedTier].key);
-                              }, 600);
-                            }, 600);
-                          }, 600);
+                          try {
+                            const finalPrice = couponApplied ? Math.round(tierDetails[selectedTier].price * 0.9 * 100) / 100 : tierDetails[selectedTier].price;
+                            const bdtAmount = Math.round(finalPrice * 118);
+
+                            const response = await fetch("/api/piprapay/initiate", {
+                              method: "POST",
+                              headers: {
+                                "Content-Type": "application/json"
+                              },
+                              body: JSON.stringify({
+                                email: checkoutEmail,
+                                tier: selectedTier,
+                                amount: bdtAmount,
+                                name: "WP NewsMaster Buyer",
+                                coupon_applied: couponApplied,
+                              })
+                            });
+
+                            const data = await response.json();
+                            if (!response.ok || !data.success) {
+                              throw new Error(data.error || "Failed to initiate payment flow.");
+                            }
+
+                            setPaymentStep(language === "bn" ? "পেমেন্ট গেটওয়েতে রিডাইরেক্ট করা হচ্ছে..." : "Redirecting to secure PipraPay Checkout portal...");
+                            
+                            const paymentUrl = data.payment_url;
+                            
+                            // Check if the application is running inside an iframe (like the AI Studio Preview)
+                            // and break out of it to perform a top-level browser redirect to prevent "refused to connect"
+                            try {
+                              if (window.self !== window.top && window.top) {
+                                console.log("[PipraPay] Iframe context detected. Breaking out of iframe for secure checkout.");
+                                window.top.location.href = paymentUrl;
+                              } else {
+                                console.log("[PipraPay] Direct context detected. Navigating directly to checkout.");
+                                window.location.assign(paymentUrl);
+                              }
+                            } catch (error) {
+                              console.warn("[PipraPay] Top-level redirect blocked by browser, falling back to window.location.assign:", error);
+                              window.location.assign(paymentUrl);
+                            }
+                          } catch (err: any) {
+                            console.error("Payment initiation error:", err);
+                            alert((language === "bn" ? "পেমেন্ট শুরু করতে ব্যর্থ হয়েছে: " : "Failed to initialize PipraPay: ") + err.message);
+                            setPaymentProcessing(false);
+                          }
                         }}
                         className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-xl text-xs transition-all tracking-wider shadow-sm shadow-blue-500/10 active:scale-98 cursor-pointer"
                       >

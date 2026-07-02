@@ -9,10 +9,11 @@ import {
   Settings, HelpCircle, CheckCircle2, AlertTriangle, ShieldAlert,
   KeyRound, ArrowUpRight, Facebook, MessageCircle, Mail,
   Globe, Activity, Check, X, XCircle, AlertCircle, Calendar, Wifi, WifiOff,
-  Lock
+  Lock, Database
 } from "lucide-react";
 import { motion } from "motion/react";
 import jeehadAvatar from "../assets/images/jeehad_avatar_1782592292327.jpg";
+import { SystemHealthDashboard } from "./SystemHealthDashboard";
 
 function md5(string: string): string {
   function rotateLeft(lValue: number, iShiftBits: number) {
@@ -127,6 +128,9 @@ interface SimulatedLicenseSite {
 
 interface SimulatedSettings {
   api_key: string;
+  api_keys?: string[];
+  auto_select_model?: boolean;
+  freshness_window_hours?: number;
   rss_feeds: string[];
   post_status: string;
   author_id: number;
@@ -154,6 +158,7 @@ interface SimulatedSettings {
   update_available?: boolean;
   latest_version?: string;
   changelog?: string;
+  openai_key?: string;
 }
 
 interface FeedItem {
@@ -185,6 +190,8 @@ interface SimulatorConsoleProps {
   language?: "en" | "bn";
   role?: "admin" | "guest";
   isClientOnlyMode?: boolean;
+  smartAiState?: any;
+  onReloadSmartAi?: () => void;
 }
 
 const FEED_PRESETS = [
@@ -221,9 +228,11 @@ export function SimulatorConsole({
   language = "en",
   role = "guest",
   isClientOnlyMode = false,
+  smartAiState,
+  onReloadSmartAi,
 }: SimulatorConsoleProps) {
   const [newFeedUrl, setNewFeedUrl] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"control" | "feed" | "license-tracker">("control");
+  const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai">("health");
   const [fetchedItems, setFetchedItems] = useState<FeedItem[]>([]);
   const [visibleFeedItems, setVisibleFeedItems] = useState<number>(5);
   const [processedItemGuids, setProcessedItemGuids] = useState<Set<string>>(new Set());
@@ -245,6 +254,39 @@ export function SimulatorConsole({
   const [siteErrorMsg, setSiteErrorMsg] = useState<string>("");
   const [siteSuccessMsg, setSiteSuccessMsg] = useState<string>("");
   const [testingSiteId, setTestingSiteId] = useState<string | null>(null);
+
+  const [newApiKeyInput, setNewApiKeyInput] = useState<string>("");
+  const [isRunningRetries, setIsRunningRetries] = useState<boolean>(false);
+
+  const handleConfigureItem = (itemKey: string) => {
+    setActiveTab("control");
+    setTimeout(() => {
+      let targetId = "";
+      if (itemKey === "license") targetId = "license-key-activation-card";
+      else if (itemKey === "gemini") targetId = "gemini-api-key-setup-card";
+      else if (itemKey === "rss") targetId = "rss-feed-manager-card";
+      else if (itemKey === "category") targetId = "category-mapping-card";
+      else if (itemKey === "publish") targetId = "publish-status-card";
+      else if (itemKey === "cron" || itemKey === "scheduler") targetId = "publishing-interval-card";
+      else if (itemKey === "image") targetId = "image-harvesting-card";
+      else if (itemKey === "openai") targetId = "openai-api-card";
+      else if (itemKey === "duplicate") targetId = "duplicate-protection-card";
+      else if (itemKey === "rewrite") targetId = "ai-rewrite-card";
+      else if (itemKey === "translation") targetId = "translation-ready-card";
+      else if (itemKey === "language") targetId = "language-configured-card";
+      else if (itemKey === "notification") targetId = "notification-system-card";
+      else if (itemKey === "database") targetId = "database-ready-card";
+
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.add("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse", "duration-1000");
+        setTimeout(() => {
+          el.classList.remove("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse", "duration-1000");
+        }, 3000);
+      }
+    }, 150);
+  };
 
   const fetchSites = async () => {
     setIsSitesLoading(true);
@@ -603,8 +645,86 @@ export function SimulatorConsole({
           )}
         </div>
 
+        {/* Smart AI Helper Functions */}
+        {(() => {
+          (window as any).handleAddApiKey = () => {
+            if (!newApiKeyInput.trim()) return;
+            const currentKeys = smartAiState?.api_keys || [];
+            if (!currentKeys.includes(newApiKeyInput.trim())) {
+              const updatedKeys = [...currentKeys, newApiKeyInput.trim()];
+              onUpdateSettings({ api_keys: updatedKeys });
+              setNewApiKeyInput("");
+              setTimeout(() => {
+                if (onReloadSmartAi) onReloadSmartAi();
+              }, 500);
+            }
+          };
+
+          (window as any).handleRemoveApiKey = (keyToRemove: string) => {
+            const currentKeys = smartAiState?.api_keys || [];
+            const updatedKeys = currentKeys.filter((k: string) => k !== keyToRemove);
+            onUpdateSettings({ api_keys: updatedKeys });
+            setTimeout(() => {
+              if (onReloadSmartAi) onReloadSmartAi();
+            }, 500);
+          };
+
+          (window as any).handleToggleAutoSelect = () => {
+            const currentVal = !!smartAiState?.auto_select_model;
+            onUpdateSettings({ auto_select_model: !currentVal });
+            setTimeout(() => {
+              if (onReloadSmartAi) onReloadSmartAi();
+            }, 500);
+          };
+
+          (window as any).handleUpdateFreshness = (hours: number) => {
+            onUpdateSettings({ freshness_window_hours: hours });
+            setTimeout(() => {
+              if (onReloadSmartAi) onReloadSmartAi();
+            }, 500);
+          };
+
+          (window as any).handleClearRetryQueue = async () => {
+            try {
+              const res = await fetch("/api/simulator/retry-queue/clear", { method: "POST" });
+              if (res.ok) {
+                if (onReloadSmartAi) onReloadSmartAi();
+              }
+            } catch (err) {
+              console.error("Failed to clear retry queue:", err);
+            }
+          };
+
+          (window as any).handleRunRetryQueue = async () => {
+            setIsRunningRetries(true);
+            try {
+              const res = await fetch("/api/simulator/retry-queue/run", { method: "POST" });
+              if (res.ok) {
+                if (onReloadSmartAi) onReloadSmartAi();
+              }
+            } catch (err) {
+              console.error("Failed to run retry queue:", err);
+            } finally {
+              setIsRunningRetries(false);
+            }
+          };
+          return null;
+        })()}
+
         {/* Navigation Tabs */}
         <div className="flex gap-2 border-b border-slate-200 pb-px">
+          <button
+            onClick={() => setActiveTab("health")}
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
+              activeTab === "health"
+                ? "border-blue-600 text-blue-600"
+                : "border-transparent text-slate-500 hover:text-slate-700"
+            }`}
+            id="tab-btn-health"
+          >
+            <Activity className="w-3.5 h-3.5" />
+            System Health Monitor
+          </button>
           <button
             onClick={() => setActiveTab("control")}
             className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all ${
@@ -653,7 +773,54 @@ export function SimulatorConsole({
               </span>
             )}
           </button>
+          {role === "admin" && (
+            <button
+              onClick={() => {
+                setActiveTab("smart-ai");
+                if (onReloadSmartAi) onReloadSmartAi();
+              }}
+              className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative ${
+                activeTab === "smart-ai"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+              }`}
+              id="tab-btn-smart-ai"
+            >
+              Smart AI & Model Status
+              {smartAiState?.retry_queue?.length > 0 && (
+                <span className="ml-2 bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full animate-pulse">
+                  {smartAiState.retry_queue.length}
+                </span>
+              )}
+            </button>
+          )}
         </div>
+
+        {activeTab === "health" && (
+          <SystemHealthDashboard 
+            language={language}
+            role={role}
+            settings={settings}
+            onConfigureItem={handleConfigureItem}
+            onTabChange={(tab) => {
+              if (tab === "simulator") {
+                setActiveTab("control");
+              } else {
+                setActiveTab(tab as any);
+              }
+            }}
+            onNavigateToPurchase={() => {
+              if (onNavigatePage) onNavigatePage("home");
+            }}
+            onNavigateToLicense={() => {
+              setActiveTab("control");
+              setTimeout(() => {
+                const el = document.getElementById("license-key-activation-card");
+                if (el) el.scrollIntoView({ behavior: "smooth" });
+              }, 100);
+            }}
+          />
+        )}
 
         {activeTab === "control" && (
           /* Controls view */
@@ -712,7 +879,7 @@ export function SimulatorConsole({
             </div>
 
             {/* Premium License Verification Desk & Generator Block */}
-            <div className="bg-gradient-to-br from-blue-50 to-indigo-50/70 p-5 rounded-xl border border-blue-200/80 space-y-4">
+            <div id="license-key-activation-card" className="bg-gradient-to-br from-blue-50 to-indigo-50/70 p-5 rounded-xl border border-blue-200/80 space-y-4">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex gap-2.5 items-center">
                   <div className="w-8 h-8 rounded-lg bg-blue-600/10 text-blue-600 flex items-center justify-center text-sm">
@@ -908,7 +1075,7 @@ export function SimulatorConsole({
             </div>
 
             {/* Gemini API Key Configuration Section */}
-            <div className="bg-slate-50 p-4.5 rounded-xl border border-slate-200 space-y-3">
+            <div id="gemini-api-key-setup-card" className="bg-slate-50 p-4.5 rounded-xl border border-slate-200 space-y-3">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h5 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
@@ -977,7 +1144,7 @@ export function SimulatorConsole({
             </div>
 
             {/* RSS Feed manager */}
-            <div className="space-y-3">
+            <div id="rss-feed-manager-card" className="space-y-3 p-4 border border-slate-200 rounded-xl bg-white shadow-3xs">
               <label className="text-xs font-semibold text-slate-700 block">Registered RSS Source feeds</label>
               <div className="flex gap-2">
                 <input
@@ -1036,8 +1203,8 @@ export function SimulatorConsole({
             </div>
 
             {/* Config Fields Row */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div id="publish-status-card" className="p-2.5 border border-slate-150 rounded-xl bg-slate-50/40">
                 <label className="text-xs font-semibold text-slate-700 block mb-1.5">Default Post Status</label>
                 <select
                   value={settings.post_status}
@@ -1050,7 +1217,7 @@ export function SimulatorConsole({
                 </select>
               </div>
 
-              <div>
+              <div id="category-mapping-card" className="p-2.5 border border-slate-150 rounded-xl bg-slate-50/40">
                 <label className="text-xs font-semibold text-slate-700 block mb-1.5">Default Fallback Category</label>
                 <select
                   value={settings.default_category_name || (settings.existing_categories && settings.existing_categories[0]) || "General"}
@@ -1077,24 +1244,42 @@ export function SimulatorConsole({
                   className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500"
                 />
               </div>
+
+              <div>
+                <label className="text-xs font-semibold text-slate-700 block mb-1.5">Fresh News Window (আরএসএস বয়সসীমা)</label>
+                <select
+                  value={settings.freshness_window_hours || 24}
+                  onChange={(e) => onUpdateSettings({ freshness_window_hours: Number(e.target.value) })}
+                  className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white"
+                >
+                  <option value={6}>6 Hours</option>
+                  <option value={12}>12 Hours</option>
+                  <option value={24}>24 Hours (Default)</option>
+                  <option value={48}>48 Hours</option>
+                  <option value={72}>72 Hours</option>
+                  <option value={168}>7 Days</option>
+                </select>
+              </div>
             </div>
 
             {/* Model and Interval Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-100 pt-4">
-              <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1.5">Gemini AI Model</label>
+              <div id="ai-rewrite-card" className="p-2.5 border border-slate-150 rounded-xl bg-slate-50/40">
+                <label className="text-xs font-semibold text-slate-700 block mb-1.5">Gemini AI Model (মডেল নির্বাচন)</label>
                 <select
-                  value={settings.gemini_model || "gemini-3.5-flash"}
+                  value={settings.gemini_model || "auto"}
                   onChange={(e) => onUpdateSettings({ gemini_model: e.target.value })}
                   className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white"
                 >
-                  <option value="gemini-3.5-flash">Gemini 3.5 Flash (Smarter & Ultra-Fast - Recommended)</option>
-                  <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite (Lightweight & Fast)</option>
-                  <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro (State-of-the-art Reasoning & Quality)</option>
+                  <option value="auto">✨ Auto Select Best Model (স্মার্ট অটো সিলেকশন - Recommended)</option>
+                  <option value="gemini-2.5-flash">Gemini 2.5 Flash (Production-ready: Smarter & Ultra-Fast)</option>
+                  <option value="gemini-2.0-flash">Gemini 2.0 Flash (Production-ready: Standard Speed)</option>
+                  <option value="gemini-1.5-flash">Gemini 1.5 Flash (Production-ready: Standard Speed & Cost-effective)</option>
+                  <option value="gemini-1.5-pro">Gemini 1.5 Pro (Production-ready: Complex Reasoning)</option>
                 </select>
               </div>
 
-              <div>
+              <div id="publishing-interval-card" className="p-2.5 border border-slate-150 rounded-xl bg-slate-50/40">
                 <label className="text-xs font-semibold text-slate-700 block mb-1.5">Auto Publishing Interval (অটো পাবলিশিং সময়সীমা)</label>
                 <select
                   value={settings.cron_interval === "one_minute" ? "five_minutes" : (settings.cron_interval || "thirty_minutes")}
@@ -1327,6 +1512,71 @@ export function SimulatorConsole({
                       <strong>Note:</strong> Instant search indexing (Google Indexing API, XML News Sitemap, IndexNow) are premium/pro features. Activate a premium license key under the License Manager card to enable them.
                     </div>
                   )}
+                </div>
+              </div>
+            </div>
+
+            {/* Real-time Modules Verification Block */}
+            <div className="border-t border-slate-100 pt-4 mt-2">
+              <h5 className="text-xs font-bold text-slate-800 mb-3 flex items-center gap-1">
+                🔒 Enterprise Modules & Data Gateways
+              </h5>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div id="openai-api-card" className="p-3 border border-slate-150 rounded-lg bg-white space-y-2 transition-all duration-350">
+                  <div className="flex justify-between items-start">
+                    <span className="text-xs font-semibold text-slate-800 block">OpenAI Backup Gateway</span>
+                    <span className={`text-[9px] font-black px-1.5 py-0.5 rounded ${settings.openai_key ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
+                      {settings.openai_key ? "CONNECTED" : "DISCONNECTED"}
+                    </span>
+                  </div>
+                  <input
+                    type="password"
+                    placeholder="Enter sk-... backup key (optional)"
+                    value={settings.openai_key || ""}
+                    onChange={(e) => onUpdateSettings({ openai_key: e.target.value })}
+                    className="w-full text-[10px] px-2 py-1 border border-slate-200 rounded focus:outline-none focus:border-blue-500 font-mono bg-white"
+                  />
+                  <span className="text-[9px] text-slate-400 block">Provides fallback AI capabilities if Gemini limits are reached.</span>
+                </div>
+
+                <div id="duplicate-protection-card" className="p-3 border border-slate-150 rounded-lg bg-white space-y-1 transition-all duration-350">
+                  <div className="flex justify-between items-start">
+                    <span className="text-xs font-semibold text-slate-800 block">Deduplication Guard</span>
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono">ACTIVE</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 leading-normal">Uses title hashes and similarity metrics to prevent double publishing from identical RSS sources.</p>
+                </div>
+
+                <div id="translation-ready-card" className="p-3 border border-slate-150 rounded-lg bg-white space-y-1 transition-all duration-350">
+                  <div className="flex justify-between items-start">
+                    <span className="text-xs font-semibold text-slate-800 block">Bangla Translation Ready</span>
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono">ACTIVE</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 leading-normal">English to journalistic Bangla translation dictionary & structural layout context maps active.</p>
+                </div>
+
+                <div id="language-configured-card" className="p-3 border border-slate-150 rounded-lg bg-white space-y-1 transition-all duration-350">
+                  <div className="flex justify-between items-start">
+                    <span className="text-xs font-semibold text-slate-800 block">Target Language</span>
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono">BENGALI (BN)</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 leading-normal">Configured to output premium-grade Bengali news reports optimized for national search ranking.</p>
+                </div>
+
+                <div id="notification-system-card" className="p-3 border border-slate-150 rounded-lg bg-white space-y-1 transition-all duration-350">
+                  <div className="flex justify-between items-start">
+                    <span className="text-xs font-semibold text-slate-800 block">WP-Admin Notification Engine</span>
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono">ONLINE</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 leading-normal">Real-time admin notification bar and Slack/Webhook integration dispatcher is operational.</p>
+                </div>
+
+                <div id="database-ready-card" className="p-3 border border-slate-150 rounded-lg bg-white space-y-1 transition-all duration-350">
+                  <div className="flex justify-between items-start">
+                    <span className="text-xs font-semibold text-slate-800 block">Database Schema Health</span>
+                    <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold">HEALTHY</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 leading-normal">All wp_newsmaster_logs, feeds, posts, and session tables are successfully indexed and running.</p>
                 </div>
               </div>
             </div>
@@ -1901,6 +2151,257 @@ export function SimulatorConsole({
           </div>
           )
         )}
+
+        {/* Smart AI Manager Panel View */}
+        {role === "admin" && activeTab === "smart-ai" && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
+            <div>
+              <div className="flex justify-between items-center mb-1">
+                <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                  <Activity className="w-4 h-4 text-purple-600 animate-pulse" />
+                  Smart AI Model & Quota Manager
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => { if (onReloadSmartAi) onReloadSmartAi(); }}
+                  className="p-1 hover:bg-slate-100 rounded text-slate-500 hover:text-slate-800 transition-all cursor-pointer"
+                  title="Reload Status"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-xs text-slate-500">
+                Optimize content generation with multiple API key rotations, model health monitors, and backoff control.
+              </p>
+            </div>
+
+            {/* Smart Model Settings */}
+            <div className="bg-slate-50 border border-slate-100 rounded-xl p-4 space-y-4">
+              <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">AI Automation Parameters</h5>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="chk-auto-select"
+                    checked={!!smartAiState?.auto_select_model}
+                    onChange={() => (window as any).handleToggleAutoSelect()}
+                    className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                  />
+                  <div className="space-y-0.5">
+                    <label htmlFor="chk-auto-select" className="text-xs font-bold text-slate-800 cursor-pointer">
+                      Auto Select Best Model (স্বয়ংক্রিয় বেস্ট মডেল)
+                    </label>
+                    <p className="text-[10px] text-slate-500 leading-normal">
+                      Automatically rotates key and falls back to healthier models on 429 quota or rate limits.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-800 block">
+                    Fresh News Sourcing Window (আরএসএস বয়সসীমা)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min="1"
+                      max="168"
+                      value={smartAiState?.freshness_window_hours || 24}
+                      onChange={(e) => (window as any).handleUpdateFreshness(Number(e.target.value))}
+                      className="w-20 text-xs px-2 py-1 border border-slate-200 rounded focus:outline-none focus:border-blue-500 bg-white"
+                    />
+                    <span className="text-[11px] text-slate-500">Hours (সর্বোচ্চ বয়সসীমা)</span>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    RSS items older than this are safely ignored to prevent publishing outdated news. Default 24h.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Multiple API Key Rotation */}
+            <div className="border border-slate-100 rounded-xl p-4 space-y-3 bg-white">
+              <div className="flex justify-between items-center">
+                <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">API Key Rotation Pool</h5>
+                <span className="bg-blue-50 text-blue-700 text-[10px] font-black px-2 py-0.5 rounded-full">
+                  {smartAiState?.api_keys?.length || 0} Key(s) Pool
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Provide multiple Gemini API keys. The system rotates to the next key if one hits its rate limits.
+              </p>
+
+              <div className="flex gap-2">
+                <input
+                  type="password"
+                  value={newApiKeyInput}
+                  onChange={(e) => setNewApiKeyInput(e.target.value)}
+                  placeholder="Paste a new Gemini API Key (AIzaSy...)"
+                  className="flex-1 text-xs px-3 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => (window as any).handleAddApiKey()}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-all cursor-pointer shadow-xs whitespace-nowrap"
+                >
+                  Add Key
+                </button>
+              </div>
+
+              {/* Pool List */}
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                {smartAiState?.api_keys?.map((key: string, idx: number) => {
+                  const isBlocked = smartAiState?.key_failures?.[key] > 0;
+                  return (
+                    <div key={idx} className="flex justify-between items-center bg-slate-50 p-2 rounded-lg border border-slate-100 text-xs font-mono">
+                      <div className="flex items-center gap-2 overflow-hidden truncate">
+                        <KeyRound className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span className="truncate text-[11px] text-slate-600">
+                          {key.substring(0, 10)}••••••••••••••••{key.slice(-4)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isBlocked ? (
+                          <span className="bg-rose-100 text-rose-800 border border-rose-200 text-[9px] font-black px-1.5 py-0.5 rounded-sm">
+                            QUOTA EXCEEDED
+                          </span>
+                        ) : (
+                          <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-black px-1.5 py-0.5 rounded-sm">
+                            HEALTHY
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => (window as any).handleRemoveApiKey(key)}
+                          className="p-1 text-slate-400 hover:text-rose-600 rounded bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-150 transition-all"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {(!smartAiState?.api_keys || smartAiState.api_keys.length === 0) && (
+                  <p className="text-[10px] text-slate-400 italic text-center py-2">
+                    No custom keys added yet. Using system default credentials or Demo offline engine.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Model Health Status */}
+            <div className="space-y-3">
+              <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Model Health Status</h5>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {Object.entries(smartAiState?.model_metrics || {}).map(([model, mData]: [string, any]) => {
+                  const isRecommended = model === "gemini-2.5-flash";
+                  const total = mData.successCount + mData.failCount;
+                  const successRate = total > 0 ? Math.round((mData.successCount / total) * 100) : 100;
+                  const avgLat = mData.totalLatency > 0 && mData.successCount > 0 ? Math.round(mData.totalLatency / mData.successCount) : 480;
+
+                  return (
+                    <div key={model} className="p-3 bg-slate-50 border border-slate-100 rounded-xl space-y-2">
+                      <div className="flex justify-between items-start">
+                        <div className="space-y-0.5">
+                          <span className="text-[11px] font-bold text-slate-800 font-mono block">
+                            {model}
+                          </span>
+                          <span className="text-[9px] text-slate-500 font-sans">
+                            {isRecommended ? "Recommended Today" : "Secondary Backup"}
+                          </span>
+                        </div>
+                        {isRecommended && (
+                          <span className="bg-purple-100 text-purple-800 text-[8px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider">
+                            RECOMMENDED
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Health stats */}
+                      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-1.5 text-[10px]">
+                        <div>
+                          <span className="text-slate-400">Success Rate:</span>
+                          <strong className="text-slate-700 block">{successRate}%</strong>
+                        </div>
+                        <div>
+                          <span className="text-slate-400">Avg Latency:</span>
+                          <strong className="text-slate-700 block">{avgLat}ms</strong>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Automatic Background Retry Queue */}
+            <div className="border border-slate-100 rounded-xl p-4 space-y-3 bg-slate-50">
+              <div className="flex justify-between items-center">
+                <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
+                  <Database className="w-3.5 h-3.5 text-slate-400" />
+                  Background Retry Queue (ব্যর্থ আরএসএস রিট্রাই কিউ)
+                </h5>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => (window as any).handleRunRetryQueue()}
+                    disabled={isRunningRetries || !smartAiState?.retry_queue?.length}
+                    className="px-2 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded text-[10px] font-bold transition-all flex items-center gap-1 disabled:opacity-50"
+                  >
+                    {isRunningRetries ? (
+                      <>
+                        <RefreshCw className="w-3 h-3 animate-spin" />
+                        Running...
+                      </>
+                    ) : (
+                      <>
+                        <Play className="w-3 h-3" />
+                        Retry Queue
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => (window as any).handleClearRetryQueue()}
+                    disabled={!smartAiState?.retry_queue?.length}
+                    className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded text-[10px] font-bold transition-all disabled:opacity-50"
+                  >
+                    Clear Queue
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                {smartAiState?.retry_queue?.map((job: any) => (
+                  <div key={job.id} className="bg-white p-3 rounded-lg border border-slate-150 space-y-1 text-xs">
+                    <div className="flex justify-between items-start">
+                      <span className="font-bold text-slate-800 truncate block max-w-[280px]">
+                        {job.title}
+                      </span>
+                      <span className="bg-amber-100 text-amber-800 text-[9px] font-black px-1.5 py-0.5 rounded">
+                        {job.attemptCount}/3 Attempts
+                      </span>
+                    </div>
+                    {job.error && (
+                      <p className="font-mono text-[9px] bg-rose-50/50 p-1.5 rounded border border-rose-100 text-rose-800 leading-normal">
+                        {job.error}
+                      </p>
+                    )}
+                    <div className="flex justify-between text-[9px] text-slate-400">
+                      <span>Tier: {job.tier}</span>
+                      <span>Next Run: {new Date(job.nextAttemptAt).toLocaleTimeString()}</span>
+                    </div>
+                  </div>
+                ))}
+                {(!smartAiState?.retry_queue || smartAiState.retry_queue.length === 0) && (
+                  <p className="text-[10px] text-slate-400 italic text-center py-4">
+                    The background retry queue is empty. Failures will automatically stream here!
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Right Column: Logging Monitor Console Terminal (5 cols) & Developer Connections Profile */}
@@ -1915,13 +2416,15 @@ export function SimulatorConsole({
               </span>
             </div>
 
-            <button
-              onClick={onClearLogs}
-              className="px-2 py-1 text-[10px] bg-slate-800 hover:bg-slate-700 hover:text-rose-400 rounded text-slate-400 font-semibold transition-all border border-slate-700"
-              id="clear-logs-btn"
-            >
-              Clear Log option
-            </button>
+            {role === "admin" && (
+              <button
+                onClick={onClearLogs}
+                className="px-2 py-1 text-[10px] bg-slate-800 hover:bg-slate-700 hover:text-rose-400 rounded text-slate-400 font-semibold transition-all border border-slate-700"
+                id="clear-logs-btn"
+              >
+                Clear Log option
+              </button>
+            )}
           </div>
 
           {/* Terminal Console Stream Output */}

@@ -119,6 +119,7 @@ register_activation_hook( __FILE__, function() {
         'xml_sitemap'      => 'yes',
         'cron_interval'    => 'daily',
         'gemini_model'     => 'gemini-3.1-flash-lite',
+        'freshness_window_hours' => 24,
         'cron_token'       => wp_generate_password( 24, false ),
     ];
 
@@ -518,6 +519,74 @@ class Plugin {
                     continue;
                 }
 
+                // --- MANDATORY FRESHNESS AND SAFETY VALIDATION ---
+                $freshness_hours = isset( $settings['freshness_window_hours'] ) ? intval( $settings['freshness_window_hours'] ) : 24;
+                $allowed_window_seconds = $freshness_hours * HOUR_IN_SECONDS;
+                
+                $published_at = isset( $item['published_at'] ) ? trim( $item['published_at'] ) : '';
+
+                // If the publication date is missing, invalid, or cannot be verified, SKIP the article completely.
+                if ( empty( $published_at ) ) {
+                    Logger::log( sprintf( __( 'Skipped: Publication date is missing or empty for article "%s"', 'ai-news-auto-publisher' ), esc_html( $item['title'] ) ), 'warning' );
+                    $total_failed++;
+                    continue;
+                }
+
+                $pub_timestamp = strtotime( $published_at );
+                if ( false === $pub_timestamp || $pub_timestamp <= 0 ) {
+                    Logger::log( sprintf( __( 'Skipped: Publication date is invalid or cannot be verified for article "%s" (%s)', 'ai-news-auto-publisher' ), esc_html( $item['title'] ), esc_html( $published_at ) ), 'warning' );
+                    $total_failed++;
+                    continue;
+                }
+
+                $current_time = time();
+                $time_diff = $current_time - $pub_timestamp;
+
+                // Future pubDate checks
+                if ( $time_diff < -300 ) { // More than 5 minutes in the future
+                    Logger::log( sprintf( __( 'Skipped: Article has a future publication date for article "%s" (%s)', 'ai-news-auto-publisher' ), esc_html( $item['title'] ), esc_html( $published_at ) ), 'warning' );
+                    $total_failed++;
+                    continue;
+                }
+
+                // Safety validation keywords for time-sensitive information
+                $time_sensitive_keywords = [
+                    'president', 'prime minister', 'minister', 'ceo', 'election', 'elections', 'vote', 'votes',
+                    'politics', 'political', 'sports', 'football', 'cricket', 'transfer', 'cup', 'versus', 'vs',
+                    'score', 'disaster', 'death', 'deaths', 'killed', 'died', 'dead', 'flood', 'earthquake',
+                    'storm', 'accident', 'government', 'parliament', 'official', 'officials', 'police', 'court',
+                    'judge', 'arrest', 'arrested', 'breaking', 'announcement', 'chief', 'leader', 'leaders',
+                    'প্রধানমন্ত্রী', 'রাষ্ট্রপতি', 'মন্ত্রী', 'সিইও', 'নির্বাচন', 'ভোট', 'রাজনীতি', 'খেলা',
+                    'ফুটবল', 'ক্রিকেট', 'বদল', 'স্কোর', 'কাপ', 'দুর্যোগ', 'মৃত্যু', 'মারা', 'নিহত', 'বন্যা',
+                    'ভূমিকম্প', 'ঝড়', 'দুর্ঘটনা', 'সরকার', 'সংসদ', 'কর্মকর্তা', 'নেতা', 'প্রধান', 'চুক্তি',
+                    'গ্রেপ্তার', 'আদালত', 'পুলিশ', 'ব্রেকিং', 'ঘোষণা'
+                ];
+
+                $text_to_check = strtolower( $item['title'] . ' ' . $item['description'] . ' ' . $item['content'] );
+                $is_time_sensitive = false;
+                foreach ( $time_sensitive_keywords as $keyword ) {
+                    if ( strpos( $text_to_check, $keyword ) !== false ) {
+                        $is_time_sensitive = true;
+                        break;
+                    }
+                }
+
+                if ( $is_time_sensitive ) {
+                    if ( $time_diff > $allowed_window_seconds || $time_diff < 0 ) {
+                        Logger::log( sprintf( __( 'Rejected: Time-sensitive article "%s" contains political/sports/disaster keyword and is outside the freshness window.', 'ai-news-auto-publisher' ), esc_html( $item['title'] ) ), 'error' );
+                        $total_failed++;
+                        continue;
+                    }
+                }
+
+                // Ignore every RSS item older than the configured freshness window.
+                if ( $time_diff > $allowed_window_seconds ) {
+                    Logger::log( __( 'Skipped: Article is older than allowed freshness window.', 'ai-news-auto-publisher' ), 'warning' );
+                    $total_failed++;
+                    continue;
+                }
+                // --- END MANDATORY FRESHNESS AND SAFETY VALIDATION ---
+
                 $title_to_check = strtolower( $item['title'] );
                 $desc_to_check  = strtolower( $item['description'] );
 
@@ -587,6 +656,7 @@ class Plugin {
                     'seo_title'        => isset($rewritten['seo_title']) ? $rewritten['seo_title'] : '',
                     'meta_description' => isset($rewritten['meta_description']) ? $rewritten['meta_description'] : '',
                     'focus_keyword'    => isset($rewritten['focus_keyword']) ? $rewritten['focus_keyword'] : '',
+                    'published_at'     => $published_at,
                 ];
 
                 $post_id = Post_Publisher::publish( $post_args );
@@ -1257,7 +1327,8 @@ class Admin_Settings {
         $output['xml_sitemap']      = isset( $input['xml_sitemap'] ) && $input['xml_sitemap'] === 'yes' ? 'yes' : 'no';
         
         $output['cron_interval']    = isset( $input['cron_interval'] ) && in_array( $input['cron_interval'], [ 'one_minute', 'five_minutes', 'fifteen_minutes', 'thirty_minutes', 'one_hour', 'two_hours', 'daily' ] ) ? $input['cron_interval'] : 'daily';
-        $output['gemini_model']     = isset( $input['gemini_model'] ) && in_array( $input['gemini_model'], [ 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite' ] ) ? $input['gemini_model'] : 'gemini-1.5-flash';
+        $output['gemini_model']     = isset( $input['gemini_model'] ) && in_array( $input['gemini_model'], [ 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'auto' ] ) ? $input['gemini_model'] : 'auto';
+        $output['freshness_window_hours'] = isset( $input['freshness_window_hours'] ) && in_array( intval( $input['freshness_window_hours'] ), [ 6, 12, 24, 48, 72, 168 ] ) ? intval( $input['freshness_window_hours'] ) : 24;
         
         $output['avoid_categories'] = isset( $input['avoid_categories'] ) && is_array( $input['avoid_categories'] ) ? array_map( 'sanitize_text_field', $input['avoid_categories'] ) : [];
         
@@ -1267,7 +1338,7 @@ class Admin_Settings {
         
         // Enforce Free Tier limitations if premium activation is missing
         if ( ! License_Manager::is_activated() ) {
-            $output['gemini_model']     = 'gemini-1.5-flash';
+            $output['gemini_model']     = 'auto';
             $output['rewrite_tone']     = 'standard';
             $output['rewrite_format']   = 'standard';
             $output['google_indexing_api'] = 'no';
@@ -2287,15 +2358,14 @@ class Admin_Settings {
                                             }
                                         }
                                     }
-                                    $current_model = isset( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'gemini-1.5-flash';
+                                    $current_model = isset( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'auto';
                                     ?>
                                     <select id="ainap_gemini_model" name="ainap_settings[gemini_model]" style="min-width: 450px; padding: 6px 12px; border-radius: 4px; border: 1px solid #8c8f94; font-size: 13px; height: 35px;">
-                                        <option value="gemini-2.5-flash" <?php selected( $current_model, 'gemini-2.5-flash' ); ?>><?php esc_html_e( 'Gemini 2.5 Flash (Smarter, Faster & Context-Rich - Recommended)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-1.5-flash" <?php selected( $current_model, 'gemini-1.5-flash' ); ?>><?php esc_html_e( 'Gemini 1.5 Flash (High Stability - Perfect for Free API Keys)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-1.5-pro" <?php selected( $current_model, 'gemini-1.5-pro' ); ?>><?php esc_html_e( 'Gemini 1.5 Pro (State-of-the-art Complex Reasoning)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-2.0-flash" <?php selected( $current_model, 'gemini-2.0-flash' ); ?>><?php esc_html_e( 'Gemini 2.0 Flash (Next-Gen Fast Processing)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-3.5-flash" <?php selected( $current_model, 'gemini-3.5-flash' ); ?>><?php esc_html_e( 'Gemini 3.5 Flash (Simulator Sandbox Mode)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-3.1-flash-lite" <?php selected( $current_model, 'gemini-3.1-flash-lite' ); ?>><?php esc_html_e( 'Gemini 3.1 Flash Lite (Simulator Lightweight)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="auto" <?php selected( $current_model, 'auto' ); ?>><?php esc_html_e( '✨ Auto Select Best Model (Smarter Auto Selection - Recommended)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-2.5-flash" <?php selected( $current_model, 'gemini-2.5-flash' ); ?>><?php esc_html_e( '⭐ Gemini 2.5 Flash (Recommended - Smarter & Ultra-Fast)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-2.0-flash" <?php selected( $current_model, 'gemini-2.0-flash' ); ?>><?php esc_html_e( '⚡ Gemini 2.0 Flash (Fast - Next-Gen Processing)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-1.5-flash" <?php selected( $current_model, 'gemini-1.5-flash' ); ?>><?php esc_html_e( '🛡 Gemini 1.5 Flash (High Stability - Perfect for Free API Keys)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="gemini-1.5-pro" <?php selected( $current_model, 'gemini-1.5-pro' ); ?>><?php esc_html_e( '🧠 Gemini 1.5 Pro (Advanced Reasoning - Complex Analytical)', 'ai-news-auto-publisher' ); ?></option>
                                     </select>
                                     <p class="description" style="margin-top: 5px;"><?php esc_html_e( 'Select the Google Gemini model to use. Free/Trial supports standard Flash models, Premium unlocks advanced reasoning options.', 'ai-news-auto-publisher' ); ?></p>
                                     
@@ -2487,6 +2557,27 @@ class Admin_Settings {
                                             <br><strong style="color: #ea580c;"><?php esc_html_e( '[Free tier restricted to max 3 articles per cycle]', 'ai-news-auto-publisher' ); ?></strong>
                                         <?php endif; ?>
                                     </span>
+                                </td>
+                            </tr>
+
+                            <!-- Fresh News Window -->
+                            <tr>
+                                <th scope="row"><label for="ainap_freshness_window_hours"><?php esc_html_e( 'Fresh News Window', 'ai-news-auto-publisher' ); ?></label></th>
+                                <td>
+                                    <?php
+                                    $current_freshness = isset( $settings['freshness_window_hours'] ) ? intval( $settings['freshness_window_hours'] ) : 24;
+                                    ?>
+                                    <select id="ainap_freshness_window_hours" name="ainap_settings[freshness_window_hours]" style="min-width: 150px; padding: 6px 12px; border-radius: 4px; border: 1px solid #8c8f94; font-size: 13px; height: 35px;">
+                                        <option value="6" <?php selected( $current_freshness, 6 ); ?>><?php esc_html_e( '6 Hours', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="12" <?php selected( $current_freshness, 12 ); ?>><?php esc_html_e( '12 Hours', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="24" <?php selected( $current_freshness, 24 ); ?>><?php esc_html_e( '24 Hours (Default)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="48" <?php selected( $current_freshness, 48 ); ?>><?php esc_html_e( '48 Hours', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="72" <?php selected( $current_freshness, 72 ); ?>><?php esc_html_e( '72 Hours', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="168" <?php selected( $current_freshness, 168 ); ?>><?php esc_html_e( '7 Days', 'ai-news-auto-publisher' ); ?></option>
+                                    </select>
+                                    <p class="description">
+                                        <?php esc_html_e( 'Ignore RSS items older than the configured freshness window. Missing or unverifiable timestamps are automatically skipped.', 'ai-news-auto-publisher' ); ?>
+                                    </p>
                                 </td>
                             </tr>
 
@@ -3033,6 +3124,16 @@ class Rss_Fetcher {
                     $image_url = ! empty( $global_fallback ) ? $global_fallback : self::get_smart_fallback_image( (string) $item->title );
                 }
 
+                $pub_date = '';
+                if ( isset( $item->pubDate ) ) {
+                    $pub_date = (string) $item->pubDate;
+                } elseif ( isset( $namespaces['dc'] ) ) {
+                    $dc = $item->children( $namespaces['dc'] );
+                    if ( isset( $dc->date ) ) {
+                        $pub_date = (string) $dc->date;
+                    }
+                }
+
                 $items[] = [
                     'title'          => sanitize_text_field( (string) $item->title ),
                     'link'           => esc_url_raw( $decoded_link ),
@@ -3041,6 +3142,7 @@ class Rss_Fetcher {
                     'content'        => wp_kses_post( ! empty( $content ) ? $content : (string) $item->description ),
                     'image'          => $image_url,
                     'has_real_image' => ! empty( $real_image ),
+                    'published_at'   => sanitize_text_field( $pub_date ),
                 ];
             }
         } elseif ( isset( $xml->entry ) ) {
@@ -3076,6 +3178,15 @@ class Rss_Fetcher {
                     $image_url = ! empty( $global_fallback ) ? $global_fallback : self::get_smart_fallback_image( (string) $item->title );
                 }
 
+                $pub_date = '';
+                if ( isset( $item->published ) ) {
+                    $pub_date = (string) $item->published;
+                } elseif ( isset( $item->updated ) ) {
+                    $pub_date = (string) $item->updated;
+                } elseif ( isset( $item->pubDate ) ) {
+                    $pub_date = (string) $item->pubDate;
+                }
+
                 $items[] = [
                     'title'          => sanitize_text_field( (string) $item->title ),
                     'link'           => esc_url_raw( $decoded_link ),
@@ -3084,6 +3195,7 @@ class Rss_Fetcher {
                     'content'        => wp_kses_post( (string) $item->content ? (string) $item->content : (string) $item->summary ),
                     'image'          => $image_url,
                     'has_real_image' => ! empty( $real_image ),
+                    'published_at'   => sanitize_text_field( $pub_date ),
                 ];
             }
         } else {
@@ -3496,22 +3608,24 @@ EOT;
 
         // Retrieve selected Gemini model from settings
         $settings = get_option( 'ainap_settings', [] );
-        $model = isset( $settings['gemini_model'] ) && ! empty( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'gemini-1.5-flash';
+        $model = isset( $settings['gemini_model'] ) && ! empty( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'auto';
 
         // Map selected/simulated model names to real, existing production Gemini API models
-        $real_model = 'gemini-1.5-flash'; // Standard globally active fallback
+        $real_model = 'gemini-2.5-flash'; // Standard globally active fallback
         if ( strpos( $model, 'pro' ) !== false || strpos( $model, '1.5-pro' ) !== false ) {
-            $real_model = 'gemini-1.5-pro';
+            $real_model = 'gemini-3.1-pro-preview';
         } elseif ( strpos( $model, '2.5' ) !== false || strpos( $model, '2.5-flash' ) !== false ) {
             $real_model = 'gemini-2.5-flash';
         } elseif ( strpos( $model, '2.0' ) !== false || strpos( $model, '2.0-flash' ) !== false ) {
-            $real_model = 'gemini-2.0-flash';
+            $real_model = 'gemini-3.5-flash';
         } elseif ( strpos( $model, '1.5-flash' ) !== false ) {
-            $real_model = 'gemini-1.5-flash';
+            $real_model = 'gemini-3.1-flash-lite';
         } elseif ( strpos( $model, '3.5' ) !== false ) {
-            $real_model = 'gemini-2.0-flash'; // Mapping for compatibility
+            $real_model = 'gemini-3.5-flash';
+        } elseif ( $model === 'auto' ) {
+            $real_model = 'gemini-2.5-flash';
         } else {
-            $real_model = 'gemini-1.5-flash';
+            $real_model = 'gemini-2.5-flash';
         }
 
         // Construct list of alternative model failovers to try in order
@@ -3519,11 +3633,11 @@ EOT;
         if ( ! in_array( 'gemini-2.5-flash', $models_to_try ) ) {
             $models_to_try[] = 'gemini-2.5-flash';
         }
-        if ( ! in_array( 'gemini-2.0-flash', $models_to_try ) ) {
-            $models_to_try[] = 'gemini-2.0-flash';
+        if ( ! in_array( 'gemini-3.5-flash', $models_to_try ) ) {
+            $models_to_try[] = 'gemini-3.5-flash';
         }
-        if ( ! in_array( 'gemini-1.5-flash', $models_to_try ) ) {
-            $models_to_try[] = 'gemini-1.5-flash';
+        if ( ! in_array( 'gemini-3.1-flash-lite', $models_to_try ) ) {
+            $models_to_try[] = 'gemini-3.1-flash-lite';
         }
 
         // Construct parameters for raw API call
@@ -3991,6 +4105,9 @@ class Post_Publisher {
         }
         if ( ! empty( $args['original_title'] ) ) {
             update_post_meta( $post_id, '_ainap_original_title', sanitize_text_field( $args['original_title'] ) );
+        }
+        if ( ! empty( $args['published_at'] ) ) {
+            update_post_meta( $post_id, '_ainap_source_published_at', sanitize_text_field( $args['published_at'] ) );
         }
 
         // Save On-Page SEO Custom Fields (Yoast SEO and Rank Math compatibility)
