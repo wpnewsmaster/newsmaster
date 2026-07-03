@@ -3,6 +3,12 @@
   command = "npm run build"
 
 [[redirects]]
+  from = "/api/*"
+  to = "https://ais-pre-xtfcjofsbxglfzqeyabt2v-284245979662.asia-southeast1.run.app/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

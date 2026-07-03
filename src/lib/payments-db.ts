@@ -13,6 +13,7 @@ export interface Payment {
   licenseKey?: string;
   createdAt: string;
   updatedAt: string;
+  origin?: string;
 }
 
 export interface Subscription {

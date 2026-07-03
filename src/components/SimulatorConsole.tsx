@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import jeehadAvatar from "../assets/images/jeehad_avatar_1782592292327.jpg";
+import { getApiUrl, safeJson } from "../lib/api-helper";
 import { SystemHealthDashboard } from "./SystemHealthDashboard";
 
 function md5(string: string): string {
@@ -260,32 +261,45 @@ export function SimulatorConsole({
 
   const handleConfigureItem = (itemKey: string) => {
     setActiveTab("control");
-    setTimeout(() => {
-      let targetId = "";
-      if (itemKey === "license") targetId = "license-key-activation-card";
-      else if (itemKey === "gemini") targetId = "gemini-api-key-setup-card";
-      else if (itemKey === "rss") targetId = "rss-feed-manager-card";
-      else if (itemKey === "category") targetId = "category-mapping-card";
-      else if (itemKey === "publish") targetId = "publish-status-card";
-      else if (itemKey === "cron" || itemKey === "scheduler") targetId = "publishing-interval-card";
-      else if (itemKey === "image") targetId = "image-harvesting-card";
-      else if (itemKey === "openai") targetId = "openai-api-card";
-      else if (itemKey === "duplicate") targetId = "duplicate-protection-card";
-      else if (itemKey === "rewrite") targetId = "ai-rewrite-card";
-      else if (itemKey === "translation") targetId = "translation-ready-card";
-      else if (itemKey === "language") targetId = "language-configured-card";
-      else if (itemKey === "notification") targetId = "notification-system-card";
-      else if (itemKey === "database") targetId = "database-ready-card";
+    
+    let targetId = "";
+    if (itemKey === "license") targetId = "license-key-activation-card";
+    else if (itemKey === "gemini") targetId = "gemini-api-key-setup-card";
+    else if (itemKey === "rss") targetId = "rss-feed-manager-card";
+    else if (itemKey === "category") targetId = "category-mapping-card";
+    else if (itemKey === "publish") targetId = "publish-status-card";
+    else if (itemKey === "cron" || itemKey === "scheduler") targetId = "publishing-interval-card";
+    else if (itemKey === "image") targetId = "image-harvesting-card";
+    else if (itemKey === "openai") targetId = "openai-api-card";
+    else if (itemKey === "duplicate") targetId = "duplicate-protection-card";
+    else if (itemKey === "rewrite") targetId = "ai-rewrite-card";
+    else if (itemKey === "translation") targetId = "translation-ready-card";
+    else if (itemKey === "language") targetId = "language-configured-card";
+    else if (itemKey === "notification") targetId = "notification-system-card";
+    else if (itemKey === "database") targetId = "database-ready-card";
 
+    if (!targetId) return;
+
+    // Retry polling loop: checks every 50ms for up to 20 times (1 second max) to find the rendered DOM element
+    let attempts = 0;
+    const maxAttempts = 20;
+    const intervalTime = 50;
+
+    const pollInterval = setInterval(() => {
+      attempts++;
       const el = document.getElementById(targetId);
       if (el) {
+        clearInterval(pollInterval);
         el.scrollIntoView({ behavior: "smooth", block: "center" });
         el.classList.add("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse", "duration-1000");
         setTimeout(() => {
           el.classList.remove("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse", "duration-1000");
         }, 3000);
+      } else if (attempts >= maxAttempts) {
+        clearInterval(pollInterval);
+        console.warn(`[WP NewsMaster Health Center] Scrolling failed: Element with ID "${targetId}" not found in Control Panel.`);
       }
-    }, 150);
+    }, intervalTime);
   };
 
   const fetchSites = async () => {
@@ -308,8 +322,8 @@ export function SimulatorConsole({
     }
 
     try {
-      const res = await fetch("/api/simulator/license-sites");
-      const data = await res.json();
+      const res = await fetch(getApiUrl("/api/simulator/license-sites"));
+      const data = await safeJson(res);
       if (data.sites) {
         setSites(data.sites);
       }
@@ -360,16 +374,12 @@ export function SimulatorConsole({
     }
 
     try {
-      const res = await fetch("/api/simulator/license-sites/toggle", {
+      const res = await fetch(getApiUrl("/api/simulator/license-sites/toggle"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setSiteErrorMsg(data.error || "Failed to toggle status.");
-        return;
-      }
+      const data = await safeJson(res);
       if (data.success && data.sites) {
         setSites(data.sites);
         setSiteSuccessMsg("Site active status toggled successfully!");
@@ -393,12 +403,12 @@ export function SimulatorConsole({
     }
 
     try {
-      const res = await fetch("/api/simulator/license-sites/delete", {
+      const res = await fetch(getApiUrl("/api/simulator/license-sites/delete"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id })
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (data.success && data.sites) {
         setSites(data.sites);
         setSiteSuccessMsg("Site successfully detached!");
@@ -456,7 +466,7 @@ export function SimulatorConsole({
     }
 
     try {
-      const res = await fetch("/api/simulator/license-sites/add", {
+      const res = await fetch(getApiUrl("/api/simulator/license-sites/add"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -466,11 +476,7 @@ export function SimulatorConsole({
           lastUploadError: newSiteUploadStatus === "error" ? newSiteCustomError : undefined
         })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setSiteErrorMsg(data.error || "Failed to add domain.");
-        return;
-      }
+      const data = await safeJson(res);
       if (data.success && data.sites) {
         setSites(data.sites);
         setNewSiteDomain("");
@@ -514,12 +520,12 @@ export function SimulatorConsole({
         return;
       }
 
-      const res = await fetch("/api/simulator/license-sites/test-upload", {
+      const res = await fetch(getApiUrl("/api/simulator/license-sites/test-upload"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, targetStatus, customError })
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (data.success && data.sites) {
         setSites(data.sites);
         const targetSite = data.sites.find((s: any) => s.id === id);
@@ -686,7 +692,7 @@ export function SimulatorConsole({
 
           (window as any).handleClearRetryQueue = async () => {
             try {
-              const res = await fetch("/api/simulator/retry-queue/clear", { method: "POST" });
+              const res = await fetch(getApiUrl("/api/simulator/retry-queue/clear"), { method: "POST" });
               if (res.ok) {
                 if (onReloadSmartAi) onReloadSmartAi();
               }
@@ -698,7 +704,7 @@ export function SimulatorConsole({
           (window as any).handleRunRetryQueue = async () => {
             setIsRunningRetries(true);
             try {
-              const res = await fetch("/api/simulator/retry-queue/run", { method: "POST" });
+              const res = await fetch(getApiUrl("/api/simulator/retry-queue/run"), { method: "POST" });
               if (res.ok) {
                 if (onReloadSmartAi) onReloadSmartAi();
               }
@@ -1716,12 +1722,10 @@ export function SimulatorConsole({
                                   type="button"
                                   onClick={async () => {
                                     try {
-                                      const res = await fetch(`/api/simulator/get-og-image?url=${encodeURIComponent(item.link)}`);
-                                      if (res.ok) {
-                                        const data = await res.json();
-                                        if (data.image) {
-                                          handleUpdateItemImage(idx, data.image);
-                                        }
+                                      const res = await fetch(getApiUrl(`/api/simulator/get-og-image?url=${encodeURIComponent(item.link)}`));
+                                      const data = await safeJson(res);
+                                      if (data.image) {
+                                        handleUpdateItemImage(idx, data.image);
                                       }
                                     } catch (err) {}
                                   }}

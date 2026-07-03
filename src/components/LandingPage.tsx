@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
 import { Check, X, ShieldAlert, Sparkles, HelpCircle, ArrowRight, Star, Zap, Coins, Lock, Image, BadgePercent, ShieldCheck, Activity, Copy, CheckCircle2, Globe, Link } from "lucide-react";
+import { getApiUrl, safeJson } from "../lib/api-helper";
 
 interface LandingPageProps {
   onNavigateToDemo: (planPreset?: string) => void;
@@ -1869,7 +1870,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                             const finalPrice = couponApplied ? Math.round(tierDetails[selectedTier].price * 0.9 * 100) / 100 : tierDetails[selectedTier].price;
                             const bdtAmount = Math.round(finalPrice * 118);
 
-                            const response = await fetch("/api/piprapay/initiate", {
+                            const response = await fetch(getApiUrl("/api/piprapay/initiate"), {
                               method: "POST",
                               headers: {
                                 "Content-Type": "application/json"
@@ -1880,13 +1881,11 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                                 amount: bdtAmount,
                                 name: "WP NewsMaster Buyer",
                                 coupon_applied: couponApplied,
+                                origin: window.location.origin,
                               })
                             });
 
-                            const data = await response.json();
-                            if (!response.ok || !data.success) {
-                              throw new Error(data.error || "Failed to initiate payment flow.");
-                            }
+                            const data = await safeJson(response);
 
                             setPaymentStep(language === "bn" ? "পেমেন্ট গেটওয়েতে রিডাইরেক্ট করা হচ্ছে..." : "Redirecting to secure PipraPay Checkout portal...");
                             

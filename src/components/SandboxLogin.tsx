@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
 import { Lock, User, Key, ShieldAlert, ArrowRight, CheckCircle2 } from "lucide-react";
+import { getApiUrl, safeJson } from "../lib/api-helper";
 
 interface SandboxLoginProps {
   language: "en" | "bn";
@@ -20,7 +21,7 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
     setIsLoading(true);
 
     try {
-      const response = await fetch("/api/simulator/login", {
+      const response = await fetch(getApiUrl("/api/simulator/login"), {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
@@ -28,10 +29,7 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
         body: JSON.stringify({ username, password })
       });
 
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.error || (language === "en" ? "Invalid login details." : "ভুল লগইন তথ্য।"));
-      }
+      const data = await safeJson(response);
 
       setIsSuccess(true);
       setTimeout(() => {

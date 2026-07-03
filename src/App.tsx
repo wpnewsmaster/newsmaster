@@ -15,6 +15,7 @@ import { UserGuidePage } from "./components/UserGuidePage";
 import { Footer } from "./components/Footer";
 import { wordpressPluginFiles } from "./plugin-files";
 import JSZip from "jszip";
+import { getApiUrl, safeJson } from "./lib/api-helper";
 import { 
   Languages, FileCode, Sliders, Database, Download, Sparkles, 
   CheckCircle, ShieldAlert, KeyRound, ArrowUpRight, HelpCircle,
@@ -128,7 +129,9 @@ export default function App() {
     headers.set("x-sandbox-role", role);
     headers.set("x-sandbox-token", token);
     
-    return fetch(input, {
+    const targetUrl = typeof input === "string" ? getApiUrl(input) : input;
+    
+    return fetch(targetUrl, {
       ...init,
       headers
     });
@@ -137,10 +140,8 @@ export default function App() {
   const loadSmartAiStatus = async () => {
     try {
       const res = await sandboxFetch("/api/simulator/ai-status");
-      if (res.ok) {
-        const data = await res.json();
-        setSmartAiState(data.state);
-      }
+      const data = await safeJson(res);
+      setSmartAiState(data.state);
     } catch (err) {
       console.warn("Could not load Smart AI Status from server", err);
     }
@@ -253,18 +254,14 @@ export default function App() {
   const loadSimulatorStatus = async () => {
     try {
       const response = await sandboxFetch("/api/simulator/status");
-      if (response.ok) {
-        const data = await response.json();
-        setSettings(data.settings);
-        setPosts(data.posts);
-        setLogs(data.logs);
-        setIsKeyConfigured(!!data.settings.api_key || data.settings.api_key === "••••••••••••••••");
-        setIsClientOnlyMode(false);
-        // Load our advanced Smart AI State
-        await loadSmartAiStatus();
-      } else {
-        initClientOnlyState();
-      }
+      const data = await safeJson(response);
+      setSettings(data.settings);
+      setPosts(data.posts);
+      setLogs(data.logs);
+      setIsKeyConfigured(!!data.settings.api_key || data.settings.api_key === "••••••••••••••••");
+      setIsClientOnlyMode(false);
+      // Load our advanced Smart AI State
+      await loadSmartAiStatus();
     } catch (err) {
       console.warn("Server down or unreachable. Falling back to robust client-only simulation:", err);
       initClientOnlyState();
@@ -329,11 +326,9 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newSettings),
       });
-      if (response.ok) {
-        const data = await response.json();
-        setSettings(data.settings);
-        await loadSimulatorStatus();
-      }
+      const data = await safeJson(response);
+      setSettings(data.settings);
+      await loadSimulatorStatus();
     } catch (err) {
       console.error("Failed to save settings:", err);
     }
@@ -349,10 +344,8 @@ export default function App() {
 
     try {
       const response = await sandboxFetch("/api/simulator/clear-logs", { method: "POST" });
-      if (response.ok) {
-        const data = await response.json();
-        setLogs(data.logs);
-      }
+      const data = await safeJson(response);
+      setLogs(data.logs);
     } catch (err) {
       console.error("Failed to clear logs:", err);
     }
@@ -368,10 +361,8 @@ export default function App() {
 
     try {
       const response = await sandboxFetch("/api/simulator/clear-posts", { method: "POST" });
-      if (response.ok) {
-        const data = await response.json();
-        setPosts(data.posts);
-      }
+      const data = await safeJson(response);
+      setPosts(data.posts);
     } catch (err) {
       console.error("Failed to clear posts:", err);
     }
@@ -485,11 +476,9 @@ export default function App() {
 
     try {
       const response = await sandboxFetch("/api/simulator/fetch-feeds");
-      if (response.ok) {
-        const data = await response.json();
-        await loadSimulatorStatus();
-        return data.items || [];
-      }
+      const data = await safeJson(response);
+      await loadSimulatorStatus();
+      return data.items || [];
     } catch (err) {
       console.error("Failed to fetch feeds:", err);
     } finally {
@@ -578,18 +567,14 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(item),
       });
-      if (response.ok) {
-        const data = await response.json();
-        if (data.success) {
-          await loadSimulatorStatus();
-          return true;
-        }
-      } else {
-        const errData = await response.json();
-        alert(errData.error || "Execution error in translation pipeline.");
+      const data = await safeJson(response);
+      if (data.success) {
+        await loadSimulatorStatus();
+        return true;
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to process article:", err);
+      alert(err.message || "Execution error in translation pipeline.");
     } finally {
       setIsProcessing(false);
     }
@@ -697,8 +682,8 @@ export default function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ license_key: licenseKey, license_email: licenseEmail }),
       });
-      const data = await response.json();
-      if (response.ok && data.success) {
+      const data = await safeJson(response);
+      if (data.success) {
         setSettings(data.settings);
         await loadSimulatorStatus();
         return { success: true };
@@ -731,12 +716,10 @@ export default function App() {
       const response = await sandboxFetch("/api/simulator/deactivate-license", {
         method: "POST"
       });
-      if (response.ok) {
-        const data = await response.json();
-        setSettings(data.settings);
-        await loadSimulatorStatus();
-        return true;
-      }
+      const data = await safeJson(response);
+      setSettings(data.settings);
+      await loadSimulatorStatus();
+      return true;
     } catch (err) {
       console.error("Failed to deactivate license:", err);
     }
@@ -760,12 +743,10 @@ export default function App() {
       const response = await sandboxFetch("/api/simulator/update-plugin-version", {
         method: "POST"
       });
-      if (response.ok) {
-        const data = await response.json();
-        setSettings(data.settings);
-        await loadSimulatorStatus();
-        return true;
-      }
+      const data = await safeJson(response);
+      setSettings(data.settings);
+      await loadSimulatorStatus();
+      return true;
     } catch (err) {
       console.error("Failed to update plugin version:", err);
     }

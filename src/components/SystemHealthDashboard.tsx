@@ -5,6 +5,7 @@ import {
   AlertTriangle, Database, Clock, Zap, AlertCircle, HelpCircle, ArrowUpRight, 
   Check, Star, Award, ChevronRight, Lock, Eye, AlertOctagon, Heart, Server, Sparkles, Plus
 } from "lucide-react";
+import { getApiUrl, safeJson } from "../lib/api-helper";
 
 interface HealthMetrics {
   overall_score: number;
@@ -108,16 +109,13 @@ export function SystemHealthDashboard({
     try {
       const roleHeader = localStorage.getItem("sandboxRole") || role;
       const tokenHeader = localStorage.getItem("sandboxToken") || "";
-      const res = await fetch("/api/simulator/health-metrics", {
+      const res = await fetch(getApiUrl("/api/simulator/health-metrics"), {
         headers: {
           "x-sandbox-role": roleHeader,
           "x-sandbox-token": tokenHeader
         }
       });
-      if (!res.ok) {
-        throw new Error("Failed to load health metrics from server.");
-      }
-      const data = await res.json();
+      const data = await safeJson(res);
       setMetrics(data);
     } catch (err: any) {
       console.error(err);
@@ -216,7 +214,7 @@ export function SystemHealthDashboard({
       nameBn: "ডেটাবেস টেবিলসমূহ সুস্থ",
       descriptionEn: "PostgreSQL tables, state tables and option logs are configured and online.",
       descriptionBn: "পোস্টগ্রেসকিউএল ও ওয়ার্ডপ্রেস ডেটাবেস অপ্টিমাইজড এবং রিরাইট কিউ অনলাইন রয়েছে।",
-      isCompleted: true,
+      isCompleted: !!settings,
       targetId: "database-ready-card"
     },
     {
@@ -234,7 +232,7 @@ export function SystemHealthDashboard({
       nameBn: "ডুপ্লিকেট প্রটেকশন সক্রিয়",
       descriptionEn: "Prevent crawling identical articles using URL hashing and GUID deduplication.",
       descriptionBn: "ইউআরএল হ্যাশ যাচাই করে একই খবর বারবার পোস্ট হওয়া স্বয়ংক্রিয়ভাবে বন্ধ রাখা।",
-      isCompleted: true,
+      isCompleted: !!settings,
       targetId: "duplicate-protection-card"
     },
     {
@@ -252,7 +250,7 @@ export function SystemHealthDashboard({
       nameBn: "অনুবাদ ইঞ্জিন প্রস্তুত",
       descriptionEn: "English-to-Bengali journalistic vocabulary dictionary pipeline verified.",
       descriptionBn: "সাংবাদিকতাসুলভ ও ব্যাকরণসম্মত বাংলা অনুবাদের ডিকশনারি সচল।",
-      isCompleted: true,
+      isCompleted: !!(settings?.api_key && settings?.api_key !== "" && !settings?.api_key.startsWith("AIzaSySimulated")),
       targetId: "translation-ready-card"
     },
     {
@@ -261,7 +259,7 @@ export function SystemHealthDashboard({
       nameBn: "ভাষার বিন্যাস বাংলা সেট",
       descriptionEn: "Default localized target format configured strictly to Bengali standard.",
       descriptionBn: "খবর প্রকাশের ডিফল্ট ভাষা প্রমিত বাংলা হিসেবে সফলভাবে সেট করা।",
-      isCompleted: true,
+      isCompleted: !!(settings?.api_key && settings?.api_key !== "" && !settings?.api_key.startsWith("AIzaSySimulated")),
       targetId: "language-configured-card"
     },
     {
@@ -270,7 +268,7 @@ export function SystemHealthDashboard({
       nameBn: "নোটিফিকেশন চ্যানেল সক্রিয়",
       descriptionEn: "Telemetry and warning notifications active in current system panel.",
       descriptionBn: "সিস্টেমের গুরুত্বপূর্ণ ত্রুটি ও নোটিফিকেশন প্রদর্শন করার মেকানিজম সচল।",
-      isCompleted: true,
+      isCompleted: !!settings,
       targetId: "notification-system-card"
     }
   ];
@@ -483,6 +481,35 @@ export function SystemHealthDashboard({
           </button>
         </div>
       </div>
+
+      {/* Congratulations Screen when 100% */}
+      {calculatedConfigScore === 100 && (
+        <motion.div 
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-3xl p-8 shadow-2xl relative overflow-hidden text-center space-y-4"
+          id="congratulations-card"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,rgba(255,255,255,0.15),transparent)] pointer-events-none" />
+          <div className="relative z-10 max-w-2xl mx-auto space-y-3">
+            <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/20 border border-white/35 text-[11px] font-black tracking-widest uppercase text-white animate-bounce">
+              🎉 SYSTEM COMPLIANCE VERIFIED
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-black tracking-tight leading-none text-white drop-shadow-sm">
+              Congratulations!
+            </h2>
+            <p className="text-emerald-50 text-xs sm:text-sm font-semibold leading-relaxed">
+              Your WP NewsMaster 5 plugin is fully configured and 100% optimized for hands-free autonomous crawling, high-quality Bengali translation, and instant search-optimized publishing.
+            </p>
+            <div className="flex flex-col items-center justify-center space-y-2 pt-2">
+              <span className="text-3xl tracking-widest text-amber-300 font-extrabold block drop-shadow-md">★★★★★</span>
+              <span className="text-xs font-black px-4 py-1.5 bg-white text-emerald-800 rounded-full shadow-md uppercase tracking-wider block">
+                Enterprise Ready
+              </span>
+            </div>
+          </div>
+        </motion.div>
+      )}
 
       {/* 2. Interactive Setup Wizard Progress Section */}
       <div className="bg-gradient-to-br from-slate-900 to-indigo-950 text-white rounded-3xl p-6 shadow-xl relative overflow-hidden">
@@ -989,43 +1016,71 @@ export function SystemHealthDashboard({
           <span className="text-xs font-bold text-slate-500 uppercase block tracking-wider">{language === "en" ? "Interactive Setup Timeline Roadmap" : "ইন্টারেক্টিভ সেটআপ টাইমলাইন রোডম্যাপ"}</span>
           
           <div className="grid grid-cols-2 md:grid-cols-7 gap-3 pt-1">
-            {[
-              { step: 1, label: "Activate License", key: "license", target: "license-key-activation-card" },
-              { step: 2, label: "Connect Gemini", key: "gemini", target: "gemini-api-key-setup-card" },
-              { step: 3, label: "Add RSS Feed", key: "rss", target: "rss-feed-manager-card" },
-              { step: 4, label: "Configure Categories", key: "category", target: "category-mapping-card" },
-              { step: 5, label: "Enable Scheduler", key: "scheduler", target: "publishing-interval-card" },
-              { step: 6, label: "Run Test Publish", key: "database", target: "database-ready-card" }, // database represents DB ready which is true
-              { step: 7, label: "100% Ready", key: "all-done", isEnd: true }
-            ].map((node) => {
-              const isDone = node.isEnd ? calculatedConfigScore === 100 : checklistItems.find(i => i.key === node.key)?.isCompleted;
-              return (
-                <div 
-                  key={node.step}
-                  onClick={() => !node.isEnd && handleConfigureNow(node.target || "", node.key)}
-                  className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-between h-24 relative ${
-                    node.isEnd && calculatedConfigScore === 100
-                      ? "bg-emerald-50 border-emerald-300 text-emerald-800"
-                      : isDone
-                      ? "bg-emerald-50/60 border-emerald-200 text-emerald-800 cursor-pointer hover:bg-emerald-50"
-                      : "bg-white border-slate-200 text-slate-500 cursor-pointer hover:border-blue-400 hover:text-blue-600"
-                  }`}
-                >
-                  <div className="flex flex-col items-center">
-                    <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">Step {node.step}</span>
-                    <span className="text-[11px] font-black leading-tight">{node.label}</span>
+            {(() => {
+              const nodes = [
+                { step: 1, label: "License Activated", key: "license", target: "license-key-activation-card" },
+                { step: 2, label: "Connect Gemini API", key: "gemini", target: "gemini-api-key-setup-card" },
+                { step: 3, label: "Add RSS Feed", key: "rss", target: "rss-feed-manager-card" },
+                { step: 4, label: "Configure Categories", key: "category", target: "category-mapping-card" },
+                { step: 5, label: "Enable Scheduler", key: "scheduler", target: "publishing-interval-card" },
+                { step: 6, label: "Run AI Test", key: "database", target: "database-ready-card" },
+                { step: 7, label: "Production Ready", key: "all-done", isEnd: true }
+              ];
+
+              let currentFound = false;
+              const processed = nodes.map((node) => {
+                const isDone = node.isEnd 
+                  ? calculatedConfigScore === 100 
+                  : !!checklistItems.find(i => i.key === node.key)?.isCompleted;
+                
+                let isCurrent = false;
+                if (!isDone && !currentFound) {
+                  isCurrent = true;
+                  currentFound = true;
+                }
+                return { ...node, isDone, isCurrent };
+              });
+
+              return processed.map((node) => {
+                const { isDone, isCurrent } = node;
+                // determine styles
+                let cardStyle = "";
+                let indicatorStyle = "";
+
+                if (isDone) {
+                  // Completed steps become green
+                  cardStyle = "bg-emerald-50 border-emerald-300 text-emerald-800 shadow-sm shadow-emerald-100 hover:bg-emerald-100/80 cursor-pointer";
+                  indicatorStyle = "bg-emerald-500 text-white";
+                } else if (isCurrent) {
+                  // Current step glows
+                  cardStyle = "bg-blue-50 border-blue-400 text-blue-900 shadow-md ring-2 ring-blue-500 ring-offset-1 animate-pulse cursor-pointer font-black";
+                  indicatorStyle = "bg-blue-600 text-white animate-bounce";
+                } else {
+                  // Future steps stay gray
+                  cardStyle = "bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed opacity-60";
+                  indicatorStyle = "bg-slate-200 text-slate-400";
+                }
+
+                return (
+                  <div 
+                    key={node.step}
+                    onClick={() => !node.isEnd && handleConfigureNow(node.target || "", node.key)}
+                    className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-between h-24 relative ${cardStyle}`}
+                  >
+                    <div className="flex flex-col items-center">
+                      <span className="text-[9px] font-black uppercase text-slate-400 block mb-1">Step {node.step}</span>
+                      <span className="text-[10px] font-bold leading-tight">{node.label}</span>
+                    </div>
+                    
+                    <div className="mt-2">
+                      <span className={`w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold ${indicatorStyle}`}>
+                        {isDone ? "✓" : isCurrent ? "★" : node.step}
+                      </span>
+                    </div>
                   </div>
-                  
-                  <div className="mt-2">
-                    {isDone ? (
-                      <span className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs font-bold shadow-xs">✓</span>
-                    ) : (
-                      <span className="w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-400">?</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                );
+              });
+            })()}
           </div>
         </div>
 

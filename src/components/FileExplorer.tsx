@@ -7,6 +7,7 @@ import React, { useState, useEffect } from "react";
 import { wordpressPluginFiles, PluginFile } from "../plugin-files";
 import { FileCode, Copy, Check, Info, FileText, RefreshCw } from "lucide-react";
 import { motion } from "motion/react";
+import { getApiUrl, safeJson } from "../lib/api-helper";
 
 export function FileExplorer() {
   const [files, setFiles] = useState<PluginFile[]>(wordpressPluginFiles);
@@ -18,12 +19,10 @@ export function FileExplorer() {
     let active = true;
     const fetchFiles = async () => {
       try {
-        const res = await fetch("/api/simulator/plugin-files");
-        if (res.ok) {
-          const data = await res.json();
-          if (active && data.files && data.files.length > 0) {
-            setFiles(data.files);
-          }
+        const res = await fetch(getApiUrl("/api/simulator/plugin-files"));
+        const data = await safeJson(res);
+        if (active && data.files && data.files.length > 0) {
+          setFiles(data.files);
         }
       } catch (err) {
         console.error("Failed to load pre-configured plugin files:", err);
