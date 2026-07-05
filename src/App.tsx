@@ -638,10 +638,12 @@ export default function App() {
     }
   };
 
-  const handleNavigateToDemo = (planPreset?: string) => {
-    if (planPreset) {
+  const handleNavigateToDemo = (planPreset?: string, generatedLicense?: string) => {
+    if (generatedLicense) {
+      setLicensePresetKey(generatedLicense);
+    } else if (planPreset) {
       let key = "";
-      if (planPreset === "7day") key = "WPMS-7DAY-PRO1-7777";
+      if (planPreset === "3day") key = "WPMS-3DAY-PRO1-3333";
       else if (planPreset === "1mon") key = "WPMS-1MON-PRO1-1111";
       else if (planPreset === "3mon") key = "WPMS-3MON-PRO1-2222";
       else if (planPreset === "6mon") key = "WPMS-6MON-PRO1-3333";
@@ -659,9 +661,9 @@ export default function App() {
 
   const handleActivateLicense = async (licenseKey: string, licenseEmail: string): Promise<{ success: boolean; error?: string }> => {
     if (isClientOnlyMode && settings) {
-      const isTrial = licenseKey.toUpperCase() === "WPMS-7DAY-PRO1-7777";
-      const type = isTrial ? "7 Days Premium Trial" : "Lifetime Elite Agency (Premium Membership)";
-      const expiry = isTrial ? "7 Days Remaining" : "Lifetime License (Never Expires)";
+      const isTrial = licenseKey.toUpperCase() === "WPMS-3DAY-PRO1-3333";
+      const type = isTrial ? "3 Days Premium Trial" : "Lifetime Elite Agency (Premium Membership)";
+      const expiry = isTrial ? "3 Days Remaining" : "Lifetime License (Never Expires)";
       const updated: SimulatedSettings = {
         ...settings,
         license_key: licenseKey,
@@ -858,17 +860,17 @@ export default function App() {
       });
 
       const trialLicenseContent = `========================================================================
-WP NewsMaster Premium Membership - 7-Day Free Trial License Key
+WP NewsMaster Premium Membership - 3-Day Free Trial License Key
 ========================================================================
 
 Thank you for choosing WP NewsMaster! 
 
-To help you get started immediately, we have pre-attached a 7-Day Free 
+To help you get started immediately, we have pre-attached a 3-Day Free 
 Trial License Key inside this plugin bundle. 
 
-Your 7-Day Free Trial License Key is:
+Your 3-Day Free Trial License Key is:
 ------------------------------------------------------------------------
-WPMS-7DAY-PRO1-7777
+WPMS-3DAY-PRO1-3333
 ------------------------------------------------------------------------
 
 How to Activate:
@@ -1160,7 +1162,7 @@ Happy Publishing!`;
                   setSandboxToken(token);
                   setIsSandboxUnlocked(true);
                   if (role === "guest") {
-                    await handleActivateLicense("WPMS-7DAY-PRO1-7777", "guest-test@newsauto.com");
+                    await handleActivateLicense("WPMS-3DAY-PRO1-3333", "guest-test@newsauto.com");
                   }
                 }} 
               />
@@ -1313,7 +1315,7 @@ Happy Publishing!`;
                 </header>
 
                 {/* Scrollable Container Space */}
-                <div className="p-6 md:p-8 flex-1 space-y-8 overflow-y-auto">
+                <div id="workspace-scroll-container" className="p-6 md:p-8 flex-1 space-y-8 overflow-y-auto">
                   
                   {/* Welcoming Dashboard Title Header */}
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-5">

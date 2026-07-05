@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { Check, X, ShieldAlert, Sparkles, HelpCircle, ArrowRight, Star, Zap, Coins, Lock, Image, BadgePercent, ShieldCheck, Activity, Copy, CheckCircle2, Globe, Link } from "lucide-react";
+import { Check, X, ShieldAlert, Sparkles, HelpCircle, ArrowRight, Star, Zap, Coins, Lock, Image, BadgePercent, ShieldCheck, Activity, Copy, CheckCircle2, Globe, Link, ExternalLink } from "lucide-react";
 import { getApiUrl, safeJson } from "../lib/api-helper";
 
 interface LandingPageProps {
-  onNavigateToDemo: (planPreset?: string) => void;
+  onNavigateToDemo: (planPreset?: string, generatedLicense?: string) => void;
   language: "en" | "bn";
 }
 
@@ -227,7 +227,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
 
   // Checkout modal states
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
-  const [selectedTier, setSelectedTier] = useState<"7day" | "1mon" | "3mon" | "6mon" | "1yer" | "3yer" | "lifetime">("3mon");
+  const [selectedTier, setSelectedTier] = useState<string>("3mon");
   const [checkoutEmail, setCheckoutEmail] = useState("");
   const [couponInput, setCouponInput] = useState("");
   const [couponApplied, setCouponApplied] = useState(false);
@@ -237,16 +237,18 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
   const [paymentStep, setPaymentStep] = useState("");
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [generatedLicense, setGeneratedLicense] = useState("");
+  const [checkoutRedirectUrl, setCheckoutRedirectUrl] = useState<string>("");
 
-  const tierDetails = {
-    "7day": { name: "7 Days Premium Trial", nameBn: "৭ দিন প্রিমিয়াম ট্রায়াল", price: 0, key: "WPMS-7DAY-PRO1-7777" },
-    "1mon": { name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 19, key: "WPMS-1MON-PRO1-1111" },
-    "3mon": { name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, key: "WPMS-3MON-PRO1-2222" },
-    "6mon": { name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, key: "WPMS-6MON-PRO1-3333" },
-    "1yer": { name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, key: "WPMS-1YER-PRO1-4444" },
-    "3yer": { name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, key: "WPMS-3YER-PRO1-5555" },
-    "lifetime": { name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, key: "WPMS-LIFE-PRO1-9999" },
-  };
+  const [plans, setPlans] = useState<any[]>([]);
+  const [tierDetails, setTierDetails] = useState<any>({
+    "3day": { name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, key: "WPMS-3DAY-PRO1-3333", duration: "3 days", features: ["1 Authorized Site License"] },
+    "1mon": { name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 19, key: "WPMS-1MON-PRO1-1111", duration: "1 month", features: ["1 Authorized Site License"] },
+    "3mon": { name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, key: "WPMS-3MON-PRO1-2222", duration: "3 months", features: ["1 Authorized Site License"] },
+    "6mon": { name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, key: "WPMS-6MON-PRO1-3333", duration: "6 months", features: ["1 Authorized Site License"] },
+    "1yer": { name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, key: "WPMS-1YER-PRO1-4444", duration: "1 year", features: ["1 Authorized Site License"] },
+    "3yer": { name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, key: "WPMS-3YER-PRO1-5555", duration: "3 years", features: ["1 Authorized Site License"] },
+    "lifetime": { name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, key: "WPMS-LIFE-PRO1-9999", duration: "lifetime", features: ["1 Authorized Site License"] },
+  });
 
   // 7-day countdown state
   const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number; seconds: number }>({
@@ -292,6 +294,71 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
 
     return () => clearInterval(interval);
   }, []);
+
+  React.useEffect(() => {
+    const loadPlans = async () => {
+      try {
+        const res = await fetch(getApiUrl("/api/simulator/plans"));
+        const data = await safeJson(res);
+        if (data.success && data.plans && data.plans.length > 0) {
+          setPlans(data.plans);
+          // Sync with tierDetails dictionary
+          const details: any = {};
+          data.plans.forEach((p: any) => {
+            details[p.id] = {
+              name: p.name,
+              nameBn: p.nameBn || p.name,
+              price: p.price,
+              key: p.key,
+              duration: p.duration,
+              features: p.features,
+              badge: p.badge,
+              color: p.color,
+              enabled: p.enabled
+            };
+          });
+          setTierDetails((prev: any) => ({
+            ...prev,
+            ...details
+          }));
+        }
+      } catch (err) {
+        console.error("Failed to load plans dynamically:", err);
+      }
+    };
+    loadPlans();
+  }, []);
+
+  const getPlanTitle = (id: string, fallback: string) => {
+    const plan = tierDetails[id];
+    if (!plan) return fallback;
+    return language === "bn" ? (plan.nameBn || plan.name) : plan.name;
+  };
+
+  const getPlanPriceString = (id: string, fallbackPrice: number) => {
+    const plan = tierDetails[id];
+    const price = plan ? plan.price : fallbackPrice;
+    if (language === "bn") {
+      return `৳${Math.round(price * 118).toLocaleString()}`;
+    }
+    return `$${price}`;
+  };
+
+  const getPlanDurationLabel = (id: string, fallbackEn: string, fallbackBn: string) => {
+    const plan = tierDetails[id];
+    if (plan && plan.duration) {
+      if (language === "bn") {
+        const d = plan.duration.toLowerCase();
+        if (d.includes("day")) return `/ ${plan.duration.replace(/days/gi, "দিন").replace(/day/gi, "দিন")}`;
+        if (d.includes("month")) return `/ ${plan.duration.replace(/months/gi, "মাস").replace(/month/gi, "মাস")}`;
+        if (d.includes("year")) return `/ ${plan.duration.replace(/years/gi, "বছর").replace(/year/gi, "বছর")}`;
+        if (d.includes("lifetime")) return `/ আজীবন`;
+        return `/ ${plan.duration}`;
+      }
+      return `/ ${plan.duration}`;
+    }
+    return language === "bn" ? fallbackBn : fallbackEn;
+  };
 
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -390,6 +457,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
     setPaymentProcessing(false);
     setPaymentSuccess(false);
     setGeneratedLicense("");
+    setCheckoutRedirectUrl("");
     setCheckoutModalOpen(true);
   };
 
@@ -872,48 +940,59 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{currentT.trialTitle}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("3day", "7 Days Premium Trial")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.trialDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
-                  <span className="text-3xl font-extrabold text-slate-900">$0</span>
-                  <span className="text-xs text-slate-400">/ 7 Days Trial</span>
+                  <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("3day", 0)}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("3day", "7 Days Trial", "৭ দিন ট্রায়াল")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-bold text-slate-900">{currentT.authorizedSite}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.rewrites3}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.trialOption}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.stdModel}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.basicImg}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.stdSeo}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.forumSupport}</span>
-                  </li>
+                  {tierDetails["3day"]?.features && tierDetails["3day"].features.length > 0 ? (
+                    tierDetails["3day"].features.map((feature: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feature}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold text-slate-900">{currentT.authorizedSite}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.rewrites3}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.trialOption}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.stdModel}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.basicImg}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.stdSeo}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.forumSupport}</span>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
               <div className="pt-6 mt-auto">
                 <button
-                  onClick={() => handleSelectPlan("7day")}
+                  onClick={() => handleSelectPlan("3day")}
                   className="w-full py-2.5 bg-slate-50 border border-slate-200 hover:border-slate-300 text-slate-700 hover:bg-slate-100 rounded-xl text-xs font-bold tracking-wide transition-all"
                 >
                   {currentT.trialBtn}
@@ -928,43 +1007,54 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{currentT.oneMonthTitle}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("1mon", "1-Month Premium Plan")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.oneMonthDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
-                  <span className="text-3xl font-extrabold text-slate-900">$19</span>
-                  <span className="text-xs text-slate-400">/ 1 Month</span>
+                  <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("1mon", 19)}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("1mon", "/ 1 Month", "/ ১ মাস")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-bold text-slate-900">{currentT.authorizedSite}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.unlimitedFeed}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>Up to 50 AI Rewrites per day</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-semibold text-slate-800">{currentT.premFlash}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.basicImg}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.stdSeo}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.forumSupport}</span>
-                  </li>
+                  {tierDetails["1mon"]?.features && tierDetails["1mon"].features.length > 0 ? (
+                    tierDetails["1mon"].features.map((feature: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feature}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold text-slate-900">{currentT.authorizedSite}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.unlimitedFeed}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>Up to 50 AI Rewrites per day</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-semibold text-slate-800">{currentT.premFlash}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.basicImg}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.stdSeo}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.forumSupport}</span>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
               <div className="pt-6 mt-auto">
@@ -984,47 +1074,58 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{currentT.monthTitle}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("3mon", "3-Month Premium Plan")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.monthDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
-                  <span className="text-3xl font-extrabold text-slate-900">$49</span>
-                  <span className="text-xs text-slate-400">/ 3 months</span>
+                  <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("3mon", 49)}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("3mon", "/ 3 months", "/ ৩ মাস")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.unlimitedFeed}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.rewrites150}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-semibold text-slate-800">{currentT.premFlash}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.smartImg}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.advSeo}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.cronGen}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.support247}</span>
-                  </li>
+                  {tierDetails["3mon"]?.features && tierDetails["3mon"].features.length > 0 ? (
+                    tierDetails["3mon"].features.map((feature: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feature}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.unlimitedFeed}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.rewrites150}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-semibold text-slate-800">{currentT.premFlash}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.smartImg}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.advSeo}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.cronGen}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.support247}</span>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
               <div className="pt-6 mt-auto">
@@ -1044,47 +1145,58 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{currentT.sixMonthTitle}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("6mon", "6-Month Premium Plan")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.sixMonthDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
-                  <span className="text-3xl font-extrabold text-slate-900">$79</span>
-                  <span className="text-xs text-slate-400">/ 6 months</span>
+                  <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("6mon", 79)}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("6mon", "/ 6 months", "/ ৬ মাস")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-bold text-slate-900">{currentT.authorizedSite}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.unlimitedFeed}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.rewrites250}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-semibold text-slate-800">{currentT.premFlash}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.smartImg}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.advSeo}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.cronGen}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.support247}</span>
-                  </li>
+                  {tierDetails["6mon"]?.features && tierDetails["6mon"].features.length > 0 ? (
+                    tierDetails["6mon"].features.map((feature: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feature}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold text-slate-900">{currentT.authorizedSite}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.unlimitedFeed}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.rewrites250}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-semibold text-slate-800">{currentT.premFlash}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.smartImg}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.advSeo}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.cronGen}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.support247}</span>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
               <div className="pt-6 mt-auto">
@@ -1121,47 +1233,58 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{currentT.yearlyTitle}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("1yer", "1 Year Premium Plan")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.yearlyDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
-                  <span className="text-3xl font-extrabold text-slate-900">$120</span>
-                  <span className="text-xs text-slate-400">/ year</span>
+                  <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("1yer", 120)}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("1yer", "/ year", "/ বছর")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.unlimitedRewrites}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-semibold text-slate-800">{currentT.proModels}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.advImg}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.customPrompt}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.devApi}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.cpanelScript}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.skypeManager}</span>
-                  </li>
+                  {tierDetails["1yer"]?.features && tierDetails["1yer"].features.length > 0 ? (
+                    tierDetails["1yer"].features.map((feature: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feature}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.unlimitedRewrites}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-semibold text-slate-800">{currentT.proModels}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.advImg}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.customPrompt}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.devApi}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.cpanelScript}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.skypeManager}</span>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
               <div className="pt-6 mt-auto">
@@ -1181,47 +1304,58 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{currentT.threeYearTitle}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("3yer", "3 Years Premium Plan")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.threeYearDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
-                  <span className="text-3xl font-extrabold text-slate-900">$199</span>
-                  <span className="text-xs text-slate-400">/ 3 Years</span>
+                  <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("3yer", 199)}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("3yer", "/ 3 Years", "/ ৩ বছর")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.unlimitedRewrites}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-semibold text-slate-800">{currentT.proModels}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.advImg}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.customPrompt}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.devApi}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.cpanelScript}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.skypeWhatsapp}</span>
-                  </li>
+                  {tierDetails["3yer"]?.features && tierDetails["3yer"].features.length > 0 ? (
+                    tierDetails["3yer"].features.map((feature: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feature}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.unlimitedRewrites}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-semibold text-slate-800">{currentT.proModels}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.advImg}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.customPrompt}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.devApi}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.cpanelScript}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.skypeWhatsapp}</span>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
               <div className="pt-6 mt-auto">
@@ -1241,47 +1375,58 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{currentT.lifetimeTitle}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("lifetime", "Lifetime Elite Agency")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.lifetimeDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
-                  <span className="text-3xl font-extrabold text-slate-900">$299</span>
-                  <span className="text-xs text-slate-400">One-Time</span>
+                  <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("lifetime", 299)}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("lifetime", "One-Time", "এককালীন")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.unlimitedRewrites}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span className="font-semibold text-slate-800">{currentT.proModels}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.advImg}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.customPrompt}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.devApi}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.cpanelScript}</span>
-                  </li>
-                  <li className="flex items-start gap-2 text-xs text-slate-600">
-                    <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <span>{currentT.skypeWhatsapp}</span>
-                  </li>
+                  {tierDetails["lifetime"]?.features && tierDetails["lifetime"].features.length > 0 ? (
+                    tierDetails["lifetime"].features.map((feature: string, idx: number) => (
+                      <li key={idx} className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{feature}</span>
+                      </li>
+                    ))
+                  ) : (
+                    <>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-bold text-blue-700">{currentT.authorizedSite}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.unlimitedRewrites}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span className="font-semibold text-slate-800">{currentT.proModels}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.advImg}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.customPrompt}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.devApi}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.cpanelScript}</span>
+                      </li>
+                      <li className="flex items-start gap-2 text-xs text-slate-600">
+                        <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                        <span>{currentT.skypeWhatsapp}</span>
+                      </li>
+                    </>
+                  )}
                 </ul>
               </div>
               <div className="pt-6 mt-auto">
@@ -1609,7 +1754,122 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
 
             {/* Modal Body */}
             <div className="p-6 overflow-y-auto space-y-5 flex-1">
-              {!paymentSuccess ? (
+              {paymentSuccess ? (
+                /* Payment Success View */
+                <div className="text-center py-6 space-y-5 animate-fade-in">
+                  <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-500 border border-emerald-100 shadow-3xs mx-auto">
+                    <ShieldCheck className="w-8 h-8" />
+                  </div>
+                  
+                  <div className="space-y-1">
+                    <h4 className="text-base font-black text-slate-900">
+                      {language === "bn" ? "পেমেন্ট সফলভাবে সম্পন্ন হয়েছে!" : "Payment Simulating Success!"}
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      {language === "bn" ? "আপনার প্রিমিয়াম লাইসেন্স কি প্রস্তুত করা হয়েছে এবং নিচে প্রদান করা হলো।" : "Your premium plugin activation license has been generated successfully."}
+                    </p>
+                  </div>
+
+                  {/* License Key Card */}
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
+                    <span className="text-[9px] text-slate-400 uppercase font-black block">
+                      {language === "bn" ? "আপনার লাইসেন্স কি (কপি করুন)" : "Your Premium License Key (Copy this)"}
+                    </span>
+                    <div className="flex gap-2 bg-white border border-slate-200 rounded-xl p-2.5 items-center justify-between">
+                      <code className="text-xs font-mono font-bold text-blue-700 select-all tracking-wider">
+                        {generatedLicense}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(generatedLicense);
+                          alert(language === "bn" ? "লাইসেন্স কি কপি করা হয়েছে!" : "License key copied!");
+                        }}
+                        className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 rounded-lg text-[10px] font-bold hover:bg-blue-100 transition-colors cursor-pointer"
+                      >
+                        {language === "bn" ? "কপি" : "Copy"}
+                      </button>
+                    </div>
+                    <span className="text-[9px] text-emerald-600 font-bold block">
+                      {language === "bn" ? "✓ লাইসেন্স কি মেলালে আনলিমিটেড এআই রিরাইটিং আনলক হবে!" : "✓ Pasting this key inside WordPress settings simulator will unlock Unlimited daily AI rewrites!"}
+                    </span>
+                  </div>
+
+                  {/* Guide Instructions */}
+                  <div className="text-left text-xs bg-slate-50 border border-slate-100 p-4 rounded-xl space-y-2 text-slate-600">
+                    <p className="font-bold text-slate-800">
+                      {language === "bn" ? "কীভাবে অ্যাক্টিভেট করবেন:" : "How to Activate:"}
+                    </p>
+                    <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
+                      <li>{language === "bn" ? "উপরের লাইসেন্স কি-টি কপি করুন।" : "Copy the simulated License Key above."}</li>
+                      <li>{language === "bn" ? "নিচের বাটনে ক্লিক করে ওয়ার্ডপ্রেস সিমুলেটরে যান।" : "Click the button below to open the Sandbox WordPress Simulator."}</li>
+                      <li>{language === "bn" ? "ওয়ার্ডপ্রেস স্যান্ডবক্স ড্যাশবোর্ডের Settings পেইজে কি-টি পেস্ট করে Activate চাপুন।" : "Go to the Settings page inside Sandbox dashboard, paste this key, and press Activate!"}</li>
+                    </ol>
+                  </div>
+
+                  {/* Proceed to Sandbox Button */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutModalOpen(false);
+                      onNavigateToDemo(selectedTier, generatedLicense);
+                    }}
+                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs tracking-wider transition-all shadow-sm active:scale-95 cursor-pointer"
+                  >
+                    {language === "bn" ? "ওয়ার্ডপ্রেস সিমুলেটরে যান ও অ্যাক্টিভেট করুন" : "Proceed to Sandbox WordPress & Activate"}
+                  </button>
+                </div>
+              ) : checkoutRedirectUrl ? (
+                /* Checkout Redirect Helper View */
+                <div className="text-center py-6 space-y-5 animate-fade-in">
+                  <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center text-blue-600 border border-blue-100 shadow-3xs mx-auto">
+                    <ExternalLink className="w-8 h-8" />
+                  </div>
+                  
+                  <div className="space-y-1">
+                    <h4 className="text-base font-black text-slate-900">
+                      {language === "bn" ? "পেমেন্ট গেটওয়ে প্রস্তুত!" : "Secure Payment Gateway Ready!"}
+                    </h4>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                      {language === "bn" 
+                        ? "নিরাপদ পেমেন্ট গেটওয়েতে ট্রানজেকশন সম্পন্ন করতে নিচের বাটনে ক্লিক করুন। সিকিউরিটি পলিসির কারণে এটি নতুন ট্যাবে ওপেন হবে।" 
+                        : "To complete your payment securely, click the button below to open the checkout gateway in a new tab."}
+                    </p>
+                  </div>
+
+                  <div className="pt-2">
+                    <a
+                      href={checkoutRedirectUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 w-full py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold rounded-xl text-xs tracking-wider shadow-sm shadow-blue-500/10 transition-all hover:scale-102 cursor-pointer"
+                    >
+                      <span>{language === "bn" ? "পেমেন্ট গেটওয়েতে যান" : "Proceed to Secure Checkout"}</span>
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                  </div>
+
+                  <div className="bg-slate-50 border border-slate-150 p-4 rounded-xl text-left space-y-1.5">
+                    <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wide">
+                      {language === "bn" ? "পেমেন্ট পরবর্তী নির্দেশনা" : "Post-Payment Instructions"}
+                    </span>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      {language === "bn"
+                        ? "পেমেন্ট সম্পন্ন করার পর সিস্টেম আপনাকে লাইসেন্স কোড প্রদান করবে। কোনো কারণে পেজ বন্ধ হয়ে গেলে support@alitechglobal.com এ যোগাযোগ করুন।"
+                        : "After completing your transaction, you will receive your WP NewsMaster activation license code instantly."}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setCheckoutRedirectUrl("")}
+                    className="text-xs text-slate-500 hover:text-slate-700 font-medium underline cursor-pointer"
+                  >
+                    {language === "bn" ? "আগের স্ক্রিনে ফিরে যান" : "Go Back & Change Method"}
+                  </button>
+                </div>
+              ) : (
+                /* Regular Checkout Input Form */
                 <>
                   {/* Selected Plan Details */}
                   <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 flex justify-between items-center">
@@ -1889,20 +2149,27 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
 
                             setPaymentStep(language === "bn" ? "পেমেন্ট গেটওয়েতে রিডাইরেক্ট করা হচ্ছে..." : "Redirecting to secure PipraPay Checkout portal...");
                             
-                            const paymentUrl = data.payment_url;
+                            const relativeUrl = data.payment_url;
+                            const paymentUrl = relativeUrl.startsWith("http") ? relativeUrl : getApiUrl(relativeUrl);
                             
-                            // Check if the application is running inside an iframe (like the AI Studio Preview)
-                            // and break out of it to perform a top-level browser redirect to prevent "refused to connect"
-                            try {
-                              if (window.self !== window.top && window.top) {
-                                console.log("[PipraPay] Iframe context detected. Breaking out of iframe for secure checkout.");
-                                window.top.location.href = paymentUrl;
-                              } else {
-                                console.log("[PipraPay] Direct context detected. Navigating directly to checkout.");
-                                window.location.assign(paymentUrl);
+                            setCheckoutRedirectUrl(paymentUrl);
+                            setPaymentProcessing(false);
+
+                            const isIframe = window.self !== window.top;
+                            const isExternal = paymentUrl.startsWith("http") && !paymentUrl.includes(window.location.host);
+
+                            if (isIframe || isExternal) {
+                              console.log("[PipraPay] Iframe or external context detected. Transitioning to safe tab redirect.");
+                              try {
+                                const newTab = window.open(paymentUrl, "_blank");
+                                if (!newTab || newTab.closed || typeof newTab.closed === "undefined") {
+                                  console.log("[PipraPay] Popup blocked, showing fallback link UI.");
+                                }
+                              } catch (e) {
+                                console.warn("[PipraPay] Direct window.open blocked by sandbox security:", e);
                               }
-                            } catch (error) {
-                              console.warn("[PipraPay] Top-level redirect blocked by browser, falling back to window.location.assign:", error);
+                            } else {
+                              console.log("[PipraPay] Direct context detected. Navigating directly to checkout.");
                               window.location.assign(paymentUrl);
                             }
                           } catch (err: any) {
@@ -1921,71 +2188,6 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                     </p>
                   </div>
                 </>
-              ) : (
-                /* Payment Success View */
-                <div className="text-center py-6 space-y-5 animate-fade-in">
-                  <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-500 border border-emerald-100 shadow-3xs mx-auto">
-                    <ShieldCheck className="w-8 h-8" />
-                  </div>
-                  
-                  <div className="space-y-1">
-                    <h4 className="text-base font-black text-slate-900">
-                      {language === "bn" ? "পেমেন্ট সফলভাবে সম্পন্ন হয়েছে!" : "Payment Simulating Success!"}
-                    </h4>
-                    <p className="text-xs text-slate-500">
-                      {language === "bn" ? "আপনার প্রিমিয়াম লাইসেন্স কি প্রস্তুত করা হয়েছে এবং নিচে প্রদান করা হলো।" : "Your premium plugin activation license has been generated successfully."}
-                    </p>
-                  </div>
-
-                  {/* License Key Card */}
-                  <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-2">
-                    <span className="text-[9px] text-slate-400 uppercase font-black block">
-                      {language === "bn" ? "আপনার লাইসেন্স কি (কপি করুন)" : "Your Premium License Key (Copy this)"}
-                    </span>
-                    <div className="flex gap-2 bg-white border border-slate-200 rounded-xl p-2.5 items-center justify-between">
-                      <code className="text-xs font-mono font-bold text-blue-700 select-all tracking-wider">
-                        {generatedLicense}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(generatedLicense);
-                          alert(language === "bn" ? "লাইসেন্স কি কপি করা হয়েছে!" : "License key copied!");
-                        }}
-                        className="px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 rounded-lg text-[10px] font-bold hover:bg-blue-100 transition-colors cursor-pointer"
-                      >
-                        {language === "bn" ? "কপি" : "Copy"}
-                      </button>
-                    </div>
-                    <span className="text-[9px] text-emerald-600 font-bold block">
-                      {language === "bn" ? "✓ লাইসেন্স কি মেলালে আনলিমিটেড এআই রিরাইটিং আনলক হবে!" : "✓ Pasting this key inside WordPress settings simulator will unlock Unlimited daily AI rewrites!"}
-                    </span>
-                  </div>
-
-                  {/* Guide Instructions */}
-                  <div className="text-left text-xs bg-slate-50 border border-slate-100 p-4 rounded-xl space-y-2 text-slate-600">
-                    <p className="font-bold text-slate-800">
-                      {language === "bn" ? "কীভাবে অ্যাক্টিভেট করবেন:" : "How to Activate:"}
-                    </p>
-                    <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
-                      <li>{language === "bn" ? "উপরের লাইসেন্স কি-টি কপি করুন।" : "Copy the simulated License Key above."}</li>
-                      <li>{language === "bn" ? "নিচের বাটনে ক্লিক করে ওয়ার্ডপ্রেস সিমুলেটরে যান।" : "Click the button below to open the Sandbox WordPress Simulator."}</li>
-                      <li>{language === "bn" ? "ওয়ার্ডপ্রেস স্যান্ডবক্স ড্যাশবোর্ডের Settings পেইজে কি-টি পেস্ট করে Activate চাপুন।" : "Go to the Settings page inside Sandbox dashboard, paste this key, and press Activate!"}</li>
-                    </ol>
-                  </div>
-
-                  {/* Proceed to Sandbox Button */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckoutModalOpen(false);
-                      onNavigateToDemo(selectedTier);
-                    }}
-                    className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs tracking-wider transition-all shadow-sm active:scale-95 cursor-pointer"
-                  >
-                    {language === "bn" ? "ওয়ার্ডপ্রেস সিমুলেটরে যান ও অ্যাক্টিভেট করুন" : "Proceed to Sandbox WordPress & Activate"}
-                  </button>
-                </div>
               )}
             </div>
           </div>

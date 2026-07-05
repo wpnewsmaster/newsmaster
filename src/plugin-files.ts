@@ -5218,7 +5218,7 @@ class License_Manager {
 
         // Allow our sandbox demonstration keys to pass format validation
         if ( in_array( $key, [
-            'WPMS-7DAY-PRO1-7777',
+            'WPMS-3DAY-PRO1-3333',
             'WPMS-1MON-PRO1-1111',
             'WPMS-3MON-PRO1-2222',
             'WPMS-6MON-PRO1-3333',
@@ -5274,9 +5274,9 @@ class License_Manager {
         if ( strpos( $key, 'LIFE' ) !== false || strpos( $key, '9999' ) !== false ) {
             $type = __( 'Premium Membership (Lifetime Plan)', 'ai-news-auto-publisher' );
             $expiry = __( 'Lifetime License (Never Expires)', 'ai-news-auto-publisher' );
-        } elseif ( strpos( $key, '7DAY' ) !== false || strpos( $key, '7D' ) !== false ) {
-            $type = __( 'Premium Membership (7 Days Free Trial)', 'ai-news-auto-publisher' );
-            $expiry = date( 'Y-m-d H:i:s', strtotime( '+7 days' ) );
+        } elseif ( strpos( $key, '3DAY' ) !== false || strpos( $key, '3D' ) !== false ) {
+            $type = __( 'Premium Membership (3 Days Free Trial)', 'ai-news-auto-publisher' );
+            $expiry = date( 'Y-m-d H:i:s', strtotime( '+3 days' ) );
         } elseif ( strpos( $key, '1MON' ) !== false || strpos( $key, '1M' ) !== false ) {
             $type = __( 'Premium Membership (1 Month Plan)', 'ai-news-auto-publisher' );
             $expiry = date( 'Y-m-d H:i:s', strtotime( '+1 month' ) );

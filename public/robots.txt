@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /index.html
+Disallow: /dashboard
+Disallow: /simulator
+Disallow: /login
+Disallow: /payment
+Disallow: /admin
+Disallow: /workspace
+
+Sitemap: https://deshnetrow.com/sitemap.xml

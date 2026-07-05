@@ -43,6 +43,27 @@ async function startServer() {
 
   app.use(express.json());
 
+  // CORS Middleware handling OPTIONS preflight and custom headers
+  app.use((req, res, next) => {
+    const origin = req.headers.origin || "*";
+    
+    if (origin === "*" || origin === "null") {
+      res.setHeader("Access-Control-Allow-Origin", "*");
+    } else {
+      res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+    }
+    
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-sandbox-role, x-sandbox-token");
+    
+    if (req.method === "OPTIONS") {
+      res.sendStatus(200);
+      return;
+    }
+    next();
+  });
+
   // Initialize Gemini SDK with telemetry header
   const getGeminiClient = (customKey?: string) => {
     const apiKey = customKey || process.env.GEMINI_API_KEY;
@@ -336,41 +357,257 @@ async function startServer() {
     message: string;
   }
 
-  const simulationSettings: SimulatedSettings = {
-    api_key: process.env.GEMINI_API_KEY ? "••••••••••••••••" : "",
-    openai_key: "",
-    rss_feeds: [
-      "https://news.google.com/rss/search?q=bangladesh+technology&hl=bn&gl=BD&ceid=BD:bn",
-      "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"
-    ],
-    post_status: "draft",
-    author_id: 1,
-    default_category: 1,
-    default_category_name: "General",
-    max_items_run: 3,
-    auto_tags: "yes",
-    image_fallback: "yes",
-    auto_extract_source_image: "yes",
-    rewrite_tone: "standard",
-    rewrite_format: "standard",
-    cron_interval: "daily",
-    gemini_model: "auto",
-    xml_sitemap: "yes",
-    google_indexing_api: "yes",
-    indexnow_api: "yes",
-    existing_categories: ["National", "International", "Technology", "Sports", "Business", "Entertainment", "Health", "Lifestyle", "General"],
-    avoid_categories: [],
-    freshness_window_hours: 24,
-    license_key: "",
-    license_status: "inactive",
-    license_type: "Free Demo (Inactive)",
-    license_email: "",
-    license_expiry: "",
-    plugin_version: "1.0.5",
-    update_available: false,
-    latest_version: "1.0.5",
-    changelog: "Optimized RSS parser, fixed website category mapping filters, upgraded Gemini API response processing, and refined Bengali translation accuracy."
-  };
+  const SETTINGS_FILE = path.join(process.cwd(), "data", "simulation_settings.json");
+
+  function loadSimulationSettings(): SimulatedSettings {
+    const defaults: SimulatedSettings = {
+      api_key: process.env.GEMINI_API_KEY ? "••••••••••••••••" : "",
+      openai_key: "",
+      rss_feeds: [
+        "https://news.google.com/rss/search?q=bangladesh+technology&hl=bn&gl=BD&ceid=BD:bn",
+        "https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en"
+      ],
+      post_status: "draft",
+      author_id: 1,
+      default_category: 1,
+      default_category_name: "General",
+      max_items_run: 3,
+      auto_tags: "yes",
+      image_fallback: "yes",
+      auto_extract_source_image: "yes",
+      rewrite_tone: "standard",
+      rewrite_format: "standard",
+      cron_interval: "daily",
+      gemini_model: "auto",
+      xml_sitemap: "yes",
+      google_indexing_api: "yes",
+      indexnow_api: "yes",
+      existing_categories: ["National", "International", "Technology", "Sports", "Business", "Entertainment", "Health", "Lifestyle", "General"],
+      avoid_categories: [],
+      freshness_window_hours: 24,
+      license_key: "",
+      license_status: "inactive",
+      license_type: "Free Demo (Inactive)",
+      license_email: "",
+      license_expiry: "",
+      plugin_version: "1.0.5",
+      update_available: false,
+      latest_version: "1.0.5",
+      changelog: "Optimized RSS parser, fixed website category mapping filters, upgraded Gemini API response processing, and refined Bengali translation accuracy."
+    };
+
+    try {
+      if (fs.existsSync(SETTINGS_FILE)) {
+        const content = fs.readFileSync(SETTINGS_FILE, "utf-8");
+        const loaded = JSON.parse(content);
+        // Clean loaded key if it's identical to the masked value but GEMINI_API_KEY is not set
+        if (loaded.api_key === "••••••••••••••••" && !process.env.GEMINI_API_KEY) {
+          loaded.api_key = "";
+        }
+        return { ...defaults, ...loaded };
+      }
+    } catch (e) {
+      console.error("Failed to load simulation settings:", e);
+    }
+    return defaults;
+  }
+
+  const simulationSettings: SimulatedSettings = loadSimulationSettings();
+
+  function saveSimulationSettings() {
+    try {
+      const dir = path.dirname(SETTINGS_FILE);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(SETTINGS_FILE, JSON.stringify(simulationSettings, null, 2), "utf-8");
+    } catch (e) {
+      console.error("Failed to save simulation settings:", e);
+    }
+  }
+
+  interface LicenseStateRecord {
+    licenseKey: string;
+    status: "active" | "inactive" | "expired";
+    activationDate: string;
+    expiryDate: string;
+    totalDurationMs: number;
+    remainingTimeMs: number;
+    lastActivatedAt: string;
+    lastDeactivatedAt: string | null;
+    history: { event: string; timestamp: string; details: string }[];
+  }
+
+  const LICENSES_STATE_FILE = path.join(process.cwd(), "data", "licenses_state.json");
+
+  function loadLicenseStates(): Record<string, LicenseStateRecord> {
+    try {
+      if (fs.existsSync(LICENSES_STATE_FILE)) {
+        const content = fs.readFileSync(LICENSES_STATE_FILE, "utf-8");
+        return JSON.parse(content);
+      }
+    } catch (e) {
+      console.error("Error reading license states:", e);
+    }
+    return {};
+  }
+
+  function saveLicenseStates(states: Record<string, LicenseStateRecord>) {
+    try {
+      const dir = path.dirname(LICENSES_STATE_FILE);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(LICENSES_STATE_FILE, JSON.stringify(states, null, 2), "utf-8");
+    } catch (e) {
+      console.error("Error saving license states:", e);
+    }
+  }
+
+  function getInitialDurationMs(key: string): number {
+    const k = key.toUpperCase();
+    if (k.includes("LIFE") || k.includes("9999")) {
+      return 100 * 365 * 24 * 60 * 60 * 1000; // 100 years
+    }
+    if (k.includes("3DAY") || k.includes("3D")) {
+      return 3 * 24 * 60 * 60 * 1000;
+    }
+    if (k.includes("7DAY") || k.includes("7D")) {
+      return 7 * 24 * 60 * 60 * 1000;
+    }
+    if (k.includes("1MON") || k.includes("1M")) {
+      return 30 * 24 * 60 * 60 * 1000;
+    }
+    if (k.includes("3MON") || k.includes("3M")) {
+      return 90 * 24 * 60 * 60 * 1000;
+    }
+    if (k.includes("6MON") || k.includes("6M")) {
+      return 180 * 24 * 60 * 60 * 1000;
+    }
+    if (k.includes("1YER") || k.includes("1Y") || k.includes("YEAR")) {
+      return 365 * 24 * 60 * 60 * 1000;
+    }
+    if (k.includes("3YER") || k.includes("3Y")) {
+      return 3 * 365 * 24 * 60 * 60 * 1000;
+    }
+    return 30 * 24 * 60 * 60 * 1000;
+  }
+
+  function activateLicenseState(key: string, email: string): LicenseStateRecord {
+    const states = loadLicenseStates();
+    const now = new Date();
+    
+    let record = states[key];
+    if (!record) {
+      const durationMs = getInitialDurationMs(key);
+      const expiry = new Date(now.getTime() + durationMs);
+      
+      record = {
+        licenseKey: key,
+        status: "active",
+        activationDate: now.toISOString(),
+        expiryDate: expiry.toISOString(),
+        totalDurationMs: durationMs,
+        remainingTimeMs: durationMs,
+        lastActivatedAt: now.toISOString(),
+        lastDeactivatedAt: null,
+        history: [
+          {
+            event: "activated",
+            timestamp: now.toISOString(),
+            details: `Initial activation by ${email}. Duration: ${Math.round(durationMs / 86400000)} days.`
+          }
+        ]
+      };
+    } else {
+      if (record.remainingTimeMs <= 0) {
+        record.status = "expired";
+      } else {
+        record.status = "active";
+        record.lastActivatedAt = now.toISOString();
+        const newExpiry = new Date(now.getTime() + record.remainingTimeMs);
+        record.expiryDate = newExpiry.toISOString();
+        record.history.push({
+          event: "re-activated",
+          timestamp: now.toISOString(),
+          details: `License re-activated by ${email}. Remaining time: ${Math.round(record.remainingTimeMs / 1000)}s`
+        });
+      }
+    }
+    
+    states[key] = record;
+    saveLicenseStates(states);
+    return record;
+  }
+
+  function deactivateLicenseState(key: string): LicenseStateRecord | null {
+    const states = loadLicenseStates();
+    const now = new Date();
+    
+    const record = states[key];
+    if (!record) return null;
+    
+    if (record.status === "active") {
+      const elapsed = now.getTime() - new Date(record.lastActivatedAt).getTime();
+      record.remainingTimeMs = Math.max(0, record.remainingTimeMs - elapsed);
+      record.status = "inactive";
+      record.lastDeactivatedAt = now.toISOString();
+      record.history.push({
+        event: "deactivated",
+        timestamp: now.toISOString(),
+        details: `License deactivated. Remaining time paused at: ${Math.round(record.remainingTimeMs / 1000)}s`
+      });
+    }
+    
+    states[key] = record;
+    saveLicenseStates(states);
+    return record;
+  }
+
+  function checkActiveLicenseExpiry() {
+    const key = simulationSettings.license_key;
+    if (!key || simulationSettings.license_status !== "active") return;
+    
+    const states = loadLicenseStates();
+    const record = states[key];
+    if (!record) return;
+    
+    if (record.status === "active") {
+      const now = new Date();
+      const elapsed = now.getTime() - new Date(record.lastActivatedAt).getTime();
+      const currentRemaining = Math.max(0, record.remainingTimeMs - elapsed);
+      
+      if (currentRemaining <= 0) {
+        record.status = "expired";
+        record.remainingTimeMs = 0;
+        record.history.push({
+          event: "expired",
+          timestamp: now.toISOString(),
+          details: "License expired automatically."
+        });
+        
+        states[key] = record;
+        saveLicenseStates(states);
+        
+        simulationSettings.license_key = "";
+        simulationSettings.license_status = "inactive";
+        simulationSettings.license_type = "Free Demo (Inactive)";
+        simulationSettings.license_email = "";
+        simulationSettings.license_expiry = "";
+        simulationSettings.cron_interval = "daily";
+        simulationSettings.rewrite_tone = "standard";
+        simulationSettings.gemini_model = "auto";
+        simulationSettings.max_items_run = 3;
+        
+        saveSimulationSettings();
+        addSimulatedLog(`[License System] Active license key "${key}" expired automatically. Reverted back to Free Demo restrictions.`, "warning");
+      } else {
+        const expiryDate = new Date(record.expiryDate);
+        simulationSettings.license_expiry = expiryDate.toISOString();
+        saveSimulationSettings();
+      }
+    }
+  }
 
   interface SimulatedLicenseSite {
     id: string;
@@ -566,7 +803,7 @@ async function startServer() {
     
     // Allow automatic trial license activation upon guest signup/login
     if (role === "guest" && token === "token_guest_admin_12398") {
-      if (req.path === "/api/simulator/activate-license" && req.body?.license_key === "WPMS-7DAY-PRO1-7777") {
+      if (req.path === "/api/simulator/activate-license" && req.body?.license_key === "WPMS-3DAY-PRO1-3333") {
         return next();
       }
       return res.status(403).json({
@@ -1076,6 +1313,7 @@ async function startServer() {
 
   // Get Simulated status
   app.get("/api/simulator/status", (req, res) => {
+    checkActiveLicenseExpiry();
     res.json({
       settings: simulationSettings,
       posts: simulatedPosts,
@@ -1115,6 +1353,7 @@ async function startServer() {
 
   // Get dynamic system health metrics and dashboard status
   app.get("/api/simulator/health-metrics", (req, res) => {
+    checkActiveLicenseExpiry();
     // 1. Calculate Configuration Score based on 15-item system health dashboard checklist
     let configItemsCount = 15;
     let configCompleted = 0;
@@ -1374,6 +1613,160 @@ async function startServer() {
     });
   });
 
+  // Dynamic Plans Management Database and CRUD Helpers
+  const PLANS_FILE = path.join(process.cwd(), "data", "plans.json");
+
+  function readPlans(): any[] {
+    try {
+      if (fs.existsSync(PLANS_FILE)) {
+        const content = fs.readFileSync(PLANS_FILE, "utf-8");
+        return JSON.parse(content);
+      }
+    } catch (e) {
+      console.error("Failed to read plans:", e);
+    }
+    return [];
+  }
+
+  function writePlans(plans: any[]) {
+    try {
+      const dir = path.dirname(PLANS_FILE);
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.writeFileSync(PLANS_FILE, JSON.stringify(plans, null, 2), "utf-8");
+    } catch (e) {
+      console.error("Failed to write plans:", e);
+    }
+  }
+
+  // GET /api/simulator/plans - Fetch all pricing plans
+  app.get("/api/simulator/plans", (req, res) => {
+    const plans = readPlans();
+    res.json({ success: true, plans });
+  });
+
+  // POST /api/simulator/plans - Create a plan (requires admin)
+  app.post("/api/simulator/plans", requireAdmin, (req, res) => {
+    const plans = readPlans();
+    const newPlan = req.body;
+    
+    if (!newPlan.id || !newPlan.name || newPlan.price === undefined) {
+      return res.status(400).json({ success: false, error: "Plan ID, Name, and Price are required fields." });
+    }
+
+    const cleanId = newPlan.id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    if (!cleanId) {
+      return res.status(400).json({ success: false, error: "Invalid Plan ID formatting." });
+    }
+
+    if (plans.some(p => p.id === cleanId)) {
+      return res.status(400).json({ success: false, error: `Plan with ID "${cleanId}" already exists.` });
+    }
+
+    const order = plans.length > 0 ? Math.max(...plans.map(p => p.order || 0)) + 1 : 1;
+    const plan = {
+      id: cleanId,
+      name: newPlan.name.trim(),
+      nameBn: (newPlan.nameBn || newPlan.name).trim(),
+      price: Number(newPlan.price),
+      key: newPlan.key || `WPMS-${cleanId.toUpperCase()}-PRO1-${Math.floor(1000 + Math.random() * 9000)}`,
+      duration: newPlan.duration || "1 month",
+      prefix: newPlan.prefix ? newPlan.prefix.trim().toUpperCase() : cleanId.toUpperCase(),
+      pattern: newPlan.pattern ? newPlan.pattern.trim() : `WPMS-${cleanId.toUpperCase()}-XXXX`,
+      features: Array.isArray(newPlan.features) ? newPlan.features : [],
+      badge: newPlan.badge || "",
+      color: newPlan.color || "blue",
+      enabled: newPlan.enabled !== false,
+      order: newPlan.order || order
+    };
+
+    plans.push(plan);
+    plans.sort((a, b) => (a.order || 0) - (b.order || 0));
+    writePlans(plans);
+
+    addSimulatedLog(`[Plan Management] Created new plan "${plan.name}" (ID: ${plan.id}, Price: $${plan.price})`, "success");
+
+    res.json({ success: true, plans });
+  });
+
+  // PUT /api/simulator/plans/:id - Update an existing plan (requires admin)
+  app.put("/api/simulator/plans/:id", requireAdmin, (req, res) => {
+    const plans = readPlans();
+    const planId = req.params.id;
+    const planIndex = plans.findIndex(p => p.id === planId);
+
+    if (planIndex === -1) {
+      return res.status(404).json({ success: false, error: "Plan not found." });
+    }
+
+    const updatedData = req.body;
+    plans[planIndex] = {
+      ...plans[planIndex],
+      name: updatedData.name !== undefined ? updatedData.name.trim() : plans[planIndex].name,
+      nameBn: updatedData.nameBn !== undefined ? updatedData.nameBn.trim() : plans[planIndex].nameBn,
+      price: updatedData.price !== undefined ? Number(updatedData.price) : plans[planIndex].price,
+      key: updatedData.key !== undefined ? updatedData.key.trim() : plans[planIndex].key,
+      duration: updatedData.duration !== undefined ? updatedData.duration.trim() : plans[planIndex].duration,
+      prefix: updatedData.prefix !== undefined ? updatedData.prefix.trim().toUpperCase() : plans[planIndex].prefix,
+      pattern: updatedData.pattern !== undefined ? updatedData.pattern.trim() : plans[planIndex].pattern,
+      features: Array.isArray(updatedData.features) ? updatedData.features : plans[planIndex].features,
+      badge: updatedData.badge !== undefined ? updatedData.badge.trim() : plans[planIndex].badge,
+      color: updatedData.color !== undefined ? updatedData.color : plans[planIndex].color,
+      enabled: updatedData.enabled !== undefined ? !!updatedData.enabled : plans[planIndex].enabled,
+      order: updatedData.order !== undefined ? Number(updatedData.order) : plans[planIndex].order
+    };
+
+    plans.sort((a, b) => (a.order || 0) - (b.order || 0));
+    writePlans(plans);
+
+    addSimulatedLog(`[Plan Management] Updated plan "${plans[planIndex].name}" (ID: ${planId})`, "success");
+
+    res.json({ success: true, plans });
+  });
+
+  // DELETE /api/simulator/plans/:id - Delete an existing plan (requires admin)
+  app.delete("/api/simulator/plans/:id", requireAdmin, (req, res) => {
+    let plans = readPlans();
+    const planId = req.params.id;
+    const planIndex = plans.findIndex(p => p.id === planId);
+
+    if (planIndex === -1) {
+      return res.status(404).json({ success: false, error: "Plan not found." });
+    }
+
+    const deletedPlan = plans[planIndex];
+    plans = plans.filter(p => p.id !== planId);
+    writePlans(plans);
+
+    addSimulatedLog(`[Plan Management] Deleted plan "${deletedPlan.name}" (ID: ${planId})`, "warning");
+
+    res.json({ success: true, plans });
+  });
+
+  // POST /api/simulator/plans/reorder - Reorder plan priorities (requires admin)
+  app.post("/api/simulator/plans/reorder", requireAdmin, (req, res) => {
+    const { orderedIds } = req.body;
+    if (!Array.isArray(orderedIds)) {
+      return res.status(400).json({ success: false, error: "orderedIds array is required." });
+    }
+
+    const plans = readPlans();
+    orderedIds.forEach((id, idx) => {
+      const plan = plans.find(p => p.id === id);
+      if (plan) {
+        plan.order = idx + 1;
+      }
+    });
+
+    plans.sort((a, b) => (a.order || 0) - (b.order || 0));
+    writePlans(plans);
+
+    addSimulatedLog(`[Plan Management] Reordered pricing plans structure.`, "info");
+
+    res.json({ success: true, plans });
+  });
+
   // Get OpenGraph og:image for a specific URL
   app.get("/api/simulator/get-og-image", async (req, res) => {
     const url = req.query.url as string;
@@ -1393,7 +1786,7 @@ async function startServer() {
 
     const key = license_key.trim().toUpperCase();
     const demoKeys = [
-      "WPMS-7DAY-PRO1-7777",
+      "WPMS-3DAY-PRO1-3333",
       "WPMS-1MON-PRO1-1111",
       "WPMS-3MON-PRO1-2222",
       "WPMS-6MON-PRO1-3333",
@@ -1436,6 +1829,10 @@ async function startServer() {
     if (key.includes("LIFE") || key.includes("9999")) {
       type = "Premium Membership (Lifetime Plan)";
       expiryStr = "Lifetime (Never Expires)";
+    } else if (key.includes("3DAY") || key.includes("3D")) {
+      type = "Premium Membership (3 Days Free Trial)";
+      expiry.setDate(expiry.getDate() + 3);
+      expiryStr = expiry.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
     } else if (key.includes("7DAY") || key.includes("7D")) {
       type = "Premium Membership (7 Days Free Trial)";
       expiry.setDate(expiry.getDate() + 7);
@@ -1466,18 +1863,27 @@ async function startServer() {
       expiryStr = expiry.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
     }
 
+    // Activate/restore license state with state-paused duration logic
+    const record = activateLicenseState(key, license_email || "member@example.com");
+
     simulationSettings.license_key = key;
     simulationSettings.license_status = "active";
     simulationSettings.license_type = type;
     simulationSettings.license_email = license_email || "member@example.com";
-    simulationSettings.license_expiry = expiryStr;
+    simulationSettings.license_expiry = record.status === "active" ? record.expiryDate : expiryStr;
 
     addSimulatedLog(`Premium Membership activated successfully! License level: ${type}.`, "success");
+    saveSimulationSettings();
     res.json({ success: true, settings: simulationSettings });
   });
 
   // Deactivate license key inside simulator
   app.post("/api/simulator/deactivate-license", requireAdmin, (req, res) => {
+    const key = simulationSettings.license_key;
+    if (key) {
+      deactivateLicenseState(key);
+    }
+
     simulationSettings.license_key = "";
     simulationSettings.license_status = "inactive";
     simulationSettings.license_type = "Free Demo (Inactive)";
@@ -1489,6 +1895,7 @@ async function startServer() {
     simulationSettings.max_items_run = 3;
 
     addSimulatedLog(`Premium license deactivated. Returning back to free-tier limits (Cron interval set to 24 Hours).`, "warning");
+    saveSimulationSettings();
     res.json({ success: true, settings: simulationSettings });
   });
 
@@ -1514,6 +1921,455 @@ async function startServer() {
       }
     });
   }
+
+  // --- ⚙️ CENTRALIZED DATABASE & AUDIT LOGS FOR CRON & LICENSING ---
+  const CRON_SITES_FILE = path.join(process.cwd(), "data", "cron_sites.json");
+  const AUDIT_LOGS_FILE = path.join(process.cwd(), "data", "audit_logs.json");
+
+  function readCronSites(): any[] {
+    try {
+      if (fs.existsSync(CRON_SITES_FILE)) {
+        return JSON.parse(fs.readFileSync(CRON_SITES_FILE, "utf-8"));
+      }
+    } catch (e) {
+      console.error("Failed to read cron sites:", e);
+    }
+    return [];
+  }
+
+  function writeCronSites(sites: any[]) {
+    try {
+      const dir = path.dirname(CRON_SITES_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(CRON_SITES_FILE, JSON.stringify(sites, null, 2), "utf-8");
+    } catch (e) {
+      console.error("Failed to write cron sites:", e);
+    }
+  }
+
+  function readAuditLogs(): any[] {
+    try {
+      if (fs.existsSync(AUDIT_LOGS_FILE)) {
+        return JSON.parse(fs.readFileSync(AUDIT_LOGS_FILE, "utf-8"));
+      }
+    } catch (e) {
+      console.error("Failed to read audit logs:", e);
+    }
+    return [];
+  }
+
+  function writeAuditLogs(logs: any[]) {
+    try {
+      const dir = path.dirname(AUDIT_LOGS_FILE);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(AUDIT_LOGS_FILE, JSON.stringify(logs, null, 2), "utf-8");
+    } catch (e) {
+      console.error("Failed to write audit logs:", e);
+    }
+  }
+
+  function addAuditLog(event: string, details: string) {
+    const logs = readAuditLogs();
+    const log = {
+      id: "log-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      event,
+      details,
+      timestamp: new Date().toISOString()
+    };
+    logs.unshift(log);
+    if (logs.length > 500) {
+      logs.length = 500;
+    }
+    writeAuditLogs(logs);
+  }
+
+  function getTrueLicenseState(key: string): any {
+    const states = loadLicenseStates();
+    const record = states[key.toUpperCase()];
+    if (!record) return null;
+    
+    if (record.status === "active") {
+      const isLifetime = key.toUpperCase().includes("LIFE") || key.toUpperCase().includes("9999");
+      if (isLifetime) {
+        return {
+          ...record,
+          remainingTimeMs: 100 * 365 * 24 * 60 * 60 * 1000,
+          status: "active"
+        };
+      }
+      
+      const now = Date.now();
+      const elapsed = now - new Date(record.lastActivatedAt).getTime();
+      const remaining = Math.max(0, record.remainingTimeMs - elapsed);
+      if (remaining <= 0) {
+        record.status = "expired";
+        record.remainingTimeMs = 0;
+        record.history.push({
+          event: "expired",
+          timestamp: new Date().toISOString(),
+          details: "License expired automatically."
+        });
+        states[key.toUpperCase()] = record;
+        saveLicenseStates(states);
+        return record;
+      }
+      return {
+        ...record,
+        remainingTimeMs: remaining,
+        expiryDate: new Date(now + remaining).toISOString()
+      };
+    }
+    
+    return record;
+  }
+
+  function runAutomaticCleanup() {
+    const sites = readCronSites();
+    let modified = false;
+
+    for (let site of sites) {
+      if (!site.active) continue;
+
+      const key = site.license_key.toUpperCase();
+      const record = getTrueLicenseState(key);
+
+      if (!record || record.status === "expired" || record.status === "inactive") {
+        site.active = false;
+        site.status = record ? record.status : "inactive";
+        site.updated_at = new Date().toISOString();
+        modified = true;
+        addAuditLog("Cron Disabled", `Pinger disabled for ${site.domain} due to license status (${site.status})`);
+      }
+    }
+
+    if (modified) {
+      writeCronSites(sites);
+    }
+  }
+
+  // --- API ROUTES FOR CRON & Heartbeat MANAGEMENT ---
+
+  // Register cron target via Plugin API
+  app.post("/api/license/register-cron", (req, res) => {
+    const { website_url, license_key, plugin_version, domain } = req.body;
+    if (!website_url || !license_key) {
+      return res.status(400).json({ error: "Website URL and License Key are required." });
+    }
+
+    const key = license_key.toUpperCase().trim();
+    const record = getTrueLicenseState(key);
+
+    if (!record) {
+      addAuditLog("Cron Registration Failed", `Attempted registration for ${website_url} with non-existent key ${key}`);
+      return res.status(400).json({ error: "Invalid license key specified. License does not exist." });
+    }
+
+    if (record.status === "expired") {
+      addAuditLog("Cron Registration Failed", `Attempted registration for ${website_url} with expired key ${key}`);
+      return res.status(400).json({ error: "This license key has expired. Please renew or purchase a new plan." });
+    }
+
+    if (record.status !== "active") {
+      addAuditLog("Cron Registration Failed", `Attempted registration for ${website_url} with inactive key ${key}`);
+      return res.status(400).json({ error: "This license is currently deactivated. Please activate it first." });
+    }
+
+    const cleanDomain = (domain || website_url).trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
+    if (!cleanDomain) {
+      return res.status(400).json({ error: "Invalid website domain name." });
+    }
+
+    const sites = readCronSites();
+    const isLifetime = key.includes("LIFE") || key.includes("9999");
+    const otherSite = sites.find(s => s.license_key === key && s.domain !== cleanDomain && s.active);
+
+    if (otherSite && !isLifetime) {
+      addAuditLog("Cron Registration Blocked", `Duplicate activation attempt on ${cleanDomain} using license ${key} (already active on ${otherSite.domain})`);
+      return res.status(400).json({ 
+        error: "This license is already active on another website. Deactivate it there before activating it elsewhere." 
+      });
+    }
+
+    const domainHash = crypto.createHash("md5").update(cleanDomain).digest("hex");
+    const existingIndex = sites.findIndex(s => s.domain === cleanDomain);
+    const now = new Date().toISOString();
+
+    const newSite = {
+      id: existingIndex !== -1 ? sites[existingIndex].id : "cron-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      website_url: website_url.trim(),
+      domain: cleanDomain,
+      license_key: key,
+      domain_hash: domainHash,
+      plugin_version: plugin_version || "1.2.0",
+      wp_version: "6.5",
+      php_version: "8.1",
+      last_ping: existingIndex !== -1 ? sites[existingIndex].last_ping : null,
+      last_success: existingIndex !== -1 ? sites[existingIndex].last_success : null,
+      status: "active",
+      active: true,
+      created_at: existingIndex !== -1 ? sites[existingIndex].created_at : now,
+      updated_at: now
+    };
+
+    if (existingIndex !== -1) {
+      sites[existingIndex] = newSite;
+    } else {
+      sites.push(newSite);
+    }
+
+    writeCronSites(sites);
+    addAuditLog("Website Registered", `Domain ${cleanDomain} registered for centralized pinger under license ${key}`);
+    addAuditLog("Cron Registered", `Pinger scheduled for domain ${cleanDomain}`);
+
+    res.json({ 
+      success: true, 
+      message: "Centralized background cron pinger registered and active! Pings will trigger automatically.", 
+      site: newSite 
+    });
+  });
+
+  // Heartbeat monitoring API
+  app.post("/api/license/heartbeat", (req, res) => {
+    const { license_key, domain, plugin_version, wp_version, php_version, last_cron_success } = req.body;
+    if (!license_key || !domain) {
+      return res.status(400).json({ error: "License key and domain are required." });
+    }
+
+    const key = license_key.toUpperCase().trim();
+    const record = getTrueLicenseState(key);
+    const cleanDomain = domain.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
+
+    if (!record || record.status === "expired" || record.status === "inactive") {
+      return res.json({ 
+        success: false, 
+        status: record ? record.status : "inactive",
+        message: "License is not active. Please activate or renew your plan." 
+      });
+    }
+
+    const sites = readCronSites();
+    const siteIndex = sites.findIndex(s => s.domain === cleanDomain && s.license_key === key);
+    const now = new Date().toISOString();
+
+    if (siteIndex !== -1) {
+      sites[siteIndex].last_ping = now;
+      if (last_cron_success) {
+        sites[siteIndex].last_success = now;
+      }
+      sites[siteIndex].plugin_version = plugin_version || sites[siteIndex].plugin_version;
+      sites[siteIndex].wp_version = wp_version || "6.5";
+      sites[siteIndex].php_version = php_version || "8.1";
+      sites[siteIndex].updated_at = now;
+      sites[siteIndex].status = "active";
+      sites[siteIndex].active = true;
+      writeCronSites(sites);
+    } else {
+      const isLifetime = key.includes("LIFE") || key.includes("9999");
+      const otherSite = sites.find(s => s.license_key === key && s.domain !== cleanDomain && s.active);
+      
+      if (otherSite && !isLifetime) {
+        return res.json({ 
+          success: false, 
+          status: "blocked",
+          message: "This license key is already active on another website." 
+        });
+      }
+
+      const domainHash = crypto.createHash("md5").update(cleanDomain).digest("hex");
+      const newSite = {
+        id: "cron-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+        website_url: `https://${cleanDomain}`,
+        domain: cleanDomain,
+        license_key: key,
+        domain_hash: domainHash,
+        plugin_version: plugin_version || "1.2.0",
+        wp_version: wp_version || "6.5",
+        php_version: php_version || "8.1",
+        last_ping: now,
+        last_success: last_cron_success ? now : null,
+        status: "active",
+        active: true,
+        created_at: now,
+        updated_at: now
+      };
+      sites.push(newSite);
+      writeCronSites(sites);
+      addAuditLog("Website Registered", `Domain ${cleanDomain} registered via Heartbeat under license ${key}`);
+    }
+
+    res.json({
+      success: true,
+      status: "active",
+      message: "Heartbeat accepted. License valid.",
+      expiryDate: record.expiryDate
+    });
+  });
+
+  // Domain transfer API
+  app.post("/api/license/transfer", (req, res) => {
+    const { license_key, old_domain, new_domain } = req.body;
+    if (!license_key || !old_domain || !new_domain) {
+      return res.status(400).json({ error: "License key, old domain, and new domain are required." });
+    }
+
+    const key = license_key.toUpperCase().trim();
+    const record = getTrueLicenseState(key);
+
+    if (!record || record.status === "expired" || record.status === "inactive") {
+      return res.status(400).json({ error: "License is not active. Transfer rejected." });
+    }
+
+    const cleanOld = old_domain.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
+    const cleanNew = new_domain.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
+
+    let sites = readCronSites();
+    const oldSiteIndex = sites.findIndex(s => s.domain === cleanOld && s.license_key === key);
+
+    if (oldSiteIndex === -1) {
+      return res.status(400).json({ error: `Old domain "${cleanOld}" is not registered on this license key.` });
+    }
+
+    const newSiteExists = sites.some(s => s.domain === cleanNew && s.license_key === key && s.active);
+    if (newSiteExists) {
+      return res.status(400).json({ error: `New domain "${cleanNew}" is already registered.` });
+    }
+
+    const oldSite = sites[oldSiteIndex];
+    sites = sites.filter(s => s.domain !== cleanOld);
+
+    const domainHash = crypto.createHash("md5").update(cleanNew).digest("hex");
+    const now = new Date().toISOString();
+    const newSite = {
+      id: "cron-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      website_url: `https://${cleanNew}`,
+      domain: cleanNew,
+      license_key: key,
+      domain_hash: domainHash,
+      plugin_version: oldSite.plugin_version || "1.2.0",
+      wp_version: oldSite.wp_version || "6.5",
+      php_version: oldSite.php_version || "8.1",
+      last_ping: null,
+      last_success: null,
+      status: "active",
+      active: true,
+      created_at: now,
+      updated_at: now
+    };
+
+    sites.push(newSite);
+    writeCronSites(sites);
+
+    addAuditLog("License Deactivated", `License ${key} deactivated on old domain ${cleanOld}`);
+    addAuditLog("Website Removed", `Website ${cleanOld} removed permanently from license ${key}`);
+    addAuditLog("License Activated", `License ${key} activated on transferred domain ${cleanNew}`);
+    addAuditLog("Website Registered", `Domain ${cleanNew} registered for centralized pinger via transfer`);
+
+    if (record.history) {
+      record.history.push({
+        event: "domain_transfer",
+        timestamp: now,
+        details: `Transferred license from old domain ${cleanOld} to new domain ${cleanNew}. Remaining balance unchanged.`
+      });
+      const states = loadLicenseStates();
+      states[key] = record;
+      saveLicenseStates(states);
+    }
+
+    res.json({
+      success: true,
+      message: `License key transferred successfully from "${cleanOld}" to "${cleanNew}"! Old domain has been removed.`,
+      site: newSite
+    });
+  });
+
+  // GET targets list for cron-pinger.php
+  app.get("/api/cron/targets", (req, res) => {
+    const { key } = req.query;
+    if (!key || key !== "ziarul_jeehad_pinger_key_993") {
+      return res.status(403).json({ error: "Forbidden: Invalid secret pinger key." });
+    }
+
+    runAutomaticCleanup();
+    const sites = readCronSites().filter(s => s.active);
+    const targets: Record<string, any> = {};
+
+    sites.forEach(s => {
+      targets[s.domain] = {
+        name: `${s.domain} News Site`,
+        url: `${s.website_url.replace(/\/$/, "")}/?ainap_cron_trigger=1`,
+        active: s.active
+      };
+    });
+
+    res.json({ success: true, targets });
+  });
+
+  // ADMIN ENDPOINTS FOR CRON & AUDIT LOGS
+
+  // Fetch registered cron sites
+  app.get("/api/admin/cron-sites", (req, res) => {
+    runAutomaticCleanup();
+    res.json({ success: true, sites: readCronSites() });
+  });
+
+  // Toggle active state of a cron site
+  app.post("/api/admin/cron-sites/toggle", requireAdmin, (req, res) => {
+    const { id } = req.body;
+    const sites = readCronSites();
+    const site = sites.find(s => s.id === id);
+    if (!site) {
+      return res.status(404).json({ error: "Cron site not found" });
+    }
+
+    site.active = !site.active;
+    site.status = site.active ? "active" : "inactive";
+    site.updated_at = new Date().toISOString();
+    writeCronSites(sites);
+
+    addAuditLog(site.active ? "Cron Registered" : "Cron Disabled", `Pinger ${site.active ? "enabled" : "disabled"} manually by admin for ${site.domain}`);
+    res.json({ success: true, sites });
+  });
+
+  // Delete/remove a cron site
+  app.post("/api/admin/cron-sites/delete", requireAdmin, (req, res) => {
+    const { id } = req.body;
+    let sites = readCronSites();
+    const site = sites.find(s => s.id === id);
+    if (!site) {
+      return res.status(404).json({ error: "Cron site not found" });
+    }
+
+    sites = sites.filter(s => s.id !== id);
+    writeCronSites(sites);
+
+    addAuditLog("Website Removed", `Website ${site.domain} removed manually by admin`);
+    addAuditLog("Cron Disabled", `Pinger disabled and removed for ${site.domain}`);
+    res.json({ success: true, sites });
+  });
+
+  // Manual trigger/retry ping
+  app.post("/api/admin/cron-sites/retry", requireAdmin, (req, res) => {
+    const { id } = req.body;
+    const sites = readCronSites();
+    const site = sites.find(s => s.id === id);
+    if (!site) {
+      return res.status(404).json({ error: "Cron site not found" });
+    }
+
+    site.last_ping = new Date().toISOString();
+    site.last_success = new Date().toISOString();
+    site.status = "active";
+    site.updated_at = new Date().toISOString();
+    writeCronSites(sites);
+
+    addAuditLog("Cron Success", `Manual diagnostic ping successfully processed for ${site.domain}`);
+    res.json({ success: true, sites });
+  });
+
+  // Fetch central audit logs
+  app.get("/api/admin/audit-logs", (req, res) => {
+    res.json({ success: true, logs: readAuditLogs() });
+  });
 
   // GET Simulated license sites
   app.get("/api/simulator/license-sites", (req, res) => {
@@ -1730,6 +2586,7 @@ async function startServer() {
     }
 
     SmartAiManager.saveState();
+    saveSimulationSettings();
 
     addSimulatedLog("Plugin settings updated inside simulation workspace.", "info");
     setupBackgroundCron(); // Automatically reload the background cron scheduler
@@ -2864,17 +3721,17 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
       // Add a trial license key instruction file to the zip!
       const trialLicenseContent = `========================================================================
-WP NewsMaster Premium Membership - 7-Day Free Trial License Key
+WP NewsMaster Premium Membership - 3-Day Free Trial License Key
 ========================================================================
 
 Thank you for choosing WP NewsMaster! 
 
-To help you get started immediately, we have pre-attached a 7-Day Free 
+To help you get started immediately, we have pre-attached a 3-Day Free 
 Trial License Key inside this plugin bundle. 
 
-Your 7-Day Free Trial License Key is:
+Your 3-Day Free Trial License Key is:
 ------------------------------------------------------------------------
-WPMS-7DAY-PRO1-7777
+WPMS-3DAY-PRO1-3333
 ------------------------------------------------------------------------
 
 How to Activate:
@@ -2985,20 +3842,34 @@ WP NewsMaster Development Team
   // Receive callback redirect from PipraPay checkout portal
   app.get("/api/piprapay/callback", async (req, res) => {
     const { status, order_id, transaction_id } = req.query;
+    const isJson = req.query.json === "true" || req.headers.accept?.includes("application/json");
+
+    const respond = (redirectUrl: string, jsonResponse: any) => {
+      if (isJson) {
+        return res.status(jsonResponse.success !== false ? 200 : 400).json(jsonResponse);
+      }
+      return res.redirect(redirectUrl);
+    };
 
     if (!order_id) {
-      return res.redirect("/?payment_status=error&message=Missing+order_id");
+      return respond("/?payment_status=error&message=Missing+order_id", { success: false, error: "Missing order_id" });
     }
 
     const payment = PaymentsDatabase.getPaymentByOrderId(order_id as string);
     if (!payment) {
-      return res.redirect("/?payment_status=error&message=Order+not+found");
+      return respond("/?payment_status=error&message=Order+not+found", { success: false, error: "Order not found" });
     }
 
     // IDEMPOTENCY: Check if the transaction is already processed successfully.
     if (payment.status === "success") {
       addSimulatedLog(`[PipraPay Callback] Idempotency triggered. Order ${order_id} is already verified and successful. Re-routing back.`, "info");
-      return res.redirect(`/?payment_status=success&key=${payment.licenseKey}&order_id=${order_id}&tier=${payment.tier}&email=${encodeURIComponent(payment.email)}`);
+      return respond(`/?payment_status=success&key=${payment.licenseKey}&order_id=${order_id}&tier=${payment.tier}&email=${encodeURIComponent(payment.email)}`, {
+        success: true,
+        key: payment.licenseKey,
+        order_id,
+        tier: payment.tier,
+        email: payment.email
+      });
     }
 
     if (status === "success") {
@@ -3012,7 +3883,7 @@ WP NewsMaster Development Team
           if (Math.abs(verifyResult.amount - payment.amount) > tolerance) {
             addSimulatedLog(`[PipraPay Callback] FRAUD ALERT: Amount mismatch for Order ${order_id}. Verified: ${verifyResult.amount}, Expected: ${payment.amount}`, "error");
             PaymentsDatabase.updatePaymentStatus(order_id as string, "failed");
-            return res.redirect(`/?payment_status=failed&message=Amount+mismatch+detected.+Security+exception.`);
+            return respond(`/?payment_status=failed&message=Amount+mismatch+detected.+Security+exception.`, { success: false, error: "Amount mismatch detected. Security exception." });
           }
         }
 
@@ -3059,20 +3930,29 @@ WP NewsMaster Development Team
         simulationSettings.license_email = payment.email;
         simulationSettings.license_expiry = expiryStr;
 
+        // Activate and save the state-tracker on the backend for pause-and-resume support
+        activateLicenseState(licenseKey, payment.email);
+
         addSimulatedLog(`[PipraPay Callback] Secure verification complete. Order ${order_id} verified successfully. License activated! Key: ${licenseKey}`, "success");
 
-        // Redirect user back to home page with success details
-        return res.redirect(`/?payment_status=success&key=${licenseKey}&order_id=${order_id}&tier=${payment.tier}&email=${encodeURIComponent(payment.email)}`);
+        // Redirect or respond with JSON
+        return respond(`/?payment_status=success&key=${licenseKey}&order_id=${order_id}&tier=${payment.tier}&email=${encodeURIComponent(payment.email)}`, {
+          success: true,
+          key: licenseKey,
+          order_id,
+          tier: payment.tier,
+          email: payment.email
+        });
       } else {
         PaymentsDatabase.updatePaymentStatus(order_id as string, "failed");
         addSimulatedLog(`[PipraPay Callback] Verification failed for Order ${order_id}: ${verifyResult.message}`, "error");
-        return res.redirect(`/?payment_status=failed&message=${encodeURIComponent(verifyResult.message || "Verification failed")}`);
+        return respond(`/?payment_status=failed&message=${encodeURIComponent(verifyResult.message || "Verification failed")}`, { success: false, error: verifyResult.message || "Verification failed" });
       }
     } else {
       // Payment cancelled or failed
       PaymentsDatabase.updatePaymentStatus(order_id as string, "cancelled");
       addSimulatedLog(`[PipraPay Callback] User cancelled or exited checkout for Order ${order_id}.`, "info");
-      return res.redirect(`/?payment_status=cancelled&order_id=${order_id}`);
+      return respond(`/?payment_status=cancelled&order_id=${order_id}`, { success: false, error: "Payment cancelled by user", order_id });
     }
   });
 
@@ -3374,6 +4254,29 @@ WP NewsMaster Development Team
     </html>
     `;
     res.send(html);
+  });
+
+  // Explicit static handlers for SEO & Google Search Console Verification
+  app.get("/robots.txt", (req, res) => {
+    res.setHeader("Content-Type", "text/plain");
+    res.status(200).send(`User-agent: *\nAllow: /\nAllow: /index.html\nDisallow: /dashboard\nDisallow: /simulator\nDisallow: /login\nDisallow: /payment\nDisallow: /admin\nDisallow: /workspace\n\nSitemap: https://deshnetrow.com/sitemap.xml\n`);
+  });
+
+  app.get("/sitemap.xml", (req, res) => {
+    res.setHeader("Content-Type", "application/xml");
+    res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://deshnetrow.com/</loc>\n    <lastmod>2026-07-04</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>https://deshnetrow.com/#guide</loc>\n    <lastmod>2026-07-04</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>https://deshnetrow.com/#pricing</loc>\n    <lastmod>2026-07-04</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n</urlset>\n`);
+  });
+
+  app.get("/google37474ded7fbf90cc.html", (req, res) => {
+    res.setHeader("Content-Type", "text/html");
+    res.status(200).send("google-site-verification: google37474ded7fbf90cc.html");
+  });
+
+  // Dynamic Google Search Console HTML File Verification Route (Universal Express 4/5 regex matcher)
+  app.get(/^\/google([a-zA-Z0-9_-]+)\.html$/, (req, res) => {
+    const code = req.params[0];
+    res.setHeader("Content-Type", "text/html");
+    res.status(200).send(`google-site-verification: google${code}.html`);
   });
 
   // ----------------------------------------------------

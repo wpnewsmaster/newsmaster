@@ -9,7 +9,7 @@ import {
   Settings, HelpCircle, CheckCircle2, AlertTriangle, ShieldAlert,
   KeyRound, ArrowUpRight, Facebook, MessageCircle, Mail,
   Globe, Activity, Check, X, XCircle, AlertCircle, Calendar, Wifi, WifiOff,
-  Lock, Database
+  Lock, Database, Coins, ChevronUp, ChevronDown, Sliders, Power, Edit2, Clock, FileText
 } from "lucide-react";
 import { motion } from "motion/react";
 import jeehadAvatar from "../assets/images/jeehad_avatar_1782592292327.jpg";
@@ -195,6 +195,58 @@ interface SimulatorConsoleProps {
   onReloadSmartAi?: () => void;
 }
 
+export function LicenseCountdown({ expiryStr }: { expiryStr?: string }) {
+  const [timeLeft, setTimeLeft] = React.useState("");
+
+  React.useEffect(() => {
+    if (!expiryStr) {
+      setTimeLeft("");
+      return;
+    }
+
+    if (expiryStr.toLowerCase().includes("never") || expiryStr.toLowerCase().includes("lifetime")) {
+      setTimeLeft("Lifetime License (Never Expires)");
+      return;
+    }
+
+    const calculate = () => {
+      const targetDate = new Date(expiryStr);
+      if (isNaN(targetDate.getTime())) {
+        // If it's a static string (e.g. "7 Days Remaining"), show it as is
+        return expiryStr;
+      }
+
+      const diff = targetDate.getTime() - Date.now();
+      if (diff <= 0) {
+        return "Expired";
+      }
+
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const minutes = Math.floor((diff / 1000 / 60) % 60);
+      const seconds = Math.floor((diff / 1000) % 60);
+
+      const parts = [];
+      if (days > 0) parts.push(`${days}d`);
+      if (hours > 0 || days > 0) parts.push(`${hours}h`);
+      parts.push(`${minutes}m`);
+      parts.push(`${seconds}s`);
+
+      const readableDate = targetDate.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+      return `${readableDate} (${parts.join(" ")} remaining)`;
+    };
+
+    setTimeLeft(calculate());
+    const interval = setInterval(() => {
+      setTimeLeft(calculate());
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [expiryStr]);
+
+  return <span>{timeLeft || "N/A"}</span>;
+}
+
 const FEED_PRESETS = [
   {
     name: "Google News (Bangladesh)",
@@ -233,11 +285,138 @@ export function SimulatorConsole({
   onReloadSmartAi,
 }: SimulatorConsoleProps) {
   const [newFeedUrl, setNewFeedUrl] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai">("health");
+  const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai" | "plans-admin" | "cron-manager" | "audit-logs">("health");
   const [fetchedItems, setFetchedItems] = useState<FeedItem[]>([]);
   const [visibleFeedItems, setVisibleFeedItems] = useState<number>(5);
   const [processedItemGuids, setProcessedItemGuids] = useState<Set<string>>(new Set());
   const [rewritingGuid, setRewritingGuid] = useState<string | null>(null);
+
+  // --- Central Cron & Audit Logs Admin States ---
+  const [cronSites, setCronSites] = useState<any[]>([]);
+  const [isCronSitesLoading, setIsCronSitesLoading] = useState<boolean>(false);
+  const [cronSitesSearch, setCronSitesSearch] = useState<string>("");
+  const [cronSitesFilter, setCronSitesFilter] = useState<string>("all");
+
+  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [isAuditLogsLoading, setIsAuditLogsLoading] = useState<boolean>(false);
+  const [auditLogsFilter, setAuditLogsFilter] = useState<string>("all");
+
+  const loadCronSites = async () => {
+    setIsCronSitesLoading(true);
+    try {
+      const res = await fetch(getApiUrl("/api/admin/cron-sites"), {
+        headers: {
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        }
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setCronSites(data.sites || []);
+      }
+    } catch (e) {
+      console.error("Failed to load cron sites:", e);
+    } finally {
+      setIsCronSitesLoading(false);
+    }
+  };
+
+  const loadAuditLogs = async () => {
+    setIsAuditLogsLoading(true);
+    try {
+      const res = await fetch(getApiUrl("/api/admin/audit-logs"), {
+        headers: {
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        }
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setAuditLogs(data.logs || []);
+      }
+    } catch (e) {
+      console.error("Failed to load audit logs:", e);
+    } finally {
+      setIsAuditLogsLoading(false);
+    }
+  };
+
+  const toggleCronSite = async (id: string) => {
+    try {
+      const res = await fetch(getApiUrl("/api/admin/cron-sites/toggle"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        },
+        body: JSON.stringify({ id })
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setCronSites(data.sites || []);
+        loadAuditLogs(); // Refresh audit logs to show toggle action
+      }
+    } catch (e) {
+      console.error("Failed to toggle cron site:", e);
+    }
+  };
+
+  const deleteCronSite = async (id: string) => {
+    if (!window.confirm("Are you sure you want to remove this website from the centralized pinger list permanently? This will halt all background scheduled jobs for this site.")) {
+      return;
+    }
+    try {
+      const res = await fetch(getApiUrl("/api/admin/cron-sites/delete"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        },
+        body: JSON.stringify({ id })
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setCronSites(data.sites || []);
+        loadAuditLogs(); // Refresh audit logs
+      }
+    } catch (e) {
+      console.error("Failed to delete cron site:", e);
+    }
+  };
+
+  const retryCronSite = async (id: string) => {
+    try {
+      const res = await fetch(getApiUrl("/api/admin/cron-sites/retry"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        },
+        body: JSON.stringify({ id })
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setCronSites(data.sites || []);
+        loadAuditLogs(); // Refresh audit logs
+        alert("Diagnostic ping test executed successfully!");
+      }
+    } catch (e) {
+      console.error("Failed to retry cron site:", e);
+    }
+  };
+
+  useEffect(() => {
+    if (role === "admin") {
+      if (activeTab === "cron-manager") {
+        loadCronSites();
+      } else if (activeTab === "audit-logs") {
+        loadAuditLogs();
+      }
+    }
+  }, [role, activeTab]);
 
   const [activationKey, setActivationKey] = useState<string>("");
   const [activationEmail, setActivationEmail] = useState<string>("");
@@ -256,8 +435,250 @@ export function SimulatorConsole({
   const [siteSuccessMsg, setSiteSuccessMsg] = useState<string>("");
   const [testingSiteId, setTestingSiteId] = useState<string | null>(null);
 
-  const [newApiKeyInput, setNewApiKeyInput] = useState<string>("");
+  const [newApiKeyInput, setNewApiKeyInput] = useState<string>(" ");
   const [isRunningRetries, setIsRunningRetries] = useState<boolean>(false);
+
+  // Plans Admin Console States and Core CRUD logic
+  const [adminPlans, setAdminPlans] = useState<any[]>([]);
+  const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
+  const [editingPlan, setEditingPlan] = useState<any | null>(null);
+  const [planId, setPlanId] = useState("");
+  const [planName, setPlanName] = useState("");
+  const [planNameBn, setPlanNameBn] = useState("");
+  const [planPrice, setPlanPrice] = useState<number>(19);
+  const [planDuration, setPlanDuration] = useState("1 month");
+  const [planFeatures, setPlanFeatures] = useState("");
+  const [planBadge, setPlanBadge] = useState("");
+  const [planColor, setPlanColor] = useState("blue");
+  const [planEnabled, setPlanEnabled] = useState(true);
+  const [planKey, setPlanKey] = useState("");
+  const [planPrefix, setPlanPrefix] = useState("");
+  const [planPattern, setPlanPattern] = useState("");
+  const [planPresetType, setPlanPresetType] = useState("custom");
+  const [isSavingPlan, setIsSavingPlan] = useState(false);
+  const [plansError, setPlansError] = useState("");
+
+  const loadAdminPlans = async () => {
+    try {
+      const res = await fetch(getApiUrl("/api/simulator/plans"));
+      const data = await safeJson(res);
+      if (data.success) {
+        setAdminPlans(data.plans || []);
+      }
+    } catch (e: any) {
+      console.error("Failed to load plans in admin panel:", e);
+    }
+  };
+
+  useEffect(() => {
+    if (role === "admin" && activeTab === "plans-admin") {
+      loadAdminPlans();
+    }
+  }, [role, activeTab]);
+
+  const handleOpenCreateModal = () => {
+    setEditingPlan(null);
+    setPlanId("");
+    setPlanName("");
+    setPlanNameBn("");
+    setPlanPrice(19);
+    setPlanDuration("1 month");
+    setPlanFeatures("");
+    setPlanBadge("");
+    setPlanColor("blue");
+    setPlanEnabled(true);
+    setPlanKey("");
+    setPlanPrefix("");
+    setPlanPattern("");
+    setPlanPresetType("custom");
+    setPlansError("");
+    setIsPlanModalOpen(true);
+  };
+
+  const handleOpenEditModal = (plan: any) => {
+    setEditingPlan(plan);
+    setPlanId(plan.id);
+    setPlanName(plan.name);
+    setPlanNameBn(plan.nameBn || plan.name);
+    setPlanPrice(plan.price);
+    setPlanDuration(plan.duration || "1 month");
+    setPlanFeatures(Array.isArray(plan.features) ? plan.features.join("\n") : "");
+    setPlanBadge(plan.badge || "");
+    setPlanColor(plan.color || "blue");
+    setPlanEnabled(plan.enabled !== false);
+    setPlanKey(plan.key || "");
+    setPlanPrefix(plan.prefix || "");
+    setPlanPattern(plan.pattern || "");
+    setPlanPresetType("custom");
+    setPlansError("");
+    setIsPlanModalOpen(true);
+  };
+
+  const handlePresetChange = (presetVal: string) => {
+    setPlanPresetType(presetVal);
+    if (presetVal === "custom") {
+      return;
+    }
+    
+    const presets: Record<string, any> = {
+      "3days": { id: "3day", name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "3 days", prefix: "3DAY", pattern: "WPMS-3DAY-XXXX", key: "WPMS-3DAY-PRO1-3333", badge: "Trial", color: "slate" },
+      "7days": { id: "7day", name: "7 Days Premium Trial", nameBn: "৭ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "7 days", prefix: "7DAY", pattern: "WPMS-7DAY-XXXX", key: "WPMS-7DAY-PRO1-7777", badge: "Trial", color: "slate" },
+      "15days": { id: "15days", name: "15 Days Premium Trial", nameBn: "১৫ দিন প্রিমিয়াম ট্রায়াল", price: 10, duration: "15 days", prefix: "15DAY", pattern: "WPMS-15DAY-XXXX", key: "WPMS-15DA-PRO1-1515", badge: "Mid Trial", color: "blue" },
+      "1month": { id: "1mon", name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 30, duration: "1 month", prefix: "1MON", pattern: "WPMS-1MON-XXXX", key: "WPMS-1MON-PRO1-1111", badge: "Starter", color: "blue" },
+      "3months": { id: "3mon", name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, duration: "3 months", prefix: "3MON", pattern: "WPMS-3MON-XXXX", key: "WPMS-3MON-PRO1-2222", badge: "Popular", color: "blue" },
+      "6months": { id: "6mon", name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, duration: "6 months", prefix: "6MON", pattern: "WPMS-6MON-XXXX", key: "WPMS-6MON-PRO1-3333", badge: "Best Value", color: "rose" },
+      "1year": { id: "1yer", name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, duration: "1 year", prefix: "1YEAR", pattern: "WPMS-1YEAR-XXXX", key: "WPMS-1YER-PRO1-4444", badge: "Yearly Save", color: "amber" },
+      "3years": { id: "3yer", name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, duration: "3 years", prefix: "3YEAR", pattern: "WPMS-3YEAR-XXXX", key: "WPMS-3YER-PRO1-5555", badge: "Super Save", color: "emerald" },
+      "lifetime": { id: "lifetime", name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, duration: "lifetime", prefix: "LIFE", pattern: "WPMS-LIFE-XXXX", key: "WPMS-LIFE-PRO1-9999", badge: "Agency", color: "purple" }
+    };
+
+    const p = presets[presetVal];
+    if (p) {
+      setPlanId(p.id);
+      setPlanName(p.name);
+      setPlanNameBn(p.nameBn);
+      setPlanPrice(p.price);
+      setPlanDuration(p.duration);
+      setPlanPrefix(p.prefix);
+      setPlanPattern(p.pattern);
+      setPlanKey(p.key);
+      setPlanBadge(p.badge);
+      setPlanColor(p.color);
+    }
+  };
+
+  const handleSavePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPlansError("");
+    setIsSavingPlan(true);
+
+    try {
+      const featuresArray = planFeatures.split("\n").map(f => f.trim()).filter(f => f !== "");
+      const payload = {
+        id: planId,
+        name: planName,
+        nameBn: planNameBn,
+        price: Number(planPrice),
+        duration: planDuration,
+        features: featuresArray,
+        badge: planBadge,
+        color: planColor,
+        enabled: planEnabled,
+        key: planKey || undefined,
+        prefix: planPrefix || undefined,
+        pattern: planPattern || undefined
+      };
+
+      const url = editingPlan 
+        ? getApiUrl(`/api/simulator/plans/${editingPlan.id}`)
+        : getApiUrl("/api/simulator/plans");
+        
+      const method = editingPlan ? "PUT" : "POST";
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await safeJson(res);
+      if (data.success) {
+        setAdminPlans(data.plans || []);
+        setIsPlanModalOpen(false);
+        setEditingPlan(null);
+      } else {
+        setPlansError(data.error || "Failed to save plan.");
+      }
+    } catch (err: any) {
+      setPlansError(err.message || "Failed to save plan.");
+    } finally {
+      setIsSavingPlan(false);
+    }
+  };
+
+  const handleDeletePlan = async (id: string) => {
+    if (!window.confirm(`Are you absolutely sure you want to delete the plan "${id}"?`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(getApiUrl(`/api/simulator/plans/${id}`), {
+        method: "DELETE",
+        headers: {
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        }
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setAdminPlans(data.plans || []);
+      } else {
+        alert(data.error || "Delete failed.");
+      }
+    } catch (err: any) {
+      alert("Delete failed: " + err.message);
+    }
+  };
+
+  const handleReorderPlan = async (id: string, direction: "up" | "down") => {
+    const idx = adminPlans.findIndex(p => p.id === id);
+    if (idx === -1) return;
+
+    const newPlans = [...adminPlans];
+    if (direction === "up" && idx > 0) {
+      const temp = newPlans[idx];
+      newPlans[idx] = newPlans[idx - 1];
+      newPlans[idx - 1] = temp;
+    } else if (direction === "down" && idx < newPlans.length - 1) {
+      const temp = newPlans[idx];
+      newPlans[idx] = newPlans[idx + 1];
+      newPlans[idx + 1] = temp;
+    } else {
+      return;
+    }
+
+    try {
+      const res = await fetch(getApiUrl("/api/simulator/plans/reorder"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        },
+        body: JSON.stringify({ orderedIds: newPlans.map(p => p.id) })
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setAdminPlans(data.plans || []);
+      }
+    } catch (err: any) {
+      console.error("Reordering failed:", err);
+    }
+  };
+
+  const handleTogglePlanEnabled = async (id: string, currentStatus: boolean) => {
+    try {
+      const res = await fetch(getApiUrl(`/api/simulator/plans/${id}`), {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "x-sandbox-role": role,
+          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
+        },
+        body: JSON.stringify({ enabled: !currentStatus })
+      });
+      const data = await safeJson(res);
+      if (data.success) {
+        setAdminPlans(data.plans || []);
+      }
+    } catch (err: any) {
+      alert("Toggle status failed: " + err.message);
+    }
+  };
 
   const handleConfigureItem = (itemKey: string) => {
     setActiveTab("control");
@@ -290,10 +711,29 @@ export function SimulatorConsole({
       const el = document.getElementById(targetId);
       if (el) {
         clearInterval(pollInterval);
+        
+        // Robust Scroll Strategy 1: Native scrollIntoView
         el.scrollIntoView({ behavior: "smooth", block: "center" });
-        el.classList.add("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse", "duration-1000");
+
+        // Robust Scroll Strategy 2: Manual scroll calculation for the scrollable workspace container
+        const workspace = document.getElementById("workspace-scroll-container");
+        if (workspace) {
+          try {
+            const topPos = el.offsetTop;
+            workspace.scrollTo({
+              top: topPos - 120,
+              behavior: "smooth"
+            });
+          } catch (err) {
+            // Fallback for older engines
+            workspace.scrollTop = el.offsetTop - 120;
+          }
+        }
+
+        // Add visual indicator styling
+        el.classList.add("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse");
         setTimeout(() => {
-          el.classList.remove("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse", "duration-1000");
+          el.classList.remove("ring-4", "ring-amber-500", "ring-offset-2", "animate-pulse");
         }, 3000);
       } else if (attempts >= maxAttempts) {
         clearInterval(pollInterval);
@@ -437,7 +877,7 @@ export function SimulatorConsole({
       }
 
       const activeKey = settings?.license_key || "";
-      const isTrial = activeKey.toUpperCase() === "WPMS-7DAY-PRO1-7777";
+      const isTrial = activeKey.toUpperCase() === "WPMS-3DAY-PRO1-3333";
       const maxAllowed = isTrial ? 3 : 999;
       if (sites.length >= maxAllowed) {
         setSiteErrorMsg(`License domain limit reached. Trial plans are capped at ${maxAllowed} domains.`);
@@ -448,7 +888,7 @@ export function SimulatorConsole({
         id: String(Date.now()),
         domain: domainNormalized,
         status: "active" as const,
-        expiryDate: newSiteExpiry || (isTrial ? new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0] : "Never Expires"),
+        expiryDate: newSiteExpiry || (isTrial ? new Date(Date.now() + 3 * 86400000).toISOString().split("T")[0] : "Never Expires"),
         newsUploadStatus: newSiteUploadStatus,
         lastUploadError: newSiteUploadStatus === "error" ? (newSiteCustomError || "REST API payload handshake timeout.") : undefined,
         activatedAt: new Date().toISOString().split("T")[0]
@@ -553,7 +993,7 @@ export function SimulatorConsole({
   const handleGenerateLicense = (tier: string) => {
     let prefix = "1MON";
     if (tier === "lifetime") prefix = "LIFE";
-    else if (tier === "7day") prefix = "7DAY";
+    else if (tier === "3day") prefix = "3DAY";
     else if (tier === "1mon") prefix = "1MON";
     else if (tier === "3mon") prefix = "3MON";
     else if (tier === "6mon") prefix = "6MON";
@@ -780,25 +1220,68 @@ export function SimulatorConsole({
             )}
           </button>
           {role === "admin" && (
-            <button
-              onClick={() => {
-                setActiveTab("smart-ai");
-                if (onReloadSmartAi) onReloadSmartAi();
-              }}
-              className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative ${
-                activeTab === "smart-ai"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-500 hover:text-slate-700"
-              }`}
-              id="tab-btn-smart-ai"
-            >
-              Smart AI & Model Status
-              {smartAiState?.retry_queue?.length > 0 && (
-                <span className="ml-2 bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full animate-pulse">
-                  {smartAiState.retry_queue.length}
-                </span>
-              )}
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  setActiveTab("smart-ai");
+                  if (onReloadSmartAi) onReloadSmartAi();
+                }}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative ${
+                  activeTab === "smart-ai"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-smart-ai"
+              >
+                Smart AI & Model Status
+                {smartAiState?.retry_queue?.length > 0 && (
+                  <span className="ml-2 bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full animate-pulse">
+                    {smartAiState.retry_queue.length}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setActiveTab("plans-admin")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 ${
+                  activeTab === "plans-admin"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-plans-admin"
+              >
+                <Coins className="w-3.5 h-3.5 text-amber-500" />
+                Pricing Plans Admin
+              </button>
+              <button
+                onClick={() => setActiveTab("cron-manager")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 ${
+                  activeTab === "cron-manager"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-cron-manager"
+              >
+                <Clock className="w-3.5 h-3.5 text-indigo-500" />
+                Central Cron Manager
+                {cronSites.filter(s => s.active).length > 0 && (
+                  <span className="ml-1.5 bg-indigo-100 text-indigo-800 text-[9px] font-bold px-1.5 py-0.5 rounded-full">
+                    {cronSites.filter(s => s.active).length}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setActiveTab("audit-logs")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 ${
+                  activeTab === "audit-logs"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-audit-logs"
+              >
+                <FileText className="w-3.5 h-3.5 text-slate-500" />
+                Audit Logs
+              </button>
+            </>
           )}
         </div>
 
@@ -935,7 +1418,9 @@ export function SimulatorConsole({
                     </div>
                     <div>
                       <span className="text-slate-400 font-bold block uppercase tracking-wider text-[9px]">Expiration Date</span>
-                      <span className="text-slate-700 font-semibold">{settings.license_expiry}</span>
+                      <span className="text-slate-700 font-semibold">
+                        <LicenseCountdown expiryStr={settings.license_expiry} />
+                      </span>
                     </div>
                   </div>
 
@@ -1057,7 +1542,7 @@ export function SimulatorConsole({
 
                 <div className="flex flex-wrap gap-2 pt-1">
                   {[
-                    { label: "+ Pro 7 Days", tier: "7day" },
+                    { label: "+ Pro 3 Days", tier: "3day" },
                     { label: "+ Pro 1 Month", tier: "1mon" },
                     { label: "+ Pro 3 Months", tier: "3mon" },
                     { label: "+ Pro 6 Months", tier: "6mon" },
@@ -1400,7 +1885,7 @@ export function SimulatorConsole({
             </div>
 
             {/* Toggle checkboxes */}
-            <div className="space-y-4 pt-4 border-t border-slate-100">
+            <div id="image-harvesting-card" className="space-y-4 pt-4 border-t border-slate-100">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <label className="flex items-start gap-2.5 cursor-pointer">
                   <input
@@ -1873,7 +2358,7 @@ export function SimulatorConsole({
                       <strong>Type:</strong> {settings.license_type}
                     </span>
                     <span className="text-[10px] text-slate-500 block leading-tight">
-                      <strong>Expiry:</strong> {settings.license_expiry}
+                      <strong>Expiry:</strong> <LicenseCountdown expiryStr={settings.license_expiry} />
                     </span>
                   </div>
 
@@ -2403,6 +2888,751 @@ export function SimulatorConsole({
                   </p>
                 )}
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Pricing Plans Manager View */}
+        {role === "admin" && activeTab === "plans-admin" && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5 font-sans">
+                  <Coins className="w-4 h-4 text-amber-500" />
+                  WordPress Plugin Plans Manager
+                </h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  Configure live tiers, pricing, active licenses, badges, and display translations instantly on the landing page checkout.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenCreateModal}
+                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Create New Plan
+              </button>
+            </div>
+
+            {/* Plans List Table/Cards */}
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+              {adminPlans.map((plan, index) => {
+                const isFirst = index === 0;
+                const isLast = index === adminPlans.length - 1;
+                return (
+                  <div 
+                    key={plan.id}
+                    className={`p-4 rounded-xl border transition-all flex flex-col justify-between ${
+                      plan.enabled !== false 
+                        ? "bg-slate-50/50 border-slate-200/80 hover:border-slate-300" 
+                        : "bg-slate-50/20 border-slate-200/40 opacity-70"
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h5 className="font-bold text-slate-800 text-sm">{plan.name}</h5>
+                            {plan.badge && (
+                              <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-full uppercase ${
+                                plan.color === "emerald" ? "bg-emerald-100 text-emerald-800" :
+                                plan.color === "purple" ? "bg-purple-100 text-purple-800" :
+                                plan.color === "rose" ? "bg-rose-100 text-rose-800" :
+                                plan.color === "amber" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"
+                              }`}>
+                                {plan.badge}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-400 font-mono mt-0.5">{plan.id} • {plan.duration}</p>
+                        </div>
+                        
+                        <div className="flex items-center gap-1">
+                          {/* Reordering */}
+                          <button
+                            type="button"
+                            disabled={isFirst}
+                            onClick={() => handleReorderPlan(plan.id, "up")}
+                            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-all disabled:opacity-30 cursor-pointer"
+                            title="Move Up"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isLast}
+                            onClick={() => handleReorderPlan(plan.id, "down")}
+                            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-all disabled:opacity-30 cursor-pointer"
+                            title="Move Down"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Info Pills */}
+                      <div className="flex flex-wrap gap-1.5">
+                        <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-sm font-sans">
+                          Price: ${plan.price}
+                        </span>
+                        {plan.nameBn && (
+                          <span className="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-sm">
+                            BN: {plan.nameBn}
+                          </span>
+                        )}
+                        {plan.key && (
+                          <span className="bg-slate-100 text-slate-600 text-[10px] font-mono px-2 py-0.5 rounded-sm">
+                            Key pattern: {plan.key}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Features preview */}
+                      <div className="space-y-1 bg-white p-2.5 rounded-lg border border-slate-150">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Features Included</p>
+                        <ul className="space-y-1">
+                          {Array.isArray(plan.features) ? plan.features.slice(0, 3).map((feat: string, fIdx: number) => (
+                            <li key={fIdx} className="text-[11px] text-slate-600 flex items-center gap-1">
+                              <Check className="w-3 h-3 text-emerald-500 shrink-0" />
+                              <span className="truncate">{feat}</span>
+                            </li>
+                          )) : (
+                            <li className="text-[11px] text-slate-400 italic">No features defined</li>
+                          )}
+                          {Array.isArray(plan.features) && plan.features.length > 3 && (
+                            <li className="text-[9px] text-slate-400 italic pl-4">+{plan.features.length - 3} more...</li>
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {/* Actions bar */}
+                    <div className="border-t border-slate-100 pt-3 mt-4 flex justify-between items-center">
+                      <button
+                        type="button"
+                        onClick={() => handleTogglePlanEnabled(plan.id, plan.enabled !== false)}
+                        className={`text-[10px] font-bold px-2 py-1 rounded transition-all flex items-center gap-1 cursor-pointer ${
+                          plan.enabled !== false 
+                            ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" 
+                            : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                        }`}
+                      >
+                        <Power className="w-3 h-3" />
+                        {plan.enabled !== false ? "Active / Enabled" : "Disabled"}
+                      </button>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(plan)}
+                          className="px-2.5 py-1 text-[11px] bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-800 border border-slate-200 rounded-lg font-bold transition-all flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit2 className="w-3 h-3" />
+                          Edit Plan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePlan(plan.id)}
+                          className="p-1 text-slate-400 hover:text-rose-600 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-150 rounded transition-all cursor-pointer"
+                          title="Delete Plan"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              {adminPlans.length === 0 && (
+                <div className="col-span-full py-12 text-center text-slate-400 text-xs italic bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No pricing plans found. Click Create New Plan to configure one!
+                </div>
+              )}
+            </div>
+
+            {/* Plan CRUD Modal form */}
+            {isPlanModalOpen && (
+              <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto flex flex-col">
+                  <div className="p-5 border-b border-slate-100 flex justify-between items-center">
+                    <h4 className="text-sm font-black text-slate-800">
+                      {editingPlan ? "Modify Existing Plan Parameters" : "Create Dynamic Product Tier"}
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => setIsPlanModalOpen(false)}
+                      className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-full transition-all"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSavePlan} className="p-5 space-y-4 flex-1">
+                    {plansError && (
+                      <div className="p-3 bg-rose-50 border border-rose-100 rounded-lg text-xs font-bold text-rose-700">
+                        {plansError}
+                      </div>
+                    )}
+
+                    {!editingPlan && (
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Blueprint Plan Preset (Dynamic Helper)</label>
+                        <select
+                          value={planPresetType}
+                          onChange={(e) => handlePresetChange(e.target.value)}
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white font-semibold text-slate-700"
+                        >
+                          <option value="custom">✨ Custom (Manually Input Parameters)</option>
+                          <option value="3days">3 Days Free Trial (Blueprint Preset)</option>
+                          <option value="7days">7 Days Free Trial (Blueprint Preset)</option>
+                          <option value="15days">15 Days Premium Trial (Blueprint Preset)</option>
+                          <option value="1month">1 Month Premium Plan (Blueprint Preset)</option>
+                          <option value="3months">3 Months Premium Plan (Blueprint Preset)</option>
+                          <option value="6months">6 Months Premium Plan (Blueprint Preset)</option>
+                          <option value="1year">1 Year Premium Plan (Blueprint Preset)</option>
+                          <option value="3years">3 Years Premium Plan (Blueprint Preset)</option>
+                          <option value="lifetime">Lifetime Elite Agency (Blueprint Preset)</option>
+                        </select>
+                        <p className="text-[10px] text-slate-400 mt-1">
+                          Selecting a preset automatically populates and locks all metadata fields. Only "Custom" allows manual edits.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Plan Identifier ID</label>
+                        <input
+                          type="text"
+                          required
+                          disabled={!!editingPlan || planPresetType !== "custom"}
+                          value={planId}
+                          onChange={(e) => setPlanId(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
+                          placeholder="e.g. 1mon, lifetime"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-slate-50 disabled:bg-slate-100 disabled:text-slate-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price (USD)</label>
+                        <input
+                          type="number"
+                          required
+                          min="0"
+                          disabled={planPresetType !== "custom"}
+                          value={planPrice}
+                          onChange={(e) => setPlanPrice(Number(e.target.value))}
+                          placeholder="e.g. 49"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">English Title</label>
+                        <input
+                          type="text"
+                          required
+                          disabled={planPresetType !== "custom"}
+                          value={planName}
+                          onChange={(e) => setPlanName(e.target.value)}
+                          placeholder="e.g. 1-Month Premium Plan"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Bengali translation</label>
+                        <input
+                          type="text"
+                          required
+                          disabled={planPresetType !== "custom"}
+                          value={planNameBn}
+                          onChange={(e) => setPlanNameBn(e.target.value)}
+                          placeholder="e.g. ১-মাস প্রিমিয়াম প্ল্যান"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Duration text</label>
+                        <input
+                          type="text"
+                          required
+                          disabled={planPresetType !== "custom"}
+                          value={planDuration}
+                          onChange={(e) => setPlanDuration(e.target.value)}
+                          placeholder="e.g. 1 month, lifetime"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Default License Match Key</label>
+                        <input
+                          type="text"
+                          required
+                          disabled={planPresetType !== "custom"}
+                          value={planKey}
+                          onChange={(e) => setPlanKey(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+                          placeholder="e.g. WPMS-1MON-PRO1-1111"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500 font-mono uppercase"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">License Prefix ID</label>
+                        <input
+                          type="text"
+                          required
+                          disabled={planPresetType !== "custom"}
+                          value={planPrefix}
+                          onChange={(e) => setPlanPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                          placeholder="e.g. 1MON, LIFE"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500 font-mono uppercase"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">License Pattern Format</label>
+                        <input
+                          type="text"
+                          required
+                          disabled={planPresetType !== "custom"}
+                          value={planPattern}
+                          onChange={(e) => setPlanPattern(e.target.value)}
+                          placeholder="e.g. WPMS-1MON-XXXX"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500 font-mono uppercase"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Badge label (Optional)</label>
+                        <input
+                          type="text"
+                          disabled={planPresetType !== "custom"}
+                          value={planBadge}
+                          onChange={(e) => setPlanBadge(e.target.value)}
+                          placeholder="e.g. Popular, Best Value"
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Theme visual color</label>
+                        <select
+                          disabled={planPresetType !== "custom"}
+                          value={planColor}
+                          onChange={(e) => setPlanColor(e.target.value)}
+                          className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
+                        >
+                          <option value="blue">Blue (Standard)</option>
+                          <option value="emerald">Emerald (Green)</option>
+                          <option value="purple">Purple (Elite)</option>
+                          <option value="rose">Rose (Red Accent)</option>
+                          <option value="amber">Amber (Gold Badge)</option>
+                          <option value="slate">Slate (Muted Grey)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Features list (One feature per line)</label>
+                      <textarea
+                        rows={4}
+                        required
+                        value={planFeatures}
+                        onChange={(e) => setPlanFeatures(e.target.value)}
+                        placeholder="1 Authorized Site License&#10;Gemini-powered Paraphrasing&#10;Unlimited Instant Rewrites&#10;Automatic Category Mapping"
+                        className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white font-sans whitespace-pre"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2 py-1">
+                      <input
+                        type="checkbox"
+                        id="chk-plan-enabled"
+                        checked={planEnabled}
+                        onChange={(e) => setPlanEnabled(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      />
+                      <label htmlFor="chk-plan-enabled" className="text-xs text-slate-600 select-none cursor-pointer font-bold">
+                        Publish and Enable Plan on Checkout portal
+                      </label>
+                    </div>
+
+                    <div className="pt-4 border-t border-slate-100 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsPlanModalOpen(false)}
+                        className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 transition-all"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSavingPlan}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all disabled:opacity-50 flex items-center gap-1.5"
+                      >
+                        {isSavingPlan && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                        {editingPlan ? "Save Modifications" : "Deploy Product Tier"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* --- ⚙️ CENTRAL CRON MANAGER ADMIN VIEW --- */}
+        {role === "admin" && activeTab === "cron-manager" && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5 font-sans">
+                  <Clock className="w-4 h-4 text-indigo-500" />
+                  Centralized Background Cron Pinger Control
+                </h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  Manage background scheduled jobs and ping cycles for activated license domains. Refreshed dynamically from the cloud database.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadCronSites}
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
+                disabled={isCronSitesLoading}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isCronSitesLoading ? "animate-spin" : ""}`} />
+                Force Synchronize
+              </button>
+            </div>
+
+            {/* Stethoscope health dashboard cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl border border-indigo-100 bg-indigo-50/30 flex items-center gap-3">
+                <div className="p-2.5 bg-indigo-100 rounded-lg text-indigo-600">
+                  <Globe className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Total Registered Sites</div>
+                  <div className="text-xl font-black text-slate-800 font-mono mt-0.5">{cronSites.length}</div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-emerald-100 bg-emerald-50/30 flex items-center gap-3">
+                <div className="p-2.5 bg-emerald-100 rounded-lg text-emerald-600">
+                  <Activity className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Active Scheduled Pings</div>
+                  <div className="text-xl font-black text-slate-800 font-mono mt-0.5">
+                    {cronSites.filter(s => s.active).length}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-xl border border-amber-100 bg-amber-50/30 flex items-center gap-3">
+                <div className="p-2.5 bg-amber-100 rounded-lg text-amber-600">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wide">Central Success Rate</div>
+                  <div className="text-xl font-black text-slate-800 font-mono mt-0.5">
+                    {cronSites.length > 0 
+                      ? Math.round((cronSites.filter(s => s.active && s.last_success).length / Math.max(1, cronSites.filter(s => s.active).length)) * 100) 
+                      : 100}%
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Filter controls */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="flex-1 relative">
+                <input
+                  type="text"
+                  placeholder="Filter by Domain, License Key..."
+                  value={cronSitesSearch}
+                  onChange={(e) => setCronSitesSearch(e.target.value)}
+                  className="w-full text-xs pl-3 pr-8 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white"
+                />
+              </div>
+              <select
+                value={cronSitesFilter}
+                onChange={(e) => setCronSitesFilter(e.target.value)}
+                className="text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white font-semibold text-slate-600 min-w-[140px]"
+              >
+                <option value="all">🌐 All Statuses</option>
+                <option value="active">🟢 Active Pings Only</option>
+                <option value="inactive">🔴 Paused / Expired</option>
+              </select>
+            </div>
+
+            {/* Pinger URL Callout */}
+            <div className="p-3 bg-slate-900 text-slate-300 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border border-slate-800">
+              <div className="space-y-1">
+                <span className="font-bold text-white flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5 text-blue-400" />
+                  Central Server Cron Exec Endpoint:
+                </span>
+                <p className="text-[11px] text-slate-400">
+                  Configure your server's system crontab (cPanel / curl pinger) to request this target to trigger automatic batches:
+                </p>
+              </div>
+              <div className="bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800 font-mono text-[10px] text-emerald-400 break-all select-all select-none">
+                GET /api/cron/targets?key=ziarul_jeehad_pinger_key_993
+              </div>
+            </div>
+
+            {/* Data Table */}
+            <div className="flex-1 overflow-x-auto border border-slate-100 rounded-xl">
+              {isCronSitesLoading ? (
+                <div className="py-20 text-center flex flex-col items-center justify-center gap-2">
+                  <RefreshCw className="w-8 h-8 text-indigo-500 animate-spin" />
+                  <p className="text-xs text-slate-500 font-bold">Querying server-side registry...</p>
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-150 text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                      <th className="p-3.5">Website / Domain</th>
+                      <th className="p-3.5">Active License Key</th>
+                      <th className="p-3.5 text-center">Auto-Ping</th>
+                      <th className="p-3.5">Server Health</th>
+                      <th className="p-3.5">Versions</th>
+                      <th className="p-3.5">Last Logged Connection</th>
+                      <th className="p-3.5 text-center">Diagnostic Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {cronSites
+                      .filter(s => {
+                        const searchLower = cronSitesSearch.toLowerCase();
+                        const matchesSearch = s.domain.toLowerCase().includes(searchLower) || s.license_key.toLowerCase().includes(searchLower);
+                        const matchesFilter = cronSitesFilter === "all" 
+                          || (cronSitesFilter === "active" && s.active) 
+                          || (cronSitesFilter === "inactive" && !s.active);
+                        return matchesSearch && matchesFilter;
+                      })
+                      .map((site) => {
+                        const isExpired = site.status === "expired" || site.status === "inactive";
+                        return (
+                          <tr key={site.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="p-3.5">
+                              <div className="flex flex-col">
+                                <a 
+                                  href={site.website_url} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer" 
+                                  className="font-bold text-slate-700 hover:text-blue-600 transition-all flex items-center gap-1"
+                                >
+                                  <Globe className="w-3.5 h-3.5 text-slate-400" />
+                                  {site.domain}
+                                </a>
+                                <span className="text-[10px] text-slate-400">ID: {site.id}</span>
+                              </div>
+                            </td>
+                            <td className="p-3.5">
+                              <div className="flex items-center gap-1.5 font-mono">
+                                <KeyRound className="w-3.5 h-3.5 text-amber-500" />
+                                <span className="font-bold text-slate-600">{site.license_key}</span>
+                              </div>
+                            </td>
+                            <td className="p-3.5 text-center">
+                              <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                site.active 
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200" 
+                                  : "bg-rose-50 text-rose-700 border border-rose-200"
+                              }`}>
+                                {site.active ? "🟢 Enabled" : "🔴 Disabled"}
+                              </span>
+                            </td>
+                            <td className="p-3.5">
+                              <div className="flex items-center gap-1.5">
+                                <div className={`w-2 h-2 rounded-full ${
+                                  isExpired ? "bg-rose-500" : (site.active ? "bg-emerald-500 animate-pulse" : "bg-slate-400")
+                                }`} />
+                                <span className="font-bold capitalize text-slate-700">{site.status || (site.active ? "active" : "inactive")}</span>
+                              </div>
+                            </td>
+                            <td className="p-3.5">
+                              <span className="font-mono text-[10px] text-slate-500">
+                                v{site.plugin_version || "1.2.0"} (WP {site.wp_version || "6.5"})
+                              </span>
+                            </td>
+                            <td className="p-3.5">
+                              <div className="flex flex-col">
+                                <span className="font-semibold text-slate-600">
+                                  {site.last_ping ? new Date(site.last_ping).toLocaleTimeString() : "Never"}
+                                </span>
+                                <span className="text-[9px] text-slate-400">
+                                  Success: {site.last_success ? new Date(site.last_success).toLocaleDateString() : "Never"}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="p-3.5">
+                              <div className="flex justify-center items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => retryCronSite(site.id)}
+                                  disabled={!site.active}
+                                  className="px-2 py-1 text-[10px] bg-slate-50 hover:bg-slate-100 disabled:opacity-40 text-slate-700 hover:text-slate-900 border border-slate-200 rounded font-bold transition-all flex items-center gap-1 cursor-pointer"
+                                  title="Test Diagnostic Trigger on WP"
+                                >
+                                  <Play className="w-2.5 h-2.5 text-indigo-500" />
+                                  Ping
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleCronSite(site.id)}
+                                  className={`px-2 py-1 text-[10px] text-white border rounded font-bold transition-all flex items-center gap-1 cursor-pointer ${
+                                    site.active 
+                                      ? "bg-amber-600 hover:bg-amber-700 border-amber-600" 
+                                      : "bg-emerald-600 hover:bg-emerald-700 border-emerald-600"
+                                  }`}
+                                  title={site.active ? "Deactivate Pinger" : "Re-activate Pinger"}
+                                >
+                                  <Power className="w-2.5 h-2.5" />
+                                  {site.active ? "Pause" : "Resume"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteCronSite(site.id)}
+                                  className="p-1 text-slate-400 hover:text-rose-600 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-150 rounded transition-all cursor-pointer"
+                                  title="Remove Website Permanently"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    {cronSites.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="py-12 text-center text-slate-400 text-xs italic bg-slate-50 rounded-b-xl border-dashed">
+                          No websites currently registered. The plugin automatically connects here on activation!
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* --- 📝 PERSISTENT AUDIT TRAIL LOGS VIEW --- */}
+        {role === "admin" && activeTab === "audit-logs" && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5 font-sans">
+                  <FileText className="w-4 h-4 text-slate-500" />
+                  WP NewsMaster Security Audit Trail
+                </h4>
+                <p className="text-xs text-slate-500 mt-1">
+                  Chronological log of payments, license triggers, domain migrations, and diagnostic events. Built with absolute integrity.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadAuditLogs}
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer"
+                disabled={isAuditLogsLoading}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isAuditLogsLoading ? "animate-spin" : ""}`} />
+                Refresh Logs
+              </button>
+            </div>
+
+            {/* Event Filter Select */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <select
+                value={auditLogsFilter}
+                onChange={(e) => setAuditLogsFilter(e.target.value)}
+                className="text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white font-semibold text-slate-600 w-full sm:max-w-xs"
+              >
+                <option value="all">📝 All Audit Events</option>
+                <option value="License Activated">🔑 License Activations Only</option>
+                <option value="License Deactivated">🔒 License Deactivations Only</option>
+                <option value="Website Registered">🌐 Website Registrations Only</option>
+                <option value="Website Removed">🗑️ Website Removals Only</option>
+                <option value="Cron Registered">⚡ Cron Scheduling Only</option>
+                <option value="Cron Disabled">⏸️ Cron Pauses Only</option>
+                <option value="Cron Success">✅ Cron Success Triggers</option>
+              </select>
+            </div>
+
+            {/* Audit Logs Table List */}
+            <div className="flex-1 overflow-x-auto border border-slate-100 rounded-xl">
+              {isAuditLogsLoading ? (
+                <div className="py-20 text-center flex flex-col items-center justify-center gap-2">
+                  <RefreshCw className="w-8 h-8 text-slate-400 animate-spin" />
+                  <p className="text-xs text-slate-500 font-bold">Loading security ledger...</p>
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-150 text-[10px] font-black text-slate-400 uppercase tracking-wider">
+                      <th className="p-3.5">Log Event</th>
+                      <th className="p-3.5">Audit Log Severity</th>
+                      <th className="p-3.5">Details Summary</th>
+                      <th className="p-3.5">Timestamp (UTC)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {auditLogs
+                      .filter(log => {
+                        if (auditLogsFilter === "all") return true;
+                        return log.event === auditLogsFilter;
+                      })
+                      .map((log) => {
+                        const isSuccess = ["License Activated", "Website Registered", "Cron Registered", "Cron Success"].includes(log.event);
+                        const isFailure = ["License Deactivated", "Website Removed", "Cron Disabled"].includes(log.event);
+                        return (
+                          <tr key={log.id} className="hover:bg-slate-50 transition-colors">
+                            <td className="p-3.5 font-bold text-slate-700">
+                              <span className="flex items-center gap-1.5">
+                                <span className={`w-2 h-2 rounded-full ${
+                                  isSuccess ? "bg-emerald-500" : (isFailure ? "bg-rose-500" : "bg-blue-500")
+                                }`} />
+                                {log.event}
+                              </span>
+                            </td>
+                            <td className="p-3.5">
+                              <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold ${
+                                isSuccess 
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-100" 
+                                  : (isFailure ? "bg-rose-50 text-rose-700 border border-rose-100" : "bg-blue-50 text-blue-700 border border-blue-100")
+                              }`}>
+                                {isSuccess ? "SUCCESS / INFO" : (isFailure ? "REVOKED / WARN" : "INFO")}
+                              </span>
+                            </td>
+                            <td className="p-3.5 text-slate-600 font-sans tracking-tight">
+                              {log.details}
+                            </td>
+                            <td className="p-3.5 text-slate-400 font-mono text-[10px]">
+                              {new Date(log.timestamp).toLocaleString("en-US", { timeZone: "UTC" })} UTC
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    {auditLogs.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="py-12 text-center text-slate-400 text-xs italic bg-slate-50 rounded-b-xl border-dashed">
+                          No audit trail events recorded in system ledger.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
         )}

@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 import { PaymentsDatabase } from "./payments-db.js";
 
 export interface PiprapayInitParams {
@@ -47,16 +49,25 @@ export class PiprapayService {
       return result;
     };
 
-    // Block 1 should indicate the plan type for validation
     let block1 = "MON1";
-    if (tier === "lifetime" || tier === "Agency") {
-      block1 = "LIFE";
-    } else if (tier === "1yer" || tier === "Pro") {
-      block1 = "1YER";
-    } else if (tier === "3mon" || tier === "6mon") {
-      block1 = "3MON";
-    } else if (tier === "7day") {
-      block1 = "7DAY";
+    try {
+      const plansPath = path.join(process.cwd(), "data", "plans.json");
+      if (fs.existsSync(plansPath)) {
+        const plans = JSON.parse(fs.readFileSync(plansPath, "utf-8"));
+        const matched = plans.find((p: any) => p.id === tier || p.name === tier);
+        if (matched && matched.prefix) {
+          block1 = matched.prefix.toUpperCase();
+        } else {
+          // Fallback parsing
+          if (tier === "lifetime" || tier === "Agency") block1 = "LIFE";
+          else if (tier === "1yer" || tier === "Pro") block1 = "1YER";
+          else if (tier === "3mon" || tier === "6mon") block1 = "3MON";
+          else if (tier === "3day") block1 = "3DAY";
+          else if (tier === "7day") block1 = "7DAY";
+        }
+      }
+    } catch (e) {
+      console.error("Failed to read plans in generateLicenseKey:", e);
     }
 
     const block2 = getRandomBlock(4);
