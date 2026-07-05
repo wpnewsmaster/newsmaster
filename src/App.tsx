@@ -5,12 +5,12 @@
 
 import React, { useState, useEffect } from "react";
 import { FileExplorer } from "./components/FileExplorer";
-import { SimulatorConsole } from "./components/SimulatorConsole";
+import { DashboardConsole } from "./components/DashboardConsole";
 import { PublishedPosts } from "./components/PublishedPosts";
 import { LandingPage } from "./components/LandingPage";
 import { AboutPage } from "./components/AboutPage";
 import { ContactPage } from "./components/ContactPage";
-import { SandboxLogin } from "./components/SandboxLogin";
+import { WorkspaceLogin } from "./components/WorkspaceLogin";
 import { UserGuidePage } from "./components/UserGuidePage";
 import { Footer } from "./components/Footer";
 import { wordpressPluginFiles } from "./plugin-files";
@@ -97,18 +97,117 @@ interface FeedItem {
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState<"home" | "about" | "contact" | "sandbox" | "guide">("home");
+  const [activePage, setActivePage] = useState<"home" | "about" | "contact" | "workspace" | "guide">("home");
+  const [externalDocId, setExternalDocId] = useState<string | null>(null);
+
+  const navigate = (path: string) => {
+    window.history.pushState(null, "", path);
+    handleRouteForPath(path);
+  };
+
+  const handleRouteForPath = (path: string) => {
+    const cleanPath = path.split("#")[0].split("?")[0];
+    
+    if (cleanPath === "/about") {
+      setActivePage("about");
+      setExternalDocId(null);
+      document.title = "About Us - WP NewsMaster";
+    } else if (cleanPath === "/contact") {
+      setActivePage("contact");
+      setExternalDocId(null);
+      document.title = "Contact Support - WP NewsMaster";
+    } else if (cleanPath === "/user-guide" || cleanPath === "/guide") {
+      setActivePage("guide");
+      setExternalDocId(null);
+      document.title = "Complete User Guide - WP NewsMaster";
+    } else if (cleanPath === "/workspace" || cleanPath === "/simulator") {
+      setActivePage("workspace");
+      setExternalDocId(null);
+      document.title = "Interactive Platform - WP NewsMaster";
+    } else if (cleanPath === "/privacy") {
+      setActivePage("home");
+      setExternalDocId("privacy");
+      document.title = "Privacy Policy - WP NewsMaster";
+      setTimeout(() => {
+        const el = document.getElementById("global-saas-footer");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 150);
+    } else if (cleanPath === "/terms") {
+      setActivePage("home");
+      setExternalDocId("terms");
+      document.title = "Terms of Service - WP NewsMaster";
+      setTimeout(() => {
+        const el = document.getElementById("global-saas-footer");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 150);
+    } else if (cleanPath === "/refund") {
+      setActivePage("home");
+      setExternalDocId("refund");
+      document.title = "7-Day Money-Back Guarantee Policy - WP NewsMaster";
+      setTimeout(() => {
+        const el = document.getElementById("global-saas-footer");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 150);
+    } else if (cleanPath === "/eula") {
+      setActivePage("home");
+      setExternalDocId("license");
+      document.title = "End User License Agreement (EULA) - WP NewsMaster";
+      setTimeout(() => {
+        const el = document.getElementById("global-saas-footer");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 150);
+    } else if (cleanPath === "/pricing") {
+      setActivePage("home");
+      setExternalDocId(null);
+      document.title = "Pricing Packages - WP NewsMaster";
+      setTimeout(() => {
+        const el = document.getElementById("pricing-plans-section");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 150);
+    } else if (cleanPath === "/faq") {
+      setActivePage("home");
+      setExternalDocId(null);
+      document.title = "Frequently Asked Questions - WP NewsMaster";
+      setTimeout(() => {
+        const el = document.getElementById("faq-section");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }, 150);
+    } else if (cleanPath === "/setup-wizard") {
+      setActivePage("workspace");
+      setExternalDocId(null);
+      setActiveTab("simulator");
+      document.title = "Setup Wizard - WP NewsMaster Cloud Workspace";
+    } else {
+      setActivePage("home");
+      setExternalDocId(null);
+      document.title = "WP NewsMaster - Advanced AI WordPress Auto Publisher";
+    }
+  };
+
+  useEffect(() => {
+    handleRouteForPath(window.location.pathname);
+
+    const handlePopState = () => {
+      handleRouteForPath(window.location.pathname);
+    };
+
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
+  }, []);
+
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [language, setLanguage] = useState<"en" | "bn">("en");
   const [licensePresetKey, setLicensePresetKey] = useState<string>("");
-  const [isSandboxUnlocked, setIsSandboxUnlocked] = useState<boolean>(() => {
-    return localStorage.getItem("isSandboxUnlocked") === "true";
+  const [isWorkspaceUnlocked, setIsWorkspaceUnlocked] = useState<boolean>(() => {
+    return localStorage.getItem("isWorkspaceUnlocked") === "true";
   });
-  const [sandboxRole, setSandboxRole] = useState<"admin" | "guest">(() => {
-    return (localStorage.getItem("sandboxRole") as "admin" | "guest") || "guest";
+  const [workspaceRole, setWorkspaceRole] = useState<"admin" | "guest">(() => {
+    return (localStorage.getItem("workspaceRole") as "admin" | "guest") || "guest";
   });
-  const [sandboxToken, setSandboxToken] = useState<string>(() => {
-    return localStorage.getItem("sandboxToken") || "";
+  const [workspaceToken, setWorkspaceToken] = useState<string>(() => {
+    return localStorage.getItem("workspaceToken") || "";
   });
   const [activeTab, setActiveTab] = useState<"simulator" | "posts" | "code">("simulator");
   const [settings, setSettings] = useState<SimulatedSettings | null>(null);
@@ -120,14 +219,14 @@ export default function App() {
   const [isClientOnlyMode, setIsClientOnlyMode] = useState<boolean>(false);
   const [smartAiState, setSmartAiState] = useState<any>(null);
 
-  // Secure proxy fetch that appends sandbox tokens for server-side authorization
-  const sandboxFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const role = localStorage.getItem("sandboxRole") || sandboxRole || "guest";
-    const token = localStorage.getItem("sandboxToken") || sandboxToken || "";
+  // Secure proxy fetch that appends workspace tokens for server-side authorization
+  const workspaceFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const role = localStorage.getItem("workspaceRole") || workspaceRole || "guest";
+    const token = localStorage.getItem("workspaceToken") || workspaceToken || "";
     
     const headers = new Headers(init?.headers);
-    headers.set("x-sandbox-role", role);
-    headers.set("x-sandbox-token", token);
+    headers.set("x-workspace-role", role);
+    headers.set("x-workspace-token", token);
     
     const targetUrl = typeof input === "string" ? getApiUrl(input) : input;
     
@@ -139,7 +238,7 @@ export default function App() {
 
   const loadSmartAiStatus = async () => {
     try {
-      const res = await sandboxFetch("/api/simulator/ai-status");
+      const res = await workspaceFetch("/api/simulator/ai-status");
       const data = await safeJson(res);
       setSmartAiState(data.state);
     } catch (err) {
@@ -191,7 +290,7 @@ export default function App() {
         xml_sitemap: "yes",
         license_key: "",
         license_status: "inactive",
-        license_type: "7-Day Trial License",
+        license_type: "3-Day Trial License",
         license_email: "",
         license_expiry: "",
         plugin_version: "1.0.4",
@@ -253,7 +352,7 @@ export default function App() {
   // Sync simulator state on load
   const loadSimulatorStatus = async () => {
     try {
-      const response = await sandboxFetch("/api/simulator/status");
+      const response = await workspaceFetch("/api/simulator/status");
       const data = await safeJson(response);
       setSettings(data.settings);
       setPosts(data.posts);
@@ -321,7 +420,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/settings", {
+      const response = await workspaceFetch("/api/simulator/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newSettings),
@@ -343,7 +442,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/clear-logs", { method: "POST" });
+      const response = await workspaceFetch("/api/simulator/clear-logs", { method: "POST" });
       const data = await safeJson(response);
       setLogs(data.logs);
     } catch (err) {
@@ -360,7 +459,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/clear-posts", { method: "POST" });
+      const response = await workspaceFetch("/api/simulator/clear-posts", { method: "POST" });
       const data = await safeJson(response);
       setPosts(data.posts);
     } catch (err) {
@@ -475,7 +574,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/fetch-feeds");
+      const response = await workspaceFetch("/api/simulator/fetch-feeds");
       const data = await safeJson(response);
       await loadSimulatorStatus();
       return data.items || [];
@@ -562,7 +661,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/process-article", {
+      const response = await workspaceFetch("/api/simulator/process-article", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(item),
@@ -602,7 +701,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/trigger-cron", { method: "POST" });
+      const response = await workspaceFetch("/api/simulator/trigger-cron", { method: "POST" });
       if (response.ok) {
         await loadSimulatorStatus();
       }
@@ -625,7 +724,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/update-post", {
+      const response = await workspaceFetch("/api/simulator/update-post", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedPost),
@@ -655,7 +754,7 @@ export default function App() {
         setLicensePresetKey(key);
       }
     }
-    setActivePage("sandbox");
+    setActivePage("workspace");
     setActiveTab("simulator");
   };
 
@@ -679,7 +778,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/activate-license", {
+      const response = await workspaceFetch("/api/simulator/activate-license", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ license_key: licenseKey, license_email: licenseEmail }),
@@ -704,7 +803,7 @@ export default function App() {
         ...settings,
         license_key: "",
         license_status: "inactive",
-        license_type: "7-Day Trial License",
+        license_type: "3-Day Trial License",
         license_email: "",
         license_expiry: "",
       };
@@ -715,7 +814,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/deactivate-license", {
+      const response = await workspaceFetch("/api/simulator/deactivate-license", {
         method: "POST"
       });
       const data = await safeJson(response);
@@ -742,7 +841,7 @@ export default function App() {
     }
 
     try {
-      const response = await sandboxFetch("/api/simulator/update-plugin-version", {
+      const response = await workspaceFetch("/api/simulator/update-plugin-version", {
         method: "POST"
       });
       const data = await safeJson(response);
@@ -884,7 +983,7 @@ How to Activate:
    - Faster background auto-publishing schedules (Every 5/15/30 Minutes)
 
 Need Help?
-Visit our Live Simulator acting as your secure update server for guides 
+Visit our Licensing Server acting as your secure update server for guides 
 and instructions.
 
 Happy Publishing!`;
@@ -916,7 +1015,7 @@ Happy Publishing!`;
             
             {/* Logo */}
             <div 
-              onClick={() => setActivePage("home")}
+              onClick={() => navigate("/")}
               className="flex items-center gap-2 cursor-pointer hover:opacity-90 select-none group transition-all"
             >
               <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center shadow-md shadow-blue-500/10 group-hover:scale-105 transition-all">
@@ -935,7 +1034,7 @@ Happy Publishing!`;
             {/* Header Navigation Tab Buttons */}
             <div className="hidden md:flex items-center space-x-2 bg-slate-100/90 border border-slate-200/60 p-1.5 rounded-2xl shadow-inner">
               <button
-                onClick={() => setActivePage("home")}
+                onClick={() => navigate("/")}
                 className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 cursor-pointer ${
                   activePage === "home"
                     ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
@@ -945,7 +1044,7 @@ Happy Publishing!`;
                 Home
               </button>
               <button
-                onClick={() => setActivePage("about")}
+                onClick={() => navigate("/about")}
                 className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 cursor-pointer ${
                   activePage === "about"
                     ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
@@ -955,7 +1054,7 @@ Happy Publishing!`;
                 About
               </button>
               <button
-                onClick={() => setActivePage("contact")}
+                onClick={() => navigate("/contact")}
                 className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 cursor-pointer ${
                   activePage === "contact"
                     ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
@@ -965,7 +1064,7 @@ Happy Publishing!`;
                 Contact
               </button>
               <button
-                onClick={() => setActivePage("guide")}
+                onClick={() => navigate("/user-guide")}
                 className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${
                   activePage === "guide"
                     ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
@@ -977,14 +1076,14 @@ Happy Publishing!`;
                 <span>User Guide</span>
               </button>
               <button
-                onClick={() => setActivePage("sandbox")}
+                onClick={() => navigate("/workspace")}
                 className={`px-5 py-2.5 text-sm sm:text-[15px] font-black rounded-xl tracking-wide transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${
-                  activePage === "sandbox"
+                  activePage === "workspace"
                     ? "bg-white text-blue-700 shadow-md shadow-slate-200/50 scale-102"
                     : "text-slate-700 hover:text-slate-900 hover:bg-slate-50"
                 }`}
               >
-                <span>Interactive Sandbox</span>
+                <span>Interactive Platform</span>
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
@@ -1040,7 +1139,7 @@ Happy Publishing!`;
             {/* Mobile Navigation Links */}
             <div className="space-y-1 pb-2 border-b border-slate-100">
               <button
-                onClick={() => { setActivePage("home"); setIsMobileMenuOpen(false); }}
+                onClick={() => { navigate("/"); setIsMobileMenuOpen(false); }}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
                   activePage === "home" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
                 }`}
@@ -1048,7 +1147,7 @@ Happy Publishing!`;
                 Home
               </button>
               <button
-                onClick={() => { setActivePage("about"); setIsMobileMenuOpen(false); }}
+                onClick={() => { navigate("/about"); setIsMobileMenuOpen(false); }}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
                   activePage === "about" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
                 }`}
@@ -1056,7 +1155,7 @@ Happy Publishing!`;
                 About
               </button>
               <button
-                onClick={() => { setActivePage("contact"); setIsMobileMenuOpen(false); }}
+                onClick={() => { navigate("/contact"); setIsMobileMenuOpen(false); }}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
                   activePage === "contact" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
                 }`}
@@ -1064,7 +1163,7 @@ Happy Publishing!`;
                 Contact
               </button>
               <button
-                onClick={() => { setActivePage("guide"); setIsMobileMenuOpen(false); }}
+                onClick={() => { navigate("/user-guide"); setIsMobileMenuOpen(false); }}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all ${
                   activePage === "guide" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
                 }`}
@@ -1072,12 +1171,12 @@ Happy Publishing!`;
                 User Guide
               </button>
               <button
-                onClick={() => { setActivePage("sandbox"); setIsMobileMenuOpen(false); }}
+                onClick={() => { navigate("/workspace"); setIsMobileMenuOpen(false); }}
                 className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all flex items-center justify-between ${
-                  activePage === "sandbox" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
+                  activePage === "workspace" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
                 }`}
               >
-                <span>Interactive Sandbox</span>
+                <span>Interactive Platform</span>
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
@@ -1144,23 +1243,23 @@ Happy Publishing!`;
             >
               <UserGuidePage language={language} />
             </motion.div>
-          ) : !isSandboxUnlocked ? (
+          ) : !isWorkspaceUnlocked ? (
             <motion.div
-              key="sandbox-login-view"
+              key="workspace-login-view"
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15 }}
             >
-              <SandboxLogin 
+              <WorkspaceLogin 
                 language={language} 
                 onUnlock={async (role, token) => {
-                  localStorage.setItem("isSandboxUnlocked", "true");
-                  localStorage.setItem("sandboxRole", role);
-                  localStorage.setItem("sandboxToken", token);
-                  setSandboxRole(role);
-                  setSandboxToken(token);
-                  setIsSandboxUnlocked(true);
+                  localStorage.setItem("isWorkspaceUnlocked", "true");
+                  localStorage.setItem("workspaceRole", role);
+                  localStorage.setItem("workspaceToken", token);
+                  setWorkspaceRole(role);
+                  setWorkspaceToken(token);
+                  setIsWorkspaceUnlocked(true);
                   if (role === "guest") {
                     await handleActivateLicense("WPMS-3DAY-PRO1-3333", "guest-test@newsauto.com");
                   }
@@ -1169,7 +1268,7 @@ Happy Publishing!`;
             </motion.div>
           ) : (
             <motion.div
-              key="sandbox-view"
+              key="workspace-view"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -1192,7 +1291,7 @@ Happy Publishing!`;
                         <span className="text-[9px] text-blue-600 font-bold bg-blue-50 px-1.5 py-0.5 rounded tracking-wide">
                           WP DEV KIT
                         </span>
-                        {sandboxRole === "admin" ? (
+                        {workspaceRole === "admin" ? (
                           <span className="text-[9px] text-emerald-700 font-extrabold bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100 tracking-wider">
                             ADMIN
                           </span>
@@ -1218,7 +1317,7 @@ Happy Publishing!`;
                     id="tab-simulator-btn"
                   >
                     <Sliders className="w-4 h-4 mr-3 opacity-80 shrink-0" />
-                    Dashboard Simulator
+                    Plugin Dashboard
                   </button>
 
                   <button
@@ -1266,7 +1365,7 @@ Happy Publishing!`;
                 {/* Top Header */}
                 <header className="h-16 bg-white border-b border-slate-200 px-6 md:px-8 flex items-center justify-between shrink-0">
                   <div className="flex items-center space-x-3 text-xs md:text-sm">
-                    <span className="font-medium text-slate-500">Sandbox Status</span>
+                    <span className="font-medium text-slate-500">Platform Status</span>
                     <span className="text-slate-300">/</span>
                     <span className="font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
@@ -1285,21 +1384,21 @@ Happy Publishing!`;
                       <span>Gemini {isKeyConfigured ? "Connected" : "No Key Active"}</span>
                     </div>
 
-                    {/* Lock Sandbox Button */}
+                    {/* Lock Session Button */}
                     <button
                       onClick={() => {
-                        localStorage.removeItem("isSandboxUnlocked");
-                        localStorage.removeItem("sandboxRole");
-                        localStorage.removeItem("sandboxToken");
-                        setSandboxRole("guest");
-                        setSandboxToken("");
-                        setIsSandboxUnlocked(false);
+                        localStorage.removeItem("isWorkspaceUnlocked");
+                        localStorage.removeItem("workspaceRole");
+                        localStorage.removeItem("workspaceToken");
+                        setWorkspaceRole("guest");
+                        setWorkspaceToken("");
+                        setIsWorkspaceUnlocked(false);
                       }}
                       className="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-md shadow-xs flex items-center gap-1.5 transition-all cursor-pointer mr-1"
                       title="Lock developer workspace"
                     >
                       <Lock className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Lock Sandbox</span>
+                      <span className="hidden sm:inline">Lock Session</span>
                     </button>
 
                     {/* Main ZIP Download */}
@@ -1321,10 +1420,10 @@ Happy Publishing!`;
                   <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-5">
                     <div>
                       <span className="text-[10px] font-bold text-blue-600 uppercase tracking-widest block mb-1">
-                        Development Sandbox
+                        Development Cloud Workspace
                       </span>
                       <h2 className="text-2xl font-bold text-slate-950 tracking-tight">
-                        WordPress Plugin Live Simulator
+                        WordPress Plugin Licensing Server
                       </h2>
                       <p className="text-xs text-slate-500 leading-relaxed max-w-3xl mt-0.5">
                         Configure your parameters, fetch live news RSS channels, auto-translate via Gemini 3.5 Flash, and export clean PHP code packages instantly.
@@ -1411,7 +1510,7 @@ Happy Publishing!`;
                         className="focus:outline-none"
                       >
                         {activeTab === "simulator" && settings && (
-                          <SimulatorConsole
+                          <DashboardConsole
                             settings={settings}
                             logs={logs}
                             onUpdateSettings={handleUpdateSettings}
@@ -1428,7 +1527,7 @@ Happy Publishing!`;
                             onClearPresetKey={() => setLicensePresetKey("")}
                             onNavigatePage={setActivePage}
                             language={language}
-                            role={sandboxRole}
+                            role={workspaceRole}
                             isClientOnlyMode={isClientOnlyMode}
                             smartAiState={smartAiState}
                             onReloadSmartAi={loadSmartAiStatus}
@@ -1438,13 +1537,13 @@ Happy Publishing!`;
                         {activeTab === "posts" && (
                           <PublishedPosts
                             posts={posts}
-                            onClear={sandboxRole === "admin" ? handleClearPosts : undefined}
+                            onClear={workspaceRole === "admin" ? handleClearPosts : undefined}
                             onUpdatePost={handleUpdatePost}
                           />
                         )}
 
                         {activeTab === "code" && (
-                          sandboxRole === "admin" ? (
+                          workspaceRole === "admin" ? (
                             <FileExplorer />
                           ) : (
                             <div className="bg-white border border-slate-200 rounded-3xl p-8 max-w-2xl mx-auto text-center space-y-6 shadow-md mt-4">
@@ -1465,7 +1564,7 @@ Happy Publishing!`;
                                   How to unlock?
                                 </span>
                                 <p className="text-xs text-slate-600 leading-relaxed">
-                                  Click the <strong>Lock Sandbox</strong> button at the top right of this page, and log in with the authorized administrator credentials to view and inspect raw plugin files.
+                                  Click the <strong>Lock Session</strong> button at the top right of this page, and log in with the authorized administrator credentials to view and inspect raw plugin files.
                                 </p>
                               </div>
                             </div>
@@ -1500,8 +1599,28 @@ Happy Publishing!`;
       </div>
 
       {/* Global SaaS Footer */}
-      {activePage !== "sandbox" && (
-        <Footer language={language} onNavigatePage={setActivePage} />
+      {activePage !== "workspace" && (
+        <Footer 
+          language={language} 
+          onNavigatePage={(page) => {
+            const pageToPathMap = {
+              home: "/",
+              about: "/about",
+              contact: "/contact",
+              guide: "/user-guide",
+              workspace: "/workspace"
+            };
+            navigate(pageToPathMap[page]);
+          }} 
+          externalDocId={externalDocId}
+          onSelectDoc={(docId) => {
+            if (docId) {
+              navigate(`/${docId === "license" ? "eula" : docId}`);
+            } else {
+              navigate("/");
+            }
+          }}
+        />
       )}
 
       {/* Floating WhatsApp Support Button */}
@@ -1521,7 +1640,7 @@ Happy Publishing!`;
         
         {/* Label on Hover */}
         <span className="absolute right-14 bg-slate-900 text-white text-[10px] font-bold py-1 px-2.5 rounded-lg whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none -translate-x-2 group-hover:translate-x-0">
-          WhatsApp Support (+8801600294494)
+          WhatsApp Support (+8801631142394)
         </span>
       </a>
 

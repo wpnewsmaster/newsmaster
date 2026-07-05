@@ -49,7 +49,7 @@ export class PiprapayService {
       return result;
     };
 
-    let block1 = "MON1";
+    let block1 = "PRO1"; // Default fallback
     try {
       const plansPath = path.join(process.cwd(), "data", "plans.json");
       if (fs.existsSync(plansPath)) {
@@ -58,13 +58,24 @@ export class PiprapayService {
         if (matched && matched.prefix) {
           block1 = matched.prefix.toUpperCase();
         } else {
-          // Fallback parsing
-          if (tier === "lifetime" || tier === "Agency") block1 = "LIFE";
-          else if (tier === "1yer" || tier === "Pro") block1 = "1YER";
-          else if (tier === "3mon" || tier === "6mon") block1 = "3MON";
-          else if (tier === "3day") block1 = "3DAY";
-          else if (tier === "7day") block1 = "7DAY";
+          // Fallback parsing based on common plan IDs
+          if (tier.includes("lifetime") || tier.toLowerCase().includes("agency")) block1 = "LIFE";
+          else if (tier.includes("1yer") || tier.includes("pro")) block1 = "1YER";
+          else if (tier.includes("6mon")) block1 = "6MON";
+          else if (tier.includes("3mon")) block1 = "3MON";
+          else if (tier.includes("1mon")) block1 = "1MON";
+          else if (tier.includes("3day")) block1 = "3DAY";
+          else if (tier.includes("7day")) block1 = "7DAY";
         }
+      } else {
+         // Fallback parsing if plans.json missing
+          if (tier.includes("lifetime") || tier.toLowerCase().includes("agency")) block1 = "LIFE";
+          else if (tier.includes("1yer") || tier.includes("pro")) block1 = "1YER";
+          else if (tier.includes("6mon")) block1 = "6MON";
+          else if (tier.includes("3mon")) block1 = "3MON";
+          else if (tier.includes("1mon")) block1 = "1MON";
+          else if (tier.includes("3day")) block1 = "3DAY";
+          else if (tier.includes("7day")) block1 = "7DAY";
       }
     } catch (e) {
       console.error("Failed to read plans in generateLicenseKey:", e);
@@ -124,7 +135,6 @@ export class PiprapayService {
       cleanEmail = "buyer@alitechglobal.com";
     }
 
-    console.log(`[PipraPay] Initiating real payment for Order ${params.orderId} at ${endpoint}`);
 
     const payload = {
       amount: params.amount,
@@ -139,7 +149,6 @@ export class PiprapayService {
     };
 
     // Mandatory logging of the complete outgoing JSON payload before dispatching
-    console.log("[PipraPay] Outgoing JSON body:", JSON.stringify(payload, null, 2));
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
@@ -170,7 +179,6 @@ export class PiprapayService {
       }
 
       const data = await response.json() as any;
-      console.log(`[PipraPay] API response details:`, data);
 
       if (data.pp_url || data.status === "success" || data.status === true || data.success === true) {
         return {
@@ -221,7 +229,6 @@ export class PiprapayService {
     const baseUrl = this.getApiBaseUrl();
     const endpoint = `${baseUrl}/verify-payment`;
 
-    console.log(`[PipraPay] Verifying payment for Order ${params.orderId} at ${endpoint}`);
 
     const payload = {
       order_id: params.orderId,
@@ -255,7 +262,6 @@ export class PiprapayService {
       }
 
       const data = await response.json() as any;
-      console.log(`[PipraPay] Verify response details:`, data);
 
       if (data.status === "success" || data.status === "COMPLETED" || data.status === "PAID" || data.success === true) {
         return {
@@ -302,7 +308,6 @@ export class PiprapayService {
     const baseUrl = this.getApiBaseUrl();
     const endpoint = `${baseUrl}/refund-payment`;
 
-    console.log(`[PipraPay] Refunding payment for Order ${params.orderId} at ${endpoint}`);
 
     const payload = {
       order_id: params.orderId,
@@ -336,7 +341,6 @@ export class PiprapayService {
       }
 
       const data = await response.json() as any;
-      console.log(`[PipraPay] Refund response details:`, data);
 
       if (data.status === "success" || data.success === true) {
         return {

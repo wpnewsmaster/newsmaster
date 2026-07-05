@@ -15,7 +15,7 @@ export function ContactPage({ language }: ContactPageProps) {
       title: "Contact Our Expert Team",
       subtitle: "Got Questions? We have answers. Reach out directly to Md Ziarul Islam Jeehad and team.",
       whatsAppTitle: "WhatsApp Support",
-      whatsAppValue: "+880 1600-294494",
+      whatsAppValue: "+880 1631-142394",
       whatsAppDesc: "Click to chat instantly with our digital solution manager.",
       emailTitle: "Email Us",
       emailValue: "mdjeehad@gmail.com",
@@ -126,7 +126,7 @@ export function ContactPage({ language }: ContactPageProps) {
 
           {/* Email Channel */}
           <a
-            href="mailto:support@deshnetrow.com"
+            href="mailto:mdjeehad@gmail.com"
             className="block p-6 bg-white border border-slate-200/80 rounded-2xl hover:border-blue-300 hover:shadow-xs transition-all relative overflow-hidden group"
           >
             <div className="absolute right-0 top-0 w-24 h-24 bg-blue-500/5 rounded-bl-full pointer-events-none transition-all group-hover:scale-110" />

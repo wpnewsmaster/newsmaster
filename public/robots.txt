@@ -8,4 +8,4 @@ Disallow: /payment
 Disallow: /admin
 Disallow: /workspace
 
-Sitemap: https://deshnetrow.com/sitemap.xml
+Sitemap: https://wpnewsmaster.netlify.app/sitemap.xml

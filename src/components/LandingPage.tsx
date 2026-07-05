@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
-import { Check, X, ShieldAlert, Sparkles, HelpCircle, ArrowRight, Star, Zap, Coins, Lock, Image, BadgePercent, ShieldCheck, Activity, Copy, CheckCircle2, Globe, Link, ExternalLink } from "lucide-react";
+import { Check, X, ShieldAlert, Sparkles, HelpCircle, ArrowRight, Star, Zap, Coins, Lock, Image, BadgePercent, ShieldCheck, Activity, Copy, CheckCircle2, Globe, Link, ExternalLink, Database, Shield } from "lucide-react";
 import { getApiUrl, safeJson } from "../lib/api-helper";
 
 interface LandingPageProps {
@@ -14,16 +14,16 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       heroTitle: "Smarter Bengali News, Paraphrased and Published",
       heroSub: "Autonomously 24/7",
       heroDesc: "Connect Google News feeds, rewrite articles with Gemini AI in perfect standard Bengali language, and publish directly on your self-hosted WordPress site. No human intervention needed.",
-      shortTermTab: "Short-Term & Sandbox",
+      shortTermTab: "Short-Term & Cloud Platform",
       valueTab: "Value Packages",
       saveBadge: "SAVE UP TO 50%+",
-      trialTitle: "7 Days Premium Trial",
-      trialBadge: "7 DAYS FREE!",
-      trialDesc: "Perfect for testing and personal sandbox evaluation.",
+      trialTitle: "3 Days Premium Trial",
+      trialBadge: "3 DAYS FREE!",
+      trialDesc: "Perfect for evaluation and personal live demo evaluation.",
       trialBtn: "Get Started for Free",
       oneMonthTitle: "1-Month Premium Plan",
       oneMonthBadge: "BUDGET",
-      oneMonthDesc: "Ideal for short-term projects and testing.",
+      oneMonthDesc: "Ideal for short-term projects and evaluation.",
       oneMonthBtn: "Select Plan & Download",
       monthTitle: "3-Month Premium Plan",
       monthBadge: "POPULAR",
@@ -43,7 +43,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       lifetimeDesc: "Ultimate lifetime license with single site authorization.",
       authorizedSite: "1 Authorized WordPress Site",
       rewrites3: "Up to 3 AI Rewrites per day",
-      trialOption: "7 Days Free Trial option",
+      trialOption: "3 Days Free Trial option",
       stdModel: "Standard Gemini 3.1 Flash Lite model",
       basicImg: "Basic Image Attachment parsing",
       stdSeo: "Standard SEO title & meta generation",
@@ -109,8 +109,8 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       couponCode: "WPNEWS10",
       couponApply: "Copy & Use Coupon Code to Save 10% Extra",
       couponCopied: "Coupon Copied!",
-      guaranteeTitle: "100% Risk-Free 7-Day Guarantee",
-      guaranteeDesc: "Try WP NewsMaster completely risk-free. If you are not satisfied with our plugin's performance, we offer an unconditional 7-Day Money-Back Guarantee, no questions asked. Otherwise, start completely free with our Sandbox simulator!"
+      guaranteeTitle: "100% Risk-Free 3-Day Guarantee",
+      guaranteeDesc: "Try WP NewsMaster completely risk-free. If you are not satisfied with our plugin's performance, we offer an unconditional 3-Day Money-Back Guarantee, no questions asked. Otherwise, start completely free with our Cloud Platform simulator!"
     },
     bn: {
       heroTitle: "স্মার্ট বাংলা সংবাদ, প্যারাফ্রেজ এবং পাবলিশ করুন",
@@ -119,8 +119,8 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       shortTermTab: "শর্ট-টার্ম ও স্যান্ডবক্স",
       valueTab: "ভ্যালু প্যাকেজসমূহ",
       saveBadge: "সর্বোচ্চ ৫০% পর্যন্ত ছাড়+",
-      trialTitle: "৭ দিন প্রিমিয়াম ট্রায়াল",
-      trialBadge: "৭ দিন ফ্রি!",
+      trialTitle: "৩ দিন প্রিমিয়াম ট্রায়াল",
+      trialBadge: "৩ দিন ফ্রি!",
       trialDesc: "টেস্টিং এবং ব্যক্তিগত স্যান্ডবক্স মূল্যায়নের জন্য আদর্শ।",
       trialBtn: "ফ্রি শুরু করুন",
       oneMonthTitle: "১-মাস প্রিমিয়াম প্ল্যান",
@@ -145,7 +145,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       lifetimeDesc: "একটিমাত্র সাইট লাইসেন্স সুবিধা সহ আজীবন ব্যবহারের লাইসেন্স।",
       authorizedSite: "১টি অনুমোদিত ওয়ার্ডপ্রেস সাইট",
       rewrites3: "দৈনিক ৩টি পর্যন্ত এআই রিরাইট",
-      trialOption: "৭ দিনের ফ্রি ট্রায়াল সুবিধা",
+      trialOption: "৩ দিনের ফ্রি ট্রায়াল সুবিধা",
       stdModel: "স্ট্যান্ডার্ড জেমিনি ৩.১ ফ্ল্যাশ লাইট মডেল",
       basicImg: "সাধারণ ইমেজ অ্যাটাচমেন্ট পার্সিং",
       stdSeo: "সাধারণ এসইও টাইটেল ও মেটা জেনারেশন",
@@ -165,7 +165,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       devApi: "ডেভেলপার এপিআই ও হোয়াইট-লেবেল লাইসেন্স",
       cpanelScript: "সরাসরি সিপ্যানেল ইন্টিগ্রেশন স্ক্রিপ্ট",
       skypeManager: "ডেডিকেটেড স্কাইপ / টেলিগ্রাম সাপোর্ট ম্যানেজার",
-      skypeWhatsapp: "২৪/৭ ডেডিকেটেড স্কাইপ / হোয়াটসঅ্যাপ ম্যানেজার",
+      skypeWhatsapp: "২৪/৭ সাপোর্ট: hello@alitechglobal.com",
       matrixTitle: "বিস্তারিত বৈশিষ্ট্য তুলনা ম্যাট্রিক্স",
       matrixSub: "ফ্রি লাইসেন্স বনাম আমাদের প্রো এবং এন্টারপ্রাইজ টিয়ারের বৈশিষ্ট্যগুলোর বিস্তারিত তালিকা দেখুন।",
       matrixColFeature: "প্রধান বৈশিষ্ঠ্য",
@@ -211,8 +211,8 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       couponCode: "WPNEWS10",
       couponApply: "১০% অতিরিক্ত সাশ্রয় করতে কুপন কোডটি ব্যবহার করুন",
       couponCopied: "কুপন কপি হয়েছে!",
-      guaranteeTitle: "১০০% ঝুঁকিমুক্ত ৭ দিনের মানি-ব্যাক গ্যারান্টি",
-      guaranteeDesc: "WP NewsMaster ব্যবহার করুন একদম নিশ্চিন্তে। আমাদের প্লাগইনের পারফরম্যান্সে সন্তুষ্ট না হলে আমরা দিচ্ছি ৭ দিনের সম্পূর্ণ মানি-ব্যাক গ্যারান্টি। কোনো প্রশ্ন ছাড়াই টাকা ফেরত! অথবা আমাদের ফ্রি স্যান্ডবক্স সিমুলেটর দিয়ে সম্পূর্ণ ফ্রিতে ট্রাই করুন!"
+      guaranteeTitle: "১০০% ঝুঁকিমুক্ত ৩ দিনের মানি-ব্যাক গ্যারান্টি",
+      guaranteeDesc: "WP NewsMaster ব্যবহার করুন একদম নিশ্চিন্তে। আমাদের প্লাগইনের পারফরম্যান্সে সন্তুষ্ট না হলে আমরা দিচ্ছি ৩ দিনের সম্পূর্ণ মানি-ব্যাক গ্যারান্টি। কোনো প্রশ্ন ছাড়াই টাকা ফেরত! অথবা আমাদের ফ্রি স্যান্ডবক্স সিমুলেটর দিয়ে সম্পূর্ণ ফ্রিতে ট্রাই করুন!"
     }
   };
 
@@ -220,6 +220,8 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
 
   const [copied, setCopied] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [expandedPricingSection, setExpandedPricingSection] = useState<"short" | "long" | "lifetime">("long");
+  const [showMorePlans, setShowMorePlans] = useState(false);
 
   // ROI Calculator states
   const [articlesPerDay, setArticlesPerDay] = useState(10);
@@ -240,15 +242,38 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
   const [checkoutRedirectUrl, setCheckoutRedirectUrl] = useState<string>("");
 
   const [plans, setPlans] = useState<any[]>([]);
-  const [tierDetails, setTierDetails] = useState<any>({
-    "3day": { name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, key: "WPMS-3DAY-PRO1-3333", duration: "3 days", features: ["1 Authorized Site License"] },
-    "1mon": { name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 19, key: "WPMS-1MON-PRO1-1111", duration: "1 month", features: ["1 Authorized Site License"] },
-    "3mon": { name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, key: "WPMS-3MON-PRO1-2222", duration: "3 months", features: ["1 Authorized Site License"] },
-    "6mon": { name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, key: "WPMS-6MON-PRO1-3333", duration: "6 months", features: ["1 Authorized Site License"] },
-    "1yer": { name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, key: "WPMS-1YER-PRO1-4444", duration: "1 year", features: ["1 Authorized Site License"] },
-    "3yer": { name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, key: "WPMS-3YER-PRO1-5555", duration: "3 years", features: ["1 Authorized Site License"] },
-    "lifetime": { name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, key: "WPMS-LIFE-PRO1-9999", duration: "lifetime", features: ["1 Authorized Site License"] },
-  });
+  const [tierDetails, setTierDetails] = useState<any>({});
+
+  // Fetch plans from backend
+  useEffect(() => {
+    const fetchPlans = async () => {
+      try {
+        const response = await fetch(getApiUrl("/api/simulator/plans"));
+        if (response.ok) {
+          const data = await response.json();
+          // Assuming backend returns an array or object of plans
+          // Map them to the expected format
+          const formattedDetails: any = {};
+          const plansArray = Array.isArray(data) ? data : Object.entries(data).map(([id, plan]: [string, any]) => ({ id, ...plan }));
+          
+          plansArray.forEach((plan: any) => {
+            formattedDetails[plan.id] = {
+              name: plan.name,
+              nameBn: plan.nameBn,
+              price: plan.price,
+              key: plan.key,
+              duration: plan.duration,
+              features: plan.features
+            };
+          });
+          setTierDetails(formattedDetails);
+        }
+      } catch (err) {
+        console.error("Failed to fetch plans:", err);
+      }
+    };
+    fetchPlans();
+  }, []);
 
   // 7-day countdown state
   const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number; seconds: number }>({
@@ -408,7 +433,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
     },
     {
       q: "Can I try before purchasing? Is there a money-back guarantee?",
-      a: "Of course! We recommend trying our 100% interactive Sandbox Simulator to verify all features—including processing live feeds and generating real-time output. Furthermore, every single premium package is backed by an unconditional 7-day Money-Back Guarantee. If you are not satisfied, you get a full refund instantly!"
+      a: "Of course! We recommend trying our 100% interactive Cloud Platform to verify all features—including processing live feeds and generating real-time output. Furthermore, every single premium package is backed by a 7-Day Money-Back Guarantee. Refunds are available only if the purchased license key has never been activated. Once the license has been activated even once, the purchase becomes non-refundable."
     },
     {
       q: "Does it integrate with plugins like RankMath or Yoast SEO?",
@@ -440,7 +465,6 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       a: "হ্যাঁ। প্লাগইনটি প্রসেসিংয়ের সময় প্রতিটি সংবাদের জন্য মেটা টাইটেল, এসইও মেটা ডেসক্রিপশন এবং ফোকাস কিওয়ার্ড তৈরি করে, যা ইয়োস্ট এসইও, র‍্যাঙ্ক ম্যাথ এবং এক্সএমএল সাইটম্যাপের সাথে স্বয়ংক্রিয়ভাবে খাপ খেয়ে যায়।"
     }
   ];
-
   const handleCopyCoupon = () => {
     navigator.clipboard.writeText("WPNEWS10");
     setCopied(true);
@@ -487,8 +511,17 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
             onClick={() => onNavigateToDemo()}
             className="w-full sm:w-auto px-6 py-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md shadow-blue-500/10 flex items-center justify-center gap-2 group transition-all animate-bounce"
           >
-            <span>Open Sandbox Simulator</span>
+            <span>Open Cloud Platform</span>
             <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+          </button>
+          <button
+            onClick={() => {
+              const el = document.getElementById("pricing-plans-section");
+              if (el) el.scrollIntoView({ behavior: "smooth" });
+            }}
+            className="w-full sm:w-auto px-6 py-3.5 bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 hover:border-slate-300 rounded-xl text-sm font-bold shadow-xs flex items-center justify-center gap-2 transition-all"
+          >
+            <span>Choose Your Plan</span>
           </button>
         </div>
       </div>
@@ -664,11 +697,11 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
           <div className="bg-white border border-slate-200/60 rounded-2xl p-6 flex flex-col justify-between hover:shadow-md hover:border-slate-300 transition-all group shadow-2xs">
             <div className="space-y-4 flex-1 flex flex-col justify-between">
               <div>
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold mb-4">
-                  <Image className="w-5 h-5" />
+                <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center font-bold mb-4 group-hover:scale-110 transition-transform">
+                  <Database className="w-5 h-5" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-sm font-extrabold text-slate-850 tracking-tight">
+                  <h3 className="text-sm font-extrabold text-slate-855 tracking-tight">
                     {currentT.benefit1Title}
                   </h3>
                   <p className="text-xs text-slate-500 leading-relaxed">
@@ -679,7 +712,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
             </div>
           </div>
 
-          {/* Benefit 2: Page Speed */}
+          {/* Benefit 2: Lightning Fast Speed */}
           <div className="bg-white border border-slate-200/60 rounded-2xl p-6 flex flex-col justify-between hover:shadow-md hover:border-slate-300 transition-all group shadow-2xs">
             <div className="space-y-4 flex-1 flex flex-col justify-between">
               <div>
@@ -919,28 +952,36 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
       </div>
 
       {/* Pricing Section Container */}
-      <div className="space-y-12" id="pricing-plans-section">
-        
-        {/* Section 1: Short-Term Trial & Sandbox Packages */}
-        <div className="space-y-6">
+      <div className="space-y-6 max-w-xl mx-auto flex justify-center pt-8 pb-4" id="pricing-plans-section">
+        <div className="flex bg-slate-100 p-1 rounded-full w-full justify-between items-center text-sm font-bold shadow-inner">
+           <button onClick={() => setExpandedPricingSection("short")} className={expandedPricingSection === "short" ? "bg-white text-blue-600 shadow-sm rounded-full py-2 px-4 w-1/2 transition-all" : "text-slate-500 hover:text-slate-700 py-2 px-4 w-1/2 transition-all"}>Trial & Short-Term</button>
+           <button onClick={() => setExpandedPricingSection("long")} className={expandedPricingSection === "long" ? "bg-white text-blue-600 shadow-sm rounded-full py-2 px-4 w-1/2 transition-all" : "text-slate-500 hover:text-slate-700 py-2 px-4 w-1/2 transition-all"}>Value Plans</button>
+           
+        </div>
+      </div>
+
+      <div className="space-y-12">
+        {expandedPricingSection === "short" && (
+        <div className="space-y-6 animate-fade-in">
           <div className="text-center">
             <h2 className="text-xl font-extrabold text-slate-950 uppercase tracking-wide">
               {currentT.shortTermTab}
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Perfect for quick testing, personal sandbox evaluations, and short-term projects.
+              Perfect for quick evaluation, personal cloud platform evaluations, and short-term projects.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto items-stretch">
-            {/* Card 1: 7 Days Premium Trial */}
+            {/* Card 1: 3 Days Premium Trial */}
+            {tierDetails["3day"]?.enabled !== false && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col relative overflow-hidden transition-all hover:shadow-md hover:border-slate-300">
               <div className="absolute top-4 right-4 bg-emerald-500 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
                 {currentT.trialBadge}
               </div>
               <div className="space-y-4 flex-1">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("3day", "7 Days Premium Trial")}</h3>
+                  <h3 className="text-base font-bold text-slate-900">{getPlanTitle("3day", "3 Days Premium Trial")}</h3>
                   <p className="text-xs text-slate-400 mt-1">{currentT.trialDesc}</p>
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
@@ -999,8 +1040,10 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Card 2: 1-Month Premium Plan */}
+            {tierDetails["1mon"]?.enabled !== false && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col relative overflow-hidden transition-all hover:shadow-md hover:border-slate-300">
               <div className="absolute top-4 right-4 bg-emerald-500 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
                 {currentT.oneMonthBadge}
@@ -1066,8 +1109,10 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Card 3: 3-Month Premium Plan */}
+            {tierDetails["3mon"]?.enabled !== false && (
             <div className="bg-white border-2 border-blue-500 rounded-2xl p-6 shadow-md flex flex-col relative overflow-hidden transition-all hover:shadow-lg">
               <div className="absolute top-4 right-4 bg-blue-600 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
                 {currentT.monthBadge}
@@ -1137,8 +1182,10 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Card 4: 6-Month Premium Plan */}
+            {tierDetails["6mon"]?.enabled !== false && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col relative overflow-hidden transition-all hover:shadow-md hover:border-slate-300">
               <div className="absolute top-4 right-4 bg-rose-500 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
                 {currentT.sixMonthBadge}
@@ -1208,11 +1255,14 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </button>
               </div>
             </div>
+            )}
           </div>
         </div>
+        )}
 
         {/* Section 2: Long-Term Value Packages */}
-        <div className="space-y-6 pt-6 border-t border-slate-150">
+        {expandedPricingSection === "long" && (
+        <div className="space-y-6 pt-6 animate-fade-in">
           <div className="text-center">
             <h2 className="text-xl font-extrabold text-slate-950 uppercase tracking-wide flex items-center justify-center gap-2">
               <span>{currentT.valueTab}</span>
@@ -1227,6 +1277,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto items-stretch">
             {/* Card 1: 1 Year Premium Plan */}
+            {tierDetails["1yer"]?.enabled !== false && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col relative overflow-hidden transition-all hover:shadow-md hover:border-slate-300">
               <div className="absolute top-4 right-4 bg-amber-500 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
                 {currentT.yearlyBadge}
@@ -1296,8 +1347,10 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Card 2: 3 Years Premium Plan */}
+            {tierDetails["3yer"]?.enabled !== false && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col relative overflow-hidden transition-all hover:shadow-md hover:border-slate-300">
               <div className="absolute top-4 right-4 bg-emerald-500 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
                 {currentT.threeYearBadge}
@@ -1367,8 +1420,10 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Card 3: Lifetime Elite Agency */}
+            {tierDetails["lifetime"]?.enabled !== false && (
             <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs flex flex-col relative overflow-hidden transition-all hover:shadow-md hover:border-slate-300">
               <div className="absolute top-4 right-4 bg-purple-600 text-white text-[8px] font-black px-2 py-1 rounded-full uppercase tracking-wider">
                 {currentT.lifetimeBadge}
@@ -1438,8 +1493,10 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </button>
               </div>
             </div>
+            )}
           </div>
         </div>
+        )}
 
       </div>
 
@@ -1802,12 +1859,12 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                     </p>
                     <ol className="list-decimal list-inside space-y-1 text-[11px] leading-relaxed">
                       <li>{language === "bn" ? "উপরের লাইসেন্স কি-টি কপি করুন।" : "Copy the simulated License Key above."}</li>
-                      <li>{language === "bn" ? "নিচের বাটনে ক্লিক করে ওয়ার্ডপ্রেস সিমুলেটরে যান।" : "Click the button below to open the Sandbox WordPress Simulator."}</li>
-                      <li>{language === "bn" ? "ওয়ার্ডপ্রেস স্যান্ডবক্স ড্যাশবোর্ডের Settings পেইজে কি-টি পেস্ট করে Activate চাপুন।" : "Go to the Settings page inside Sandbox dashboard, paste this key, and press Activate!"}</li>
+                      <li>{language === "bn" ? "নিচের বাটনে ক্লিক করে ওয়ার্ডপ্রেস স্যান্ডবক্সে যান।" : "Click the button below to open the Cloud Platform."}</li>
+                      <li>{language === "bn" ? "ওয়ার্ডপ্রেস স্যান্ডবক্স ড্যাশবোর্ডের Settings পেইজে কি-টি পেস্ট করে Activate চাপুন।" : "Go to the Settings page inside Cloud Platform dashboard, paste this key, and press Activate!"}</li>
                     </ol>
                   </div>
 
-                  {/* Proceed to Sandbox Button */}
+                  {/* Proceed to Cloud Platform Button */}
                   <button
                     type="button"
                     onClick={() => {
@@ -1816,7 +1873,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                     }}
                     className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs tracking-wider transition-all shadow-sm active:scale-95 cursor-pointer"
                   >
-                    {language === "bn" ? "ওয়ার্ডপ্রেস সিমুলেটরে যান ও অ্যাক্টিভেট করুন" : "Proceed to Sandbox WordPress & Activate"}
+                    {language === "bn" ? "ওয়ার্ডপ্রেস সিমুলেটরে যান ও অ্যাক্টিভেট করুন" : "Proceed to Cloud Platform WordPress & Activate"}
                   </button>
                 </div>
               ) : checkoutRedirectUrl ? (
@@ -1855,7 +1912,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                     </span>
                     <p className="text-[11px] text-slate-600 leading-relaxed">
                       {language === "bn"
-                        ? "পেমেন্ট সম্পন্ন করার পর সিস্টেম আপনাকে লাইসেন্স কোড প্রদান করবে। কোনো কারণে পেজ বন্ধ হয়ে গেলে support@alitechglobal.com এ যোগাযোগ করুন।"
+                        ? "পেমেন্ট সম্পন্ন করার পর সিস্টেম আপনাকে লাইসেন্স কোড প্রদান করবে। কোনো কারণে পেজ বন্ধ হয়ে গেলে mdjeehad@gmail.com এ যোগাযোগ করুন।"
                         : "After completing your transaction, you will receive your WP NewsMaster activation license code instantly."}
                     </p>
                   </div>
@@ -2017,11 +2074,11 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                     </div>
                   </div>
 
-                  {/* Payment Simulator Area */}
+                  {/* Payment Gateway Area */}
                   <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/60 space-y-3">
                     {paymentMethod === "bkash" && (
                       <div className="space-y-3 text-center">
-                        <div className="text-xs text-pink-600 font-extrabold uppercase">bKash Simulated Portal</div>
+                        <div className="text-xs text-pink-600 font-extrabold uppercase">Secure bKash Checkout</div>
                         <p className="text-[10px] text-slate-500">
                           {language === "bn" ? "আপনার ১১ ডিজিটের বিকাশ অ্যাকাউন্ট নাম্বারটি লিখুন:" : "Enter your 11-digit bKash account number:"}
                         </p>
@@ -2127,8 +2184,39 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                           setPaymentStep(language === "bn" ? "সার্ভার ডাটাবেজ প্রসেস করা হচ্ছে..." : "Processing order parameters in database...");
                           
                           try {
-                            const finalPrice = couponApplied ? Math.round(tierDetails[selectedTier].price * 0.9 * 100) / 100 : tierDetails[selectedTier].price;
+                            const plan = tierDetails[selectedTier];
+                            if (!plan) {
+                              alert("Invalid plan selected.");
+                              setPaymentProcessing(false);
+                              return;
+                            }
+                            
+                            const finalPrice = couponApplied ? Math.round(plan.price * 0.9 * 100) / 100 : plan.price;
+                            
+                            if (finalPrice <= 0) {
+                              try {
+                                const res = await fetch(getApiUrl("/api/simulator/free-license"), {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ email: checkoutEmail, tier: selectedTier })
+                                });
+                                const data = await res.json();
+                                if (data.success && data.key) {
+                                  setGeneratedLicense(data.key);
+                                  setPaymentSuccess(true);
+                                } else {
+                                  alert("Failed to generate free license: " + (data.error || "Unknown error"));
+                                }
+                              } catch (err) {
+                                console.error(err);
+                                alert("Failed to process free license.");
+                              }
+                              setPaymentProcessing(false);
+                              return;
+                            }
+                            
                             const bdtAmount = Math.round(finalPrice * 118);
+                            
 
                             const response = await fetch(getApiUrl("/api/piprapay/initiate"), {
                               method: "POST",
@@ -2159,17 +2247,14 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                             const isExternal = paymentUrl.startsWith("http") && !paymentUrl.includes(window.location.host);
 
                             if (isIframe || isExternal) {
-                              console.log("[PipraPay] Iframe or external context detected. Transitioning to safe tab redirect.");
                               try {
                                 const newTab = window.open(paymentUrl, "_blank");
                                 if (!newTab || newTab.closed || typeof newTab.closed === "undefined") {
-                                  console.log("[PipraPay] Popup blocked, showing fallback link UI.");
                                 }
                               } catch (e) {
-                                console.warn("[PipraPay] Direct window.open blocked by sandbox security:", e);
+                                console.warn("[PipraPay] Direct window.open blocked by live demo security:", e);
                               }
                             } else {
-                              console.log("[PipraPay] Direct context detected. Navigating directly to checkout.");
                               window.location.assign(paymentUrl);
                             }
                           } catch (err: any) {
@@ -2184,7 +2269,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                       </button>
                     )}
                     <p className="text-[9px] text-center text-slate-400">
-                      🔒 {language === "bn" ? "এটি একটি সম্পূর্ণ নিরাপদ লাইসেন্সিং সিস্টেম ডেমো। কোনো প্রকৃত অর্থ কাটা হবে না।" : "Simulated Checkout Demo. No actual money will be charged."}
+                      🔒 {language === "bn" ? "এটি একটি সম্পূর্ণ নিরাপদ লাইসেন্সিং সিস্টেম ডেমো। কোনো প্রকৃত অর্থ কাটা হবে না।" : "Secure Encrypted Checkout. Payment is processed securely."}
                     </p>
                   </div>
                 </>

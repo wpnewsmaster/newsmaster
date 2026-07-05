@@ -284,7 +284,7 @@ export function UserGuidePage({ language }: { language: "en" | "bn" }) {
                   : "Experiencing setup problems or need advice on configuring Google API keys? Directly message or call our support specialists instantly."}
               </p>
               <span className="inline-block mt-2 font-mono text-xs text-blue-700 font-bold bg-blue-100/70 px-2 py-1 rounded">
-                +8801600294494
+                +8801631142394
               </span>
             </div>
           </div>

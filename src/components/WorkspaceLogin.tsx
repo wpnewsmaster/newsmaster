@@ -3,12 +3,12 @@ import { motion } from "motion/react";
 import { Lock, User, Key, ShieldAlert, ArrowRight, CheckCircle2 } from "lucide-react";
 import { getApiUrl, safeJson } from "../lib/api-helper";
 
-interface SandboxLoginProps {
+interface WorkspaceLoginProps {
   language: "en" | "bn";
   onUnlock: (role: "admin" | "guest", token: string) => void;
 }
 
-export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
+export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("admin123");
   const [error, setError] = useState("");
@@ -63,7 +63,7 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
           </div>
           <div className="space-y-1.5">
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {language === "en" ? "Developer Sandbox Login" : "ডেভেলপার স্যান্ডবক্স লগইন"}
+              {language === "en" ? "Developer Admin Login" : "ডেভেলপার স্যান্ডবক্স লগইন"}
             </h2>
             <p className="text-xs text-slate-500 leading-relaxed px-2">
               {language === "en"
@@ -146,7 +146,7 @@ export function SandboxLogin({ language, onUnlock }: SandboxLoginProps) {
               </>
             ) : (
               <>
-                <span>{language === "en" ? "Unlock Simulator" : "সিমুলেটর আনলক করুন"}</span>
+                <span>{language === "en" ? "Unlock Dashboard" : "স্যান্ডবক্স আনলক করুন"}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </>
             )}

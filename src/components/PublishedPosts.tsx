@@ -205,7 +205,7 @@ export function PublishedPosts({ posts, onClear, onUpdatePost }: PublishedPostsP
                   <span className="px-2.5 py-1 text-xs font-semibold bg-blue-600 text-white rounded-md">
                     {activePost.status.toUpperCase()}
                   </span>
-                  <span className="text-xs text-slate-400 font-mono">Gutenberg Block Editor & Yoast SEO Simulator</span>
+                  <span className="text-xs text-slate-400 font-mono">Gutenberg Block Editor & Yoast SEO Preview</span>
                 </div>
                 <button
                   onClick={() => setActivePost(null)}
@@ -402,7 +402,7 @@ export function PublishedPosts({ posts, onClear, onUpdatePost }: PublishedPostsP
                       />
                     </div>
 
-                    {/* Google Snippet Live Preview Simulator */}
+                    {/* Google Snippet Live Preview */}
                     <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xs space-y-1.5">
                       <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Google Search Result Preview</label>
                       <div className="text-left font-sans text-xs">

@@ -1,0 +1,13 @@
+--- src/components/LandingPage.tsx
++++ src/components/LandingPage.tsx
+@@ -1237,7 +1237,9 @@
+             )}
+           </div>
+         </div>
++        )}
+ 
+         {/* Section 2: Long-Term Value Packages */}
++        {expandedPricingSection === "long" && (
+         <div className="space-y-6 animate-fade-in">
+           <div className="text-center">
+             <h2 className="text-xl font-extrabold text-slate-950 uppercase tracking-wide">

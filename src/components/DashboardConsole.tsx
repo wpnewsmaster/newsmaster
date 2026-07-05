@@ -172,7 +172,7 @@ interface FeedItem {
   source_feed: string;
 }
 
-interface SimulatorConsoleProps {
+interface DashboardConsoleProps {
   settings: SimulatedSettings;
   logs: SimulatedLog[];
   onUpdateSettings: (newSettings: Partial<SimulatedSettings>) => void;
@@ -262,7 +262,7 @@ const FEED_PRESETS = [
   }
 ];
 
-export function SimulatorConsole({
+export function DashboardConsole({
   settings,
   logs,
   onUpdateSettings,
@@ -283,7 +283,7 @@ export function SimulatorConsole({
   isClientOnlyMode = false,
   smartAiState,
   onReloadSmartAi,
-}: SimulatorConsoleProps) {
+}: DashboardConsoleProps) {
   const [newFeedUrl, setNewFeedUrl] = useState<string>("");
   const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai" | "plans-admin" | "cron-manager" | "audit-logs">("health");
   const [fetchedItems, setFetchedItems] = useState<FeedItem[]>([]);
@@ -363,9 +363,6 @@ export function SimulatorConsole({
   };
 
   const deleteCronSite = async (id: string) => {
-    if (!window.confirm("Are you sure you want to remove this website from the centralized pinger list permanently? This will halt all background scheduled jobs for this site.")) {
-      return;
-    }
     try {
       const res = await fetch(getApiUrl("/api/admin/cron-sites/delete"), {
         method: "POST",
@@ -522,7 +519,7 @@ export function SimulatorConsole({
     
     const presets: Record<string, any> = {
       "3days": { id: "3day", name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "3 days", prefix: "3DAY", pattern: "WPMS-3DAY-XXXX", key: "WPMS-3DAY-PRO1-3333", badge: "Trial", color: "slate" },
-      "7days": { id: "7day", name: "7 Days Premium Trial", nameBn: "৭ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "7 days", prefix: "7DAY", pattern: "WPMS-7DAY-XXXX", key: "WPMS-7DAY-PRO1-7777", badge: "Trial", color: "slate" },
+      "7days": { id: "7day", name: "3 Days Premium Trial", nameBn: "৭ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "7 days", prefix: "7DAY", pattern: "WPMS-7DAY-XXXX", key: "WPMS-7DAY-PRO1-7777", badge: "Trial", color: "slate" },
       "15days": { id: "15days", name: "15 Days Premium Trial", nameBn: "১৫ দিন প্রিমিয়াম ট্রায়াল", price: 10, duration: "15 days", prefix: "15DAY", pattern: "WPMS-15DAY-XXXX", key: "WPMS-15DA-PRO1-1515", badge: "Mid Trial", color: "blue" },
       "1month": { id: "1mon", name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 30, duration: "1 month", prefix: "1MON", pattern: "WPMS-1MON-XXXX", key: "WPMS-1MON-PRO1-1111", badge: "Starter", color: "blue" },
       "3months": { id: "3mon", name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, duration: "3 months", prefix: "3MON", pattern: "WPMS-3MON-XXXX", key: "WPMS-3MON-PRO1-2222", badge: "Popular", color: "blue" },
@@ -601,10 +598,6 @@ export function SimulatorConsole({
   };
 
   const handleDeletePlan = async (id: string) => {
-    if (!window.confirm(`Are you absolutely sure you want to delete the plan "${id}"?`)) {
-      return;
-    }
-
     try {
       const res = await fetch(getApiUrl(`/api/simulator/plans/${id}`), {
         method: "DELETE",
@@ -832,7 +825,6 @@ export function SimulatorConsole({
   };
 
   const handleDeleteSite = async (id: string) => {
-    if (!window.confirm("Are you sure you want to detach this site from your license?")) return;
     if (isClientOnlyMode) {
       const updated = sites.filter(s => s.id !== id);
       setSites(updated);
@@ -1076,7 +1068,7 @@ export function SimulatorConsole({
               <span className="text-slate-600 leading-normal block">
                 {language === "bn" 
                   ? "প্লাগইন ইনস্টলেশন, আরএসএস সোর্সিং, রাইটিং টোন, সঠিক ক্যাটাগরি ম্যাপিং এবং লাইভ হোয়াটসঅ্যাপ সাপোর্ট (+৮৮০১৬০০২৯৪৪৯৪) পেতে এখনই গাইডটি ওপেন করুন।"
-                  : "Read the setup instructions for plugin installation, RSS sourcing, custom categories, tone mapping, and access live WhatsApp support (+8801600294494)."}
+                  : "Read the setup instructions for plugin installation, RSS sourcing, custom categories, tone mapping, and access live WhatsApp support (+8801631142394)."}
               </span>
             </div>
           </div>
@@ -1392,7 +1384,7 @@ export function SimulatorConsole({
                   ) : (
                     <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
                       <span className="w-1.5 h-1.5 bg-amber-400 rounded-full" />
-                      Demo Mode
+                      System Fallback
                     </span>
                   )}
                 </div>
@@ -1491,7 +1483,7 @@ export function SimulatorConsole({
 
                   <div className="flex justify-between items-center pt-2">
                     <p className="text-[11px] text-slate-400">
-                      🔑 <strong>Demo Key:</strong> Try <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-600 font-semibold select-all font-mono">WPMS-LIFE-PRO1-9999</code> with any email.
+                      🔑 <strong>Test Key:</strong> Try <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-600 font-semibold select-all font-mono">WPMS-LIFE-PRO1-9999</code> with any email.
                     </p>
                     <button
                       type="button"
@@ -1576,7 +1568,7 @@ export function SimulatorConsole({
                   <p className="text-[11px] text-slate-500 leading-normal mt-0.5">
                     {language === "bn"
                       ? "লাইভ জেমিনি মডেল ব্যবহার করে খবর অনুবাদ ও রিরাইট করতে নিচের সিক্রেট প্যানেলে আপনার এপিআই কি যুক্ত করুন অথবা ডেমো পরীক্ষার জন্য একটি কৃত্রিম কি জেনারেট করুন।"
-                      : "To translate and paraphrase using the live Gemini model, add your key to the Secrets panel or generate a simulated key below for demonstration purposes."}
+                      : "To translate and paraphrase using the live Gemini model, add your key to the Secrets panel or generate a simulated key below for evaluation purposes."}
                   </p>
                 </div>
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
@@ -2772,7 +2764,7 @@ export function SimulatorConsole({
                 })}
                 {(!smartAiState?.api_keys || smartAiState.api_keys.length === 0) && (
                   <p className="text-[10px] text-slate-400 italic text-center py-2">
-                    No custom keys added yet. Using system default credentials or Demo offline engine.
+                    No custom keys added yet. Using system default credentials or System default engine.
                   </p>
                 )}
               </div>
@@ -3106,7 +3098,7 @@ export function SimulatorConsole({
                         <input
                           type="text"
                           required
-                          disabled={!!editingPlan || planPresetType !== "custom"}
+                          disabled={!!editingPlan}
                           value={planId}
                           onChange={(e) => setPlanId(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
                           placeholder="e.g. 1mon, lifetime"
@@ -3119,7 +3111,6 @@ export function SimulatorConsole({
                           type="number"
                           required
                           min="0"
-                          disabled={planPresetType !== "custom"}
                           value={planPrice}
                           onChange={(e) => setPlanPrice(Number(e.target.value))}
                           placeholder="e.g. 49"
@@ -3134,7 +3125,6 @@ export function SimulatorConsole({
                         <input
                           type="text"
                           required
-                          disabled={planPresetType !== "custom"}
                           value={planName}
                           onChange={(e) => setPlanName(e.target.value)}
                           placeholder="e.g. 1-Month Premium Plan"
@@ -3146,7 +3136,6 @@ export function SimulatorConsole({
                         <input
                           type="text"
                           required
-                          disabled={planPresetType !== "custom"}
                           value={planNameBn}
                           onChange={(e) => setPlanNameBn(e.target.value)}
                           placeholder="e.g. ১-মাস প্রিমিয়াম প্ল্যান"
@@ -3161,7 +3150,6 @@ export function SimulatorConsole({
                         <input
                           type="text"
                           required
-                          disabled={planPresetType !== "custom"}
                           value={planDuration}
                           onChange={(e) => setPlanDuration(e.target.value)}
                           placeholder="e.g. 1 month, lifetime"
@@ -3173,7 +3161,6 @@ export function SimulatorConsole({
                         <input
                           type="text"
                           required
-                          disabled={planPresetType !== "custom"}
                           value={planKey}
                           onChange={(e) => setPlanKey(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                           placeholder="e.g. WPMS-1MON-PRO1-1111"
@@ -3188,7 +3175,6 @@ export function SimulatorConsole({
                         <input
                           type="text"
                           required
-                          disabled={planPresetType !== "custom"}
                           value={planPrefix}
                           onChange={(e) => setPlanPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                           placeholder="e.g. 1MON, LIFE"
@@ -3200,7 +3186,6 @@ export function SimulatorConsole({
                         <input
                           type="text"
                           required
-                          disabled={planPresetType !== "custom"}
                           value={planPattern}
                           onChange={(e) => setPlanPattern(e.target.value)}
                           placeholder="e.g. WPMS-1MON-XXXX"
@@ -3214,7 +3199,6 @@ export function SimulatorConsole({
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Badge label (Optional)</label>
                         <input
                           type="text"
-                          disabled={planPresetType !== "custom"}
                           value={planBadge}
                           onChange={(e) => setPlanBadge(e.target.value)}
                           placeholder="e.g. Popular, Best Value"
@@ -3224,7 +3208,6 @@ export function SimulatorConsole({
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Theme visual color</label>
                         <select
-                          disabled={planPresetType !== "custom"}
                           value={planColor}
                           onChange={(e) => setPlanColor(e.target.value)}
                           className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500"
@@ -3723,7 +3706,7 @@ export function SimulatorConsole({
           <p className="text-xs text-slate-600 leading-relaxed max-w-sm mb-3">
             Need help with custom RSS feeds, auto-publishing, API setups, or extending this plugin with premium features? Connect with me directly for expert assistance and tailored WordPress solutions.{"  "}
             <a 
-              href="https://deshnetrow.com/wpexpert" 
+              href="https://wpnewsmaster.netlify.app/about" 
               target="_blank" 
               rel="noopener noreferrer" 
               className="text-blue-600 hover:text-blue-700 font-bold inline-flex items-center gap-0.5 underline hover:no-underline"
@@ -3734,7 +3717,7 @@ export function SimulatorConsole({
           
           <div className="w-full border-t border-slate-100 pt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-semibold">
             <a 
-              href="https://www.facebook.com/profile.php?id=61590264776851" 
+              href="https://www.facebook.com/wpnewsmaster" 
               target="_blank" 
               rel="noopener noreferrer" 
               className="flex items-center gap-1.5 text-[#1877F2] hover:opacity-80 transition-all"

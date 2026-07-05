@@ -623,7 +623,7 @@ async function startServer() {
   let simulatedLicenseSites: SimulatedLicenseSite[] = [
     {
       id: "site-user",
-      domain: "deshnetrow.com",
+      domain: "news-bangla.com",
       activatedAt: "2026-06-29",
       expiryDate: "2027-06-29",
       status: "active",
@@ -796,6 +796,7 @@ async function startServer() {
   function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction) {
     const token = req.headers["x-sandbox-token"] as string;
     const role = req.headers["x-sandbox-role"] as string;
+    console.log("requireAdmin check:", { role, token: token ? "present" : "missing", path: req.path });
 
     if (role === "admin" && token === "token_admin_jeehad_98231") {
       return next();
@@ -1598,12 +1599,12 @@ async function startServer() {
     });
   });
 
-  // Simulator Console One-click update trigger
+  // System Console One-click update trigger
   app.post("/api/simulator/update-plugin-version", requireAdmin, (req, res) => {
     simulationSettings.plugin_version = "1.0.5";
     simulationSettings.update_available = false;
     
-    addSimulatedLog("One-Click WordPress Plugin Self-Updater triggered in Simulator.", "info");
+    addSimulatedLog("One-Click WordPress Plugin Self-Updater triggered in System.", "info");
     addSimulatedLog("Self-Update downloaded successfully! Upgraded WP NewsMaster from v1.0.4 to v1.0.5 successfully.", "success");
 
     res.json({
@@ -1727,11 +1728,15 @@ async function startServer() {
 
   // DELETE /api/simulator/plans/:id - Delete an existing plan (requires admin)
   app.delete("/api/simulator/plans/:id", requireAdmin, (req, res) => {
+    console.log("Delete plan request received for ID:", req.params.id);
     let plans = readPlans();
     const planId = req.params.id;
     const planIndex = plans.findIndex(p => p.id === planId);
+    
+    console.log("Plans found:", plans.length, "Plan index:", planIndex);
 
     if (planIndex === -1) {
+      console.log("Plan not found");
       return res.status(404).json({ success: false, error: "Plan not found." });
     }
 
@@ -2050,6 +2055,28 @@ async function startServer() {
   // --- API ROUTES FOR CRON & Heartbeat MANAGEMENT ---
 
   // Register cron target via Plugin API
+  app.post("/api/license/unregister-cron", (req, res) => {
+    const { license_key, domain } = req.body;
+    if (!license_key || !domain) {
+      return res.status(400).json({ error: "License key and domain are required." });
+    }
+
+    const key = license_key.toUpperCase().trim();
+    const cleanDomain = domain.trim().toLowerCase().replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0];
+
+    let sites = readCronSites();
+    const existingIndex = sites.findIndex(s => s.license_key === key && s.domain === cleanDomain);
+
+    if (existingIndex !== -1) {
+      sites.splice(existingIndex, 1);
+      writeCronSites(sites);
+      addAuditLog("Cron Deregistered", `Domain ${cleanDomain} unregistered for license ${key}`);
+      return res.json({ success: true, message: "Unregistered successfully." });
+    }
+
+    res.status(404).json({ error: "Registration not found." });
+  });
+
   app.post("/api/license/register-cron", (req, res) => {
     const { website_url, license_key, plugin_version, domain } = req.body;
     if (!website_url || !license_key) {
@@ -2326,7 +2353,7 @@ async function startServer() {
     site.updated_at = new Date().toISOString();
     writeCronSites(sites);
 
-    addAuditLog(site.active ? "Cron Registered" : "Cron Disabled", `Pinger ${site.active ? "enabled" : "disabled"} manually by admin for ${site.domain}`);
+    addSimulatedLog(`Pinger ${site.active ? "enabled" : "disabled"} manually by admin for ${site.domain}`, site.active ? "success" : "info");
     res.json({ success: true, sites });
   });
 
@@ -3021,9 +3048,9 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
           if (!hasRealKey) {
             if (isSimulatedKey) {
-              addSimulatedLog(`⚡ [Simulated AI Mode] Translating and optimizing article "${item.title}" using Gemini simulation pipeline...`, "success");
+              addSimulatedLog(`⚡ [Cloud Processing] Translating and optimizing article "${item.title}" using Gemini simulation pipeline...`, "success");
             } else {
-              addSimulatedLog(`⚠️ [Demo Mode] Paraphrased locally using system fallback engine. Configure a valid GEMINI_API_KEY in Secrets or settings for live AI rewrites.`, "warning");
+              addSimulatedLog(`⚠️ [System Fallback] Paraphrased locally using system fallback engine. Configure a valid GEMINI_API_KEY in Secrets or settings for live AI rewrites.`, "warning");
             }
             // Local fallback generation
             finalPost = generateOfflineParaphrase(
@@ -3308,9 +3335,9 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
     if (!hasRealKey) {
       if (isSimulatedKey) {
-        addSimulatedLog(`⚡ [Simulated AI Mode] Translating and optimizing article "${title}" using Gemini simulation pipeline...`, "success");
+        addSimulatedLog(`⚡ [Cloud Processing] Translating and optimizing article "${title}" using Gemini simulation pipeline...`, "success");
       } else {
-        addSimulatedLog(`⚠️ [Demo Mode] Paraphrased locally using system fallback engine. Configure a valid GEMINI_API_KEY in Secrets or settings for live AI rewrites.`, "warning");
+        addSimulatedLog(`⚠️ [System Fallback] Paraphrased locally using system fallback engine. Configure a valid GEMINI_API_KEY in Secrets or settings for live AI rewrites.`, "warning");
       }
       const demoPost = generateOfflineParaphrase(
         title, 
@@ -3434,7 +3461,7 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
       let result;
       if (smartAIResponse.isSimulated) {
-        addSimulatedLog(`⚡ [Simulated AI Mode] Translating and optimizing article "${title}" using Gemini simulation pipeline...`, "success");
+        addSimulatedLog(`⚡ [Cloud Processing] Translating and optimizing article "${title}" using Gemini simulation pipeline...`, "success");
         result = generateOfflineParaphrase(
           title, 
           description || title, 
@@ -3544,7 +3571,7 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
 
   // Trigger a fully automated simulated cron cycle manually
   app.post("/api/simulator/trigger-cron", requireAdmin, async (req, res) => {
-    addSimulatedLog("Cron Schedule Trigger [ainap_cron_fetch_news_event] manually fired.", "info");
+    addAuditLog("Cron Schedule Trigger [ainap_cron_fetch_news_event] manually fired.", "info");
     const results = await executeCronTask();
     res.json({
       success: true,
@@ -3650,7 +3677,7 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
           const licenseExpiry = simulationSettings.license_expiry || "Lifetime License (Never Expires)";
 
           const licenseActivationPhp = `
-    // Pre-activate license dynamically from Simulator Workspace Settings
+    // Pre-activate license dynamically from System Workspace Settings
     update_option( 'ainap_license_key', '${licenseKey}' );
     update_option( 'ainap_license_status', 'active' );
     update_option( 'ainap_license_data', [
@@ -3745,7 +3772,7 @@ How to Activate:
    - Faster background auto-publishing schedules (Every 5/15/30 Minutes)
 
 Need Help?
-Visit our Live Simulator acting as your secure update server for guides 
+Visit our Licensing Server acting as your secure update server for guides 
 and instructions.
 
 Happy Publishing!
@@ -3781,12 +3808,38 @@ WP NewsMaster Development Team
   // PIPRAPAY PAYMENT GATEWAY & SUBSCRIPTION INTEGRATION
   // ====================================================
 
+  app.post("/api/simulator/free-license", (req, res) => {
+    const { email, tier } = req.body;
+    if (!email || !tier) {
+      return res.status(400).json({ error: "Missing email or tier." });
+    }
+
+    const orderId = `FREE-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+    const licenseKey = PiprapayService.generateLicenseKey(tier);
+    console.log(`[Free Trial] Generated license key: "${licenseKey}" for free tier: ${tier}`);
+
+    PaymentsDatabase.createPayment({
+      id: orderId,
+      email,
+      tier,
+      amount: 0,
+      currency: "USD",
+      paymentMethod: "free",
+      status: "success",
+      licenseKey
+    });
+
+    activateLicenseState(licenseKey, email);
+    
+    res.json({ success: true, key: licenseKey, order_id: orderId });
+  });
+
   // Initiate payment & redirect to PipraPay
   app.post("/api/piprapay/initiate", async (req, res) => {
     const { email, tier, amount, name, phone, coupon_applied } = req.body;
 
-    if (!email || !tier || !amount) {
-      return res.status(400).json({ error: "Email, tier, and amount are required." });
+    if (!email || !tier || typeof amount !== 'number' || amount < 0) {
+      return res.status(400).json({ error: "Invalid fields: email, tier, or amount." });
     }
 
     const orderId = `ORD-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -3814,7 +3867,7 @@ WP NewsMaster Development Team
 
     // Connect to PipraPay Service (automatically handles real keys vs sandbox simulator)
     const result = await PiprapayService.initiatePayment({
-      orderId,
+      orderId: orderId,
       amount: Number(amount),
       currency: "BDT",
       customerName: name || "WP NewsMaster Buyer",
@@ -3891,6 +3944,7 @@ WP NewsMaster Development Team
         
         // Generate a cryptographically valid premium license key matching the plan
         const licenseKey = PiprapayService.generateLicenseKey(payment.tier);
+        console.log(`[PipraPay Callback] Generated license key: "${licenseKey}" for order ${order_id}, tier: ${payment.tier}`);
 
         // Update transaction as successful in the database
         PaymentsDatabase.updatePaymentStatus(order_id as string, "success", txnId, licenseKey);
@@ -3923,7 +3977,7 @@ WP NewsMaster Development Team
           expiresAt: expiryStr,
         });
 
-        // AUTO-ACTIVATE Sandbox Simulator in-memory instantly!
+        // AUTO-ACTIVATE System Platform in-memory instantly!
         simulationSettings.license_key = licenseKey;
         simulationSettings.license_status = "active";
         simulationSettings.license_type = planType;
@@ -4123,7 +4177,7 @@ WP NewsMaster Development Team
               <span class="w-6 h-6 rounded-lg bg-indigo-600 flex items-center justify-center font-extrabold text-xs">P</span>
               <span class="font-bold text-sm tracking-wide">PipraPay Gateway</span>
             </div>
-            <p class="text-[10px] text-slate-400 mt-1">Secured Checkout (Sandbox Simulator Mode)</p>
+            <p class="text-[10px] text-slate-400 mt-1">Secured Checkout (System Platform Mode)</p>
           </div>
           <div class="text-right">
             <span class="text-[9px] text-slate-400 uppercase font-black block tracking-wider">Amount to Pay</span>
@@ -4259,12 +4313,12 @@ WP NewsMaster Development Team
   // Explicit static handlers for SEO & Google Search Console Verification
   app.get("/robots.txt", (req, res) => {
     res.setHeader("Content-Type", "text/plain");
-    res.status(200).send(`User-agent: *\nAllow: /\nAllow: /index.html\nDisallow: /dashboard\nDisallow: /simulator\nDisallow: /login\nDisallow: /payment\nDisallow: /admin\nDisallow: /workspace\n\nSitemap: https://deshnetrow.com/sitemap.xml\n`);
+    res.status(200).send(`User-agent: *\nAllow: /\nAllow: /index.html\nDisallow: /dashboard\nDisallow: /simulator\nDisallow: /login\nDisallow: /payment\nDisallow: /admin\nDisallow: /workspace\n\nSitemap: https://wpnewsmaster.netlify.app/sitemap.xml\n`);
   });
 
   app.get("/sitemap.xml", (req, res) => {
     res.setHeader("Content-Type", "application/xml");
-    res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://deshnetrow.com/</loc>\n    <lastmod>2026-07-04</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>https://deshnetrow.com/#guide</loc>\n    <lastmod>2026-07-04</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>https://deshnetrow.com/#pricing</loc>\n    <lastmod>2026-07-04</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n</urlset>\n`);
+    res.status(200).send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>https://wpnewsmaster.netlify.app/</loc>\n    <lastmod>2026-07-05</lastmod>\n    <changefreq>daily</changefreq>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>https://wpnewsmaster.netlify.app/about</loc>\n    <lastmod>2026-07-05</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>https://wpnewsmaster.netlify.app/contact</loc>\n    <lastmod>2026-07-05</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.8</priority>\n  </url>\n  <url>\n    <loc>https://wpnewsmaster.netlify.app/user-guide</loc>\n    <lastmod>2026-07-05</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n  <url>\n    <loc>https://wpnewsmaster.netlify.app/pricing</loc>\n    <lastmod>2026-07-05</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.9</priority>\n  </url>\n  <url>\n    <loc>https://wpnewsmaster.netlify.app/faq</loc>\n    <lastmod>2026-07-05</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>\n</urlset>\n`);
   });
 
   app.get("/google37474ded7fbf90cc.html", (req, res) => {

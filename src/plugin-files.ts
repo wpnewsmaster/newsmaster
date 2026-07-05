@@ -1466,7 +1466,7 @@ class Admin_Settings {
     }
 
     /**
-     * Handle One-Click Update trigger from Simulator Update Server
+     * Handle One-Click Update trigger from Licensing Update Server
      */
     public function handle_one_click_update() {
         if ( ! current_user_can( 'manage_options' ) ) {
@@ -2565,7 +2565,7 @@ class Admin_Settings {
                                     <strong><?php echo esc_html( $next_action['name_bn'] ); ?> (<?php echo esc_html( $next_action['name_en'] ); ?>):</strong>
                                     <?php echo esc_html( $next_action['desc_bn'] ); ?>
                                 </p>
-                                <button type="button" class="button button-primary" style="background: #4f46e5; border-color: #4338ca; border-radius: 4px; font-weight: bold; font-size: 11px;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=\'settings\']').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($next_action['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
+                                <button type="button" class="button button-primary" style="background: #4f46e5; border-color: #4338ca; border-radius: 4px; font-weight: bold; font-size: 11px;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=\'<?php echo esc_js(isset($next_action['target_tab']) ? $next_action['target_tab'] : 'settings'); ?>\']').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($next_action['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
                                     Configure This Now
                                 </button>
                             <?php else : ?>
@@ -3000,12 +3000,12 @@ class Admin_Settings {
                         <?php settings_fields( 'ainap_settings_group' ); ?>
                         
                         <table class="form-table" role="presentation">
-                            <!-- Simulator Update Server -->
+                            <!-- Licensing Update Server -->
                             <tr>
-                                <th scope="row"><label for="ainap_update_server"><?php esc_html_e( 'Simulator Update Server', 'ai-news-auto-publisher' ); ?></label></th>
+                                <th scope="row"><label for="ainap_update_server"><?php esc_html_e( 'Licensing Update Server', 'ai-news-auto-publisher' ); ?></label></th>
                                 <td>
                                     <input type="text" id="ainap_update_server" name="ainap_settings[update_server]" value="https://wpnewsmaster.netlify.app/" class="regular-text" style="margin: 0; min-width: 450px; background-color: #f1f5f9; color: #64748b; cursor: not-allowed;" readonly>
-                                    <p class="description"><?php esc_html_e( 'The domain address of your WordPress Plugin Live Simulator acting as the secure update server.', 'ai-news-auto-publisher' ); ?></p>
+                                    <p class="description"><?php esc_html_e( 'The domain address of your WordPress Plugin Update Server acting as the secure update server.', 'ai-news-auto-publisher' ); ?></p>
                                 </td>
                             </tr>
 
@@ -3121,7 +3121,7 @@ class Admin_Settings {
                                                 
                                                 // 2. Build custom suggestions based on active Key & Model
                                                 if (isDemoKey) {
-                                                    badge.text('Demo Simulator').css({'background-color': '#ecfdf5', 'color': '#047857'});
+                                                    badge.text('Demo Version').css({'background-color': '#ecfdf5', 'color': '#047857'});
                                                     
                                                     var html = '<p style="margin: 0;"><strong>সিমুলেটর মোড সক্রিয় (Demo Active):</strong></p>';
                                                     html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;">আপনি বর্তমানে আমাদের অফলাইন ক্লাউড সিমুলেটর ব্যবহার করছেন। এপিআই কি ছাড়া টেস্ট করতে চাইলে <strong>Gemini 3.1 Flash Lite</strong> বা <strong>Gemini 3.5 Flash</strong> সিলেক্ট করুন।</p>';
@@ -3517,7 +3517,7 @@ class Admin_Settings {
                             ?>
                         </div>
                         <p style="font-size: 11px; color: #646970; margin: 0; line-height: 1.4;">
-                            <?php esc_html_e( '💡 Pro Tip: As the plugin author/seller, you can also run a lightweight script on your central server (deshnetrow.com) to ping all active client tokens automatically!', 'ai-news-auto-publisher' ); ?>
+                            <?php esc_html_e( '💡 Pro Tip: As the plugin author/seller, you can also run a lightweight script on your central server (wpnewsmaster.netlify.app) to ping all active client tokens automatically!', 'ai-news-auto-publisher' ); ?>
                         </p>
                     </div>
 
@@ -3558,18 +3558,18 @@ class Admin_Settings {
                     <!-- Developer Connection Profile Panel -->
                     <div style="background: #fff; padding: 20px; border: 1px solid #ccd0d4; border-radius: 4px; text-align: center;">
                         <div style="margin-bottom: 15px; position: relative; display: inline-block;">
-                            <img src="https://deshnetrow.com/wp-content/uploads/2026/06/jeehad.png" alt="Md. Ziarul Islam Jeehad" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid #007cba; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" onerror="this.onerror=null; this.src='https://secure.gravatar.com/avatar/60c0423bb0d970e5b77fb1849a71b12b?s=150&d=mm&r=g';" />
+                            <img src="https://secure.gravatar.com/avatar/60c0423bb0d970e5b77fb1849a71b12b?s=150&d=mm&r=g" alt="Md. Ziarul Islam Jeehad" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid #007cba; display: inline-block; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" />
                             <span style="position: absolute; bottom: 5px; right: 5px; width: 14px; height: 14px; background: #46b450; border: 2px solid #fff; border-radius: 50%; display: block;" title="Online for support"></span>
                         </div>
                         <h3 style="margin: 0 0 5px 0; font-size: 16px; color: #1d2327; font-weight: 600;">Md. Ziarul Islam Jeehad</h3>
                         <p style="font-size: 11px; color: #007cba; background: #e5f5fa; padding: 3px 10px; border-radius: 12px; display: inline-block; margin: 0 0 12px 0; font-weight: 600;"><?php esc_html_e( 'Full Stack Digital Solution Expert', 'ai-news-auto-publisher' ); ?></p>
                         <p style="font-size: 13px; color: #50575e; line-height: 1.4; margin: 0 0 15px 0; text-align: left;">
                             <?php esc_html_e( 'Need custom RSS feeds, auto-publishing setups, API integrations, or specific custom features added to this plugin? Feel free to contact me directly for expert support and tailored digital solutions.', 'ai-news-auto-publisher' ); ?>
-                            <a href="https://deshnetrow.com/wpexpert" target="_blank" style="color: #007cba; text-decoration: underline; font-weight: bold; display: inline-block; margin-top: 5px;"><?php esc_html_e( 'Check My Portfolio →', 'ai-news-auto-publisher' ); ?></a>
+                            <a href="https://wpnewsmaster.netlify.app/about" target="_blank" style="color: #007cba; text-decoration: underline; font-weight: bold; display: inline-block; margin-top: 5px;"><?php esc_html_e( 'Check My Portfolio →', 'ai-news-auto-publisher' ); ?></a>
                         </p>
                         
                         <div style="border-top: 1px solid #eee; padding-top: 15px; display: flex; justify-content: center; flex-wrap: wrap; gap: 15px;">
-                            <a href="https://www.facebook.com/profile.php?id=61590264776851" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #1877f2; font-size: 12px; font-weight: 600;" title="Connect on Facebook">
+                            <a href="https://www.facebook.com/wpnewsmaster" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #1877f2; font-size: 12px; font-weight: 600;" title="Connect on Facebook">
                                 <span style="font-size: 14px;">📘</span> Facebook
                             </a>
                             <a href="https://wa.me/8801600294494" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #25d366; font-size: 12px; font-weight: 600;" title="Message on WhatsApp">
@@ -5308,6 +5308,23 @@ class License_Manager {
             'error'       => ''
         ];
 
+        // Register site with central cron manager on the live server
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
+        $register_url = $server_url . '/api/license/register-cron';
+        $registration_payload = [
+            'website_url'    => site_url(),
+            'license_key'    => $key,
+            'plugin_version' => AINAP_VERSION,
+            'domain'         => $domain
+        ];
+        
+        $response = wp_remote_post( $register_url, [
+            'timeout'   => 15,
+            'sslverify' => false,
+            'headers'   => [ 'Content-Type' => 'application/json' ],
+            'body'      => wp_json_encode( $registration_payload )
+        ] );
+
         update_option( self::$key_option, $key );
         update_option( self::$status_option, 'active' );
         update_option( self::$data_option, $license_data );
@@ -5326,6 +5343,24 @@ class License_Manager {
     public static function deactivate() {
         $key = self::get_license_key();
         
+        $domain = parse_url( site_url(), PHP_URL_HOST );
+        if ( empty( $domain ) ) {
+            $domain = 'localhost';
+        }
+
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
+        $unregister_url = $server_url . '/api/license/unregister-cron';
+        
+        wp_remote_post( $unregister_url, [
+            'timeout'   => 15,
+            'sslverify' => false,
+            'headers'   => [ 'Content-Type' => 'application/json' ],
+            'body'      => wp_json_encode( [
+                'license_key' => $key,
+                'domain'      => $domain
+            ] )
+        ] );
+
         delete_option( self::$key_option );
         delete_option( self::$status_option );
         delete_option( self::$data_option );
@@ -5433,7 +5468,7 @@ class License_Manager {
   {
     path: "cron-pinger.php",
     name: "cron-pinger.php",
-    description: "Central diagnostic pinger & background cron manager. Place this file in your root public directory (e.g., deshnetrow.com) to automate background processing, trigger pings, view live status, and monitor historical cron execution logs securely.",
+    description: "Central diagnostic pinger & background cron manager. Place this file in your root public directory (e.g., yourcentraldomain.com) to automate background processing, trigger pings, view live status, and monitor historical cron execution logs securely.",
     language: "php",
     content: `<?php
 /**
@@ -5445,7 +5480,7 @@ class License_Manager {
  * 3. Configure your target site URLs in the $target_sites array.
  * 4. Add a cPanel Cron Job pointing to this file using curl:
  *    /usr/bin/curl -s "https://yourdomain.com/cron-pinger.php?key=YOUR_SECURE_KEY" > /dev/null 2>&1
- * 5. Open this URL in your web browser (e.g. deshnetrow.com/cron-pinger.php) to access the interactive dashboard,
+ * 5. Open this URL in your web browser (e.g. yourdomain.com/cron-pinger.php) to access the interactive dashboard,
  *    view live logs, run diagnostic test pings, and confirm background activity!
  */
 
@@ -5454,9 +5489,9 @@ define( 'PINGER_KEY', 'ziarul_jeehad_pinger_key_993' ); // Set your secret pinge
 
 // Add all the WordPress client/author sites you want this cron-pinger to trigger automatically
 $target_sites = [
-    'deshnetrow.com' => [
-        'name'  => 'DeshNetrow News (Main Site)',
-        'url'   => 'https://deshnetrow.com/?ainap_cron_trigger=1&token=PUT_YOUR_WP_TOKEN_HERE', // Replace with your actual WP Token from settings
+    'yourdomain.com' => [
+        'name'  => 'Your WordPress Site',
+        'url'   => 'https://yourdomain.com/?ainap_cron_trigger=1&token=PUT_YOUR_WP_TOKEN_HERE', // Replace with your actual WP Token from settings
         'active'=> true
     ]
 ];

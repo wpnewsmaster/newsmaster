@@ -4,6 +4,8 @@ import { Sparkles, ShieldCheck, Mail, Phone, ExternalLink, Scale, Check, Printer
 interface FooterProps {
   language: "en" | "bn";
   onNavigatePage: (page: "home" | "about" | "contact" | "guide" | "sandbox") => void;
+  externalDocId?: string | null;
+  onSelectDoc?: (docId: string | null) => void;
 }
 
 interface LegalDoc {
@@ -15,8 +17,17 @@ interface LegalDoc {
   contentBn: string[];
 }
 
-export function Footer({ language, onNavigatePage }: FooterProps) {
-  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+export function Footer({ language, onNavigatePage, externalDocId, onSelectDoc }: FooterProps) {
+  const [localDocId, setLocalDocId] = useState<string | null>(null);
+
+  const selectedDocId = externalDocId !== undefined ? externalDocId : localDocId;
+  const setSelectedDocId = (id: string | null) => {
+    if (onSelectDoc) {
+      onSelectDoc(id);
+    } else {
+      setLocalDocId(id);
+    }
+  };
 
   const legalDocs: LegalDoc[] = [
     {
@@ -62,15 +73,17 @@ export function Footer({ language, onNavigatePage }: FooterProps) {
       icon: <Landmark className="w-5 h-5 text-indigo-600" />,
       contentEn: [
         "1. No-Questions-Asked Guarantee: We are fully confident in our plugin. If you decide that WP NewsMaster does not meet your business needs, you can claim a 100% full refund within 7 days of your purchase.",
-        "2. Easy Refund Request: To initiate a refund request, simply write an email to mdjeehad@gmail.com with your Order ID. No complicated forms or sales pitches.",
-        "3. Instant Processing: Once your request is received, your license will be deactivated and your refund will be processed and returned to your original payment channel within 2-3 business days.",
-        "4. Fair Play: Refund policies are designed to protect genuine buyers. Repetitive purchases and refund cycles by the same customer are subject to restriction."
+        "2. Activation Constraint: Refunds are available only if the purchased license key has never been activated. Once the license has been activated even once, the purchase becomes non-refundable.",
+        "3. Easy Refund Request: To initiate a refund request, simply write an email to mdjeehad@gmail.com with your Order ID. No complicated forms or sales pitches.",
+        "4. Instant Processing: Once your request is received, your license will be deactivated and your refund will be processed and returned to your original payment channel within 2-3 business days.",
+        "5. Fair Play: Refund policies are designed to protect genuine buyers. Repetitive purchases and refund cycles by the same customer are subject to restriction."
       ],
       contentBn: [
         "১. কোনো প্রশ্ন ছাড়াই রিফান্ড: আমরা প্লাগইনের গুণগত মান নিয়ে আত্মবিশ্বাসী। প্লাগইন ক্রয়ের প্রথম ৭ দিনের মধ্যে আপনার যদি মনে হয় এটি আপনার সাইটের জন্য উপযুক্ত নয়, তবে আপনি ১০০% রিফান্ড দাবি করতে পারবেন।",
-        "২. সহজ রিফান্ড আবেদন: রিফান্ড দাবি করার জন্য কোনো জটিল ফর্ম পূরণ করতে হবে না। শুধু আপনার অর্ডার আইডি উল্লেখ করে মেইল করুন: mdjeehad@gmail.com",
-        "৩. দ্রুত প্রসেসিং: আপনার রিফান্ড আবেদন পাওয়ার পর আমরা সাথে সাথে প্লাগইন লাইসেন্সটি ডিঅ্যাক্টিভেট করে দেব এবং ২-৩ কার্যদিবসের মধ্যে আপনার অরিজিনাল পেমেন্ট চ্যানেলে টাকা ফেরত পাঠিয়ে দেওয়া হবে।",
-        "৪. নিয়মাবলী: রিফান্ড পলিসিটি শুধুমাত্র প্রকৃত ক্রেতাদের সুরক্ষার জন্য প্রণীত। একই গ্রাহক দ্বারা বারবার ক্রয় এবং রিফান্ড করার চেষ্টা গ্রহণযোগ্য নয়।"
+        "২. লাইসেন্স অ্যাক্টিভেশন শর্ত: রিফান্ড শুধুমাত্র তখনই প্রযোজ্য হবে যদি লাইসেন্স কি-টি কোনো ওয়েবসাইটে অ্যাক্টিভেট করা না হয়ে থাকে। একবার লাইসেন্সটি যেকোনো ওয়েবসাইটে অ্যাক্টিভেট হয়ে গেলে, উক্ত ক্রয়টি আর রিফান্ডযোগ্য থাকবে না।",
+        "৩. সহজ রিফান্ড আবেদন: রিফান্ড দাবি করার জন্য কোনো জটিল ফর্ম পূরণ করতে হবে না। শুধু আপনার অর্ডার আইডি উল্লেখ করে মেইল করুন: mdjeehad@gmail.com",
+        "৪. দ্রুত প্রসেসিং: আপনার রিফান্ড আবেদন পাওয়ার পর আমরা সাথে সাথে প্লাগইন লাইসেন্সটি ডিঅ্যাক্টিভেট করে দেব এবং ২-৩ কার্যদিবসের মধ্যে আপনার অরিজিনাল পেমেন্ট চ্যানেলে টাকা ফেরত পাঠিয়ে দেওয়া হবে।",
+        "৫. নিয়মাবলী: রিফান্ড পলিসিটি শুধুমাত্র প্রকৃত ক্রেতাদের সুরক্ষার জন্য প্রণীত। একই গ্রাহক দ্বারা বারবার ক্রয় এবং রিফান্ড করার চেষ্টা গ্রহণযোগ্য নয়।"
       ]
     },
     {
@@ -133,7 +146,7 @@ export function Footer({ language, onNavigatePage }: FooterProps) {
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-300">
                 <Phone className="w-4 h-4 text-blue-500 shrink-0" />
-                <span>+880 1600-294494 (WhatsApp Support)</span>
+                <span>+880 1631-142394 (WhatsApp Support)</span>
               </div>
             </div>
           </div>
@@ -167,7 +180,7 @@ export function Footer({ language, onNavigatePage }: FooterProps) {
               </li>
               <li>
                 <button onClick={() => onNavigatePage("sandbox")} className="hover:text-white transition-all text-slate-400 font-bold cursor-pointer text-blue-400">
-                  {language === "bn" ? "লাইভ স্যান্ডবক্স সিমুলেটর" : "Live Sandbox Simulator"}
+                  {language === "bn" ? "লাইভ স্যান্ডবক্স" : "Live Sandbox"}
                 </button>
               </li>
             </ul>
@@ -198,8 +211,8 @@ export function Footer({ language, onNavigatePage }: FooterProps) {
               </span>
               <p className="text-[11px] text-slate-400 leading-normal">
                 {language === "bn"
-                  ? "আমাদের প্লাগইনে কোনো লুকানো শর্ত নেই। কেনার প্রথম ৭ দিনের মধ্যে যেকোনো সময় রিফান্ড দাবি করতে পারবেন সরাসরি।"
-                  : "Try our plugin risk-free for 7 days. If you are not completely satisfied, we will issue a full refund immediately."}
+                  ? "আমাদের প্লাগইনে কোনো লুকানো শর্ত নেই। প্রথম ৭ দিনের মধ্যে যেকোনো সময় রিফান্ড দাবি করতে পারবেন, যদি লাইসেন্স কি-টি কোথাও অ্যাক্টিভেট না করে থাকেন।"
+                  : "Try our plugin risk-free for 7 days. Refunds are available only if the purchased license key has never been activated. Once the license has been activated even once, the purchase becomes non-refundable."}
               </p>
             </div>
           </div>
