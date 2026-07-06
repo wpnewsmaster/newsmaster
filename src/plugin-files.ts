@@ -2111,6 +2111,7 @@ class Admin_Settings {
                     'desc_bn' => 'আরএসএস ফিড থেকে আসা খবরের জন্য ডিফল্ট ক্যাটাগরি ম্যাপিং সেট করুন।',
                     'completed' => $is_category_mapped,
                     'target_id' => '#ainap_default_category',
+                    'target_tab' => 'settings',
                 ],
                 'publish' => [
                     'name_en' => 'Auto Publish Enabled',
@@ -2119,6 +2120,7 @@ class Admin_Settings {
                     'desc_bn' => 'অনূদিত খবর ড্রাফটে না রেখে সরাসরি পাবলিশ করতে স্ট্যাটাস "Publish" করুন।',
                     'completed' => $is_auto_publish,
                     'target_id' => '#ainap_post_status',
+                    'target_tab' => 'settings',
                 ],
                 'cron' => [
                     'name_en' => 'Cron Running',
@@ -2127,6 +2129,7 @@ class Admin_Settings {
                     'desc_bn' => 'ব্যাকগ্রাউন্ডে ফিডগুলো স্ক্যান করতে অটো পাবলিশিং ইন্টারভাল সেট করুন।',
                     'completed' => $is_cron_scheduled,
                     'target_id' => '#ainap_cron_interval',
+                    'target_tab' => 'settings',
                 ],
                 'scheduler' => [
                     'name_en' => 'Scheduler Queue Running',
@@ -2135,6 +2138,7 @@ class Admin_Settings {
                     'desc_bn' => 'ব্যর্থ হওয়া পোস্টগুলোকে পুনরায় পোস্ট করার স্বয়ংক্রিয় ব্যাকগ্রাউন্ড শিডিউলার।',
                     'completed' => $is_scheduler_running,
                     'target_id' => '#ainap_cron_interval',
+                    'target_tab' => 'health',
                 ],
                 'database' => [
                     'name_en' => 'Database Ready',
@@ -2143,6 +2147,7 @@ class Admin_Settings {
                     'desc_bn' => 'ওয়ার্ডপ্রেস ডেটাবেস অপ্টিমাইজড এবং রিরাইট কিউ অনলাইন রয়েছে।',
                     'completed' => $is_database_ready,
                     'target_id' => '#ainap-database-section',
+                    'target_tab' => 'health',
                 ],
                 'image' => [
                     'name_en' => 'Image Fallback Active',
@@ -2151,6 +2156,7 @@ class Admin_Settings {
                     'desc_bn' => 'খবরের জন্য আকর্ষণীয় কভার ছবি ডাউনলোড করার ইমেজ পাইপলাইন প্রস্তুত।',
                     'completed' => $is_image_fallback_active,
                     'target_id' => '#ainap_image_fallback',
+                    'target_tab' => 'settings',
                 ],
                 'duplicate' => [
                     'name_en' => 'Duplicate Protection Enabled',
@@ -2159,6 +2165,7 @@ class Admin_Settings {
                     'desc_bn' => 'ইউআরএল হ্যাশ যাচাই করে একই খবর বারবার পোস্ট হওয়া স্বয়ংক্রিয়ভাবে বন্ধ রাখা।',
                     'completed' => $is_duplicate_protection_active,
                     'target_id' => '#ainap-duplicate-section',
+                    'target_tab' => 'settings',
                 ],
                 'rewrite' => [
                     'name_en' => 'AI Writing Style Tone Active',
@@ -2167,6 +2174,7 @@ class Admin_Settings {
                     'desc_bn' => 'সংবাদ রিরাইট করার জন্য চমৎকার লেখার স্টাইল ও রিরাইটিং ফরম্যাট সক্রিয়।',
                     'completed' => $is_ai_tone_active,
                     'target_id' => '#ainap_rewrite_tone',
+                    'target_tab' => 'settings',
                 ],
                 'translation' => [
                     'name_en' => 'Translation Ready',
@@ -2727,7 +2735,7 @@ class Admin_Settings {
                 
                 <div class="ainap-checklist-grid">
                     <?php foreach ( $checklist_items as $key => $item ) : ?>
-                        <div class="ainap-checklist-card <?php echo $item['completed'] ? 'completed' : ''; ?>" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=\'settings\']').click(); setTimeout(function() { var el = jQuery('<?php echo esc_js($item['target_id']); ?>'); if (el.length) { el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
+                        <div class="ainap-checklist-card <?php echo $item['completed'] ? 'completed' : ''; ?>" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=\'<?php echo esc_js(isset($item['target_tab']) ? $item['target_tab'] : 'settings'); ?>\']').click(); setTimeout(function() { var el = jQuery('<?php echo esc_js($item['target_id']); ?>'); if (el.length) { el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
                             <div style="width: 22px; height: 22px; border-radius: 50%; background: <?php echo $item['completed'] ? '#10b981' : '#94a3b8'; ?>; display: flex; align-items: center; justify-content: center; color: #fff; shrink: 0; margin-top: 1px;">
                                 <span class="dashicons <?php echo $item['completed'] ? 'dashicons-yes' : 'dashicons-no'; ?>" style="font-size: 14px; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center;"></span>
                             </div>

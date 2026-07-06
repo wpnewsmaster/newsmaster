@@ -1,29 +1,9 @@
 [
   {
-    "id": "7day",
-    "name": "7 Days Premium Trial",
-    "nameBn": "৭ দিন প্রিমিয়াম ট্রায়াল",
-    "price": 0,
-    "key": "WPMS-7DAY-PRO1-7777",
-    "duration": "7 days",
-    "prefix": "7DAY",
-    "pattern": "WPMS-7DAY-XXXX",
-    "features": [
-      "1 Authorized Site License",
-      "Paraphrase 10 news articles",
-      "Standard Gemini 1.5 Flash Model",
-      "Unsplash images integration"
-    ],
-    "badge": "Trial",
-    "color": "slate",
-    "enabled": true,
-    "order": 1
-  },
-  {
     "id": "1mon",
     "name": "1-Month Premium Plan",
     "nameBn": "১-মাস প্রিমিয়াম প্ল্যান",
-    "price": 30,
+    "price": 19,
     "key": "WPMS-1MON-PRO1-1111",
     "duration": "1 month",
     "prefix": "1MON",
@@ -32,11 +12,11 @@
       "1 Authorized Site License",
       "Unlimited RSS Feed sources",
       "Paraphrase 50 news articles",
-      "Gemini 2.0 & 2.5 Flash Models",
-      "Unsplash images integration",
+      "Gemini 3.5 Flash Model",
+      "Smart Image Harvesting Pipeline",
       "Instant SEO indexation pings"
     ],
-    "badge": "Starter",
+    "badge": "Budget",
     "color": "blue",
     "enabled": true,
     "order": 2
@@ -54,11 +34,11 @@
       "1 Authorized Site License",
       "Unlimited RSS Feed sources",
       "Paraphrase 150 news articles",
-      "Gemini 2.0 & 2.5 Flash Models",
-      "Unsplash images integration",
+      "Gemini 3.5 Flash Model",
+      "Smart Image Harvesting Pipeline",
       "Instant SEO indexation pings",
       "Cron generator & custom schedules",
-      "24/7 dedicated email support"
+      "24/7 priority email support"
     ],
     "badge": "Popular",
     "color": "blue",
@@ -78,8 +58,8 @@
       "1 Authorized Site License",
       "Unlimited RSS Feed sources",
       "Paraphrase 250 news articles",
-      "Gemini 2.0 & 2.5 Flash Models",
-      "Unsplash images integration",
+      "Gemini 3.5 Flash Model",
+      "Smart Image Harvesting Pipeline",
       "Instant SEO indexation pings",
       "Cron generator & custom schedules",
       "24/7 priority support"
@@ -102,13 +82,13 @@
       "1 Authorized Site License",
       "Unlimited RSS Feed sources",
       "Unlimited AI paraphrasing",
-      "Gemini 1.5 Pro (Reasoning model)",
-      "Unsplash images integration",
+      "Gemini 3.5 Flash & 3.1 Pro Models",
+      "Advanced Image Harvesting Pipeline",
       "Instant SEO indexation pings",
       "Cron generator & custom schedules",
       "Dedicated Skype manager support"
     ],
-    "badge": "Yearly Save",
+    "badge": "Most Popular",
     "color": "amber",
     "enabled": true,
     "order": 5
@@ -126,13 +106,13 @@
       "1 Authorized Site License",
       "Unlimited RSS Feed sources",
       "Unlimited AI paraphrasing",
-      "Gemini 1.5 Pro (Reasoning model)",
-      "Unsplash images integration",
+      "Gemini 3.5 Flash & 3.1 Pro Models",
+      "Advanced Image Harvesting Pipeline",
       "Instant SEO indexation pings",
       "Cron generator & custom schedules",
       "Dedicated Skype manager support"
     ],
-    "badge": "Super Save",
+    "badge": "Best Value",
     "color": "emerald",
     "enabled": true,
     "order": 6
@@ -140,25 +120,47 @@
   {
     "id": "lifetime",
     "name": "Lifetime Elite Agency",
-    "nameBn": "আজীবন কুপন এজেন্সি",
+    "nameBn": "লাইফটাইম এলিট এজেন্সি",
     "price": 299,
     "key": "WPMS-LIFE-PRO1-9999",
     "duration": "lifetime",
     "prefix": "LIFE",
     "pattern": "WPMS-LIFE-XXXX",
     "features": [
-      "Unlimited Site Licenses",
+      "1 Authorized Site License",
       "Unlimited RSS Feed sources",
       "Unlimited AI paraphrasing",
-      "Gemini 1.5 Pro & 2.5 Flash",
-      "Advanced Unsplash image harvester",
+      "Gemini 3.5 Flash & 3.1 Pro Models",
+      "Advanced Image Harvesting Pipeline",
       "Instant SEO indexation pings",
       "Cron generator & custom schedules",
-      "Dedicated Skype manager & Zoom support"
+      "Dedicated Skype & WhatsApp support"
     ],
-    "badge": "Agency",
+    "badge": "Lifetime Elite",
     "color": "purple",
     "enabled": true,
     "order": 7
+  },
+  {
+    "id": "3day",
+    "name": "3 Days Premium Trial",
+    "nameBn": "৩ দিন প্রিমিয়াম ট্রায়াল",
+    "price": 0,
+    "key": "WPMS-3DAY-PRO1-3333",
+    "duration": "3 days",
+    "prefix": "3DAY",
+    "pattern": "WPMS-3DAY-XXXX",
+    "features": [
+      "1 Authorized Site License",
+      "Unlimited RSS Feed sources",
+      "Paraphrase 5 news articles daily",
+      "Gemini 3.1 Flash Lite Model",
+      "Basic Image parsing integration",
+      "Standard SEO indexation pings"
+    ],
+    "badge": "3 Days Free!",
+    "color": "emerald",
+    "enabled": true,
+    "order": 1
   }
 ]

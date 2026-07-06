@@ -4,13 +4,10 @@
  * and external API routing.
  */
 
-// Production backend fallback URLs
-const DEV_BACKEND_URL = "https://ais-dev-xtfcjofsbxglfzqeyabt2v-284245979662.asia-southeast1.run.app";
-const PRE_BACKEND_URL = "https://ais-pre-xtfcjofsbxglfzqeyabt2v-284245979662.asia-southeast1.run.app";
-
 /**
  * Gets the correct API base URL based on the current context.
- * Prepend this to relative API endpoints when backend is hosted externally.
+ * For Netlify: If VITE_PRODUCTION_API_URL is set, it uses that.
+ * Otherwise, it returns the relative path so Netlify's local proxy (/api/*) can handle it.
  */
 export function getApiUrl(path: string): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
@@ -19,35 +16,19 @@ export function getApiUrl(path: string): string {
     return cleanPath;
   }
 
-  // Extract origin from window.location.href if origin is null or invalid
-  try {
-    const parsed = new URL(window.location.href);
-    if (parsed.origin && parsed.origin !== "null") {
-      return `${parsed.origin}${cleanPath}`;
-    }
-  } catch (e) {
-    // Fallback to manual parsing if URL constructor isn't supported or fails
-  }
-
-  const origin = window.location.origin;
   const hostname = window.location.hostname;
+  const prodApiUrl = (import.meta as any).env.VITE_PRODUCTION_API_URL;
 
-  // If window has a valid, non-null origin, use it directly (e.g. within same container)
-  if (origin && origin !== "null" && (
-    hostname === "localhost" ||
-    hostname === "127.0.0.1" ||
-    hostname.includes("run.app") ||
-    hostname.includes("webcontainer")
-  )) {
-    return `${origin}${cleanPath}`;
+  // 1. If we have a dedicated production API URL set, use it.
+  // We exclude AIS preview domains to allow local testing to continue using AIS backend.
+  if (prodApiUrl && !hostname.includes("run.app") && !hostname.includes("webcontainer")) {
+    return `${prodApiUrl.replace(/\/$/, "")}${cleanPath}`;
   }
 
-  // If running inside a sandboxed iframe with null origin, check window location URL
-  const href = window.location.href || "";
-  const isDev = href.includes("-dev-");
-  const fallbackUrl = isDev ? DEV_BACKEND_URL : PRE_BACKEND_URL;
-
-  return `${fallbackUrl}${cleanPath}`;
+  // 2. Default: Return relative path.
+  // This allows the browser to hit /api/login on the SAME domain.
+  // Netlify will then use its _redirects or netlify.toml to proxy this request to the backend.
+  return cleanPath;
 }
 
 /**

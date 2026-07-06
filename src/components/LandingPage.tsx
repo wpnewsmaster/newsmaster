@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { motion } from "motion/react";
-import { Check, X, ShieldAlert, Sparkles, HelpCircle, ArrowRight, Star, Zap, Coins, Lock, Image, BadgePercent, ShieldCheck, Activity, Copy, CheckCircle2, Globe, Link, ExternalLink, Database, Shield } from "lucide-react";
+import { Check, X, ShieldAlert, Sparkles, HelpCircle, ArrowRight, Star, Zap, Coins, Lock, Image, BadgePercent, ShieldCheck, Activity, Copy, CheckCircle2, Globe, Link, ExternalLink, Database, Shield, FileText } from "lucide-react";
 import { getApiUrl, safeJson } from "../lib/api-helper";
 
 interface LandingPageProps {
@@ -945,9 +945,70 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
             </div>
             <div className="space-y-0.5">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">Protection</span>
-              <span className="text-xs font-bold text-slate-700 block leading-none">7-Day Money-Back Guarantee</span>
+              <span className="text-xs font-bold text-slate-700 block leading-none">3-Day Money-Back Guarantee</span>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* AI Workflow Section: 4 Simple Steps */}
+      <div className="max-w-6xl mx-auto px-4 py-16" id="ai-workflow-steps">
+        <div className="text-center space-y-4 mb-12">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            {language === "bn" ? "কিভাবে WP NewsMaster কাজ করে?" : "How WP NewsMaster Works?"}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 max-w-2xl mx-auto">
+            {language === "bn" 
+              ? "মাত্র ৪টি সহজ ধাপে আপনার নিউজ ওয়েবসাইটকে সম্পূর্ণ অটোমেটিক করুন। কোন কোডিং বা ম্যানুয়াল টাইপিং এর প্রয়োজন নেই।" 
+              : "Turn your WordPress site into a 24/7 news machine in 4 simple steps. Zero manual work required."}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 relative">
+          {/* Connector Lines (Desktop Only) */}
+          <div className="hidden md:block absolute top-1/2 left-0 w-full h-0.5 bg-slate-100 -z-10" />
+          
+          {[
+            {
+              step: "01",
+              title: language === "bn" ? "ফিড সংযুক্ত করুন" : "Connect Feeds",
+              desc: language === "bn" ? "যেকোন পপুলার নিউজ সাইটের RSS ফিড বা লিঙ্ক যোগ করুন।" : "Add any RSS or XML feed from your favorite news sources.",
+              icon: <Globe className="w-6 h-6" />,
+              color: "bg-blue-600"
+            },
+            {
+              step: "02",
+              title: language === "bn" ? "AI প্রসেসিং" : "AI Processing",
+              desc: language === "bn" ? "Gemini AI স্বয়ংক্রিয়ভাবে খবরটি পড়বে, বুঝবে এবং নতুন করে লিখবে।" : "Gemini AI reads, understands, and rewrites articles.",
+              icon: <Sparkles className="w-6 h-6" />,
+              color: "bg-purple-600"
+            },
+            {
+              step: "03",
+              title: language === "bn" ? "ইমেজ ও এসইও" : "Image & SEO",
+              desc: language === "bn" ? "স্বয়ংক্রিয় ছবি সংগ্রহ, মেটা ট্যাগ এবং ইন্টারনাল লিঙ্কিং সম্পন্ন হবে।" : "Automatic image harvesting and SEO tags are added.",
+              icon: <Activity className="w-6 h-6" />,
+              color: "bg-emerald-600"
+            },
+            {
+              step: "04",
+              title: language === "bn" ? "অটো পাবলিশ" : "Auto Publish",
+              desc: language === "bn" ? "নির্ধারিত সময়ে খবরটি সরাসরি আপনার সাইটে প্রকাশিত হয়ে যাবে।" : "Your unique article is published instantly.",
+              icon: <CheckCircle2 className="w-6 h-6" />,
+              color: "bg-amber-600"
+            }
+          ].map((item, idx) => (
+            <div key={idx} className="relative bg-white p-6 rounded-2xl border border-slate-200 shadow-xs hover:shadow-md transition-all group">
+              <div className={`w-12 h-12 ${item.color} text-white rounded-xl flex items-center justify-center mb-6 shadow-lg shadow-blue-500/10 group-hover:scale-110 transition-transform`}>
+                {item.icon}
+              </div>
+              <div className="absolute top-6 right-6 text-3xl font-black text-slate-50 italic opacity-20 group-hover:opacity-40 transition-opacity">
+                {item.step}
+              </div>
+              <h3 className="text-base font-bold text-slate-900 mb-2">{item.title}</h3>
+              <p className="text-xs text-slate-500 leading-relaxed">{item.desc}</p>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -986,7 +1047,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 </div>
                 <div className="flex items-baseline gap-1 py-2">
                   <span className="text-3xl font-extrabold text-slate-900">{getPlanPriceString("3day", 0)}</span>
-                  <span className="text-xs text-slate-400">{getPlanDurationLabel("3day", "7 Days Trial", "৭ দিন ট্রায়াল")}</span>
+                  <span className="text-xs text-slate-400">{getPlanDurationLabel("3day", "3 Days Trial", "৩ দিন ট্রায়াল")}</span>
                 </div>
                 <hr className="border-slate-100" />
                 <ul className="space-y-2.5">
@@ -1705,8 +1766,84 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                 <td className="p-4 text-slate-600">Skype / Telegram Manager</td>
                 <td className="p-4 text-blue-600 font-bold">Skype / WhatsApp Manager (24/7)</td>
               </tr>
+              {/* Row 8: Indexing */}
+              <tr>
+                <td className="p-4 font-bold text-slate-900">Search Engine Indexing Pings</td>
+                <td className="p-4 text-rose-500"><X className="w-4 h-4 mx-auto" /></td>
+                <td className="p-4 text-emerald-500"><Check className="w-4 h-4 mx-auto" /></td>
+                <td className="p-4 text-emerald-500"><Check className="w-4 h-4 mx-auto" /></td>
+                <td className="p-4 text-emerald-500"><Check className="w-4 h-4 mx-auto" /></td>
+              </tr>
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* On-Page SEO Mastery Section */}
+      <div className="max-w-6xl mx-auto px-4 py-20 bg-slate-900 rounded-3xl overflow-hidden relative" id="seo-mastery-section">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
+        
+        <div className="relative z-10 space-y-12">
+          <div className="text-center space-y-4 max-w-3xl mx-auto">
+            <div className="inline-flex items-center gap-1.5 bg-blue-500/20 text-blue-300 px-3.5 py-1 rounded-full border border-blue-500/30 text-xs font-bold uppercase tracking-wider">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>SEO RANKING BLUEPRINT</span>
+            </div>
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-snug">
+              {language === "bn" 
+                ? "ওয়ার্ডপ্রেস নিউজ পোর্টাল র‍্যাঙ্কিং এর জন্য আল্টিমেট অন-পেজ এসইও গাইড" 
+                : "The Ultimate On-Page SEO Guide for Automated News Portals"}
+            </h2>
+            <p className="text-xs sm:text-base text-slate-400 leading-relaxed">
+              {language === "bn"
+                ? "গুগল সার্চ ও গুগল নিউজ ফিডে আপনার সাইটকে ১ নম্বরে র‍্যাঙ্ক করাতে এবং অর্গানিক ট্রাফিক বাড়াতে নিচের টিপসগুলো অনুসরণ করুন।"
+                : "Master the critical on-page ranking factors that will dominate search engines and skyrocket your organic traffic."}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[
+              {
+                title: language === "bn" ? "ইউনিক হেডিং ও সাব-হেডিং" : "Unique H1-H3 Architecture",
+                desc: language === "bn" ? "সংবাদের টাইটেল এবং সাব-টাইটেল অবশ্যই আকর্ষণীয় ও ইউনিক হতে হবে যা আমরা এআই দিয়ে নিশ্চিত করি।" : "AI ensures every headline and subheading is distinct, catchy, and optimized for keywords.",
+                icon: <FileText className="w-5 h-5 text-blue-400" />
+              },
+              {
+                title: language === "bn" ? "স্মার্ট ইমেজ অল্ট টেক্সট" : "Smart Image Alt Optimization",
+                desc: language === "bn" ? "প্রতিটি ছবির অল্ট টেক্সট এবং ডেসক্রিপশন গুগল ইমেজ সার্চের জন্য অপ্টিমাইজ করা অত্যন্ত জরুরি।" : "Automatic alt tag generation helps your images rank in Google and Bing Image Search.",
+                icon: <Activity className="w-5 h-5 text-emerald-400" />
+              },
+              {
+                title: language === "bn" ? "ইন্টারনাল লিঙ্কিং" : "Intelligent Internal Linking",
+                desc: language === "bn" ? "পুরানো সংবাদের সাথে নতুন সংবাদের প্রাসঙ্গিক লিঙ্ক যুক্ত করা সাইটের অথরিটি বাড়ায়।" : "Cross-link relevant articles automatically to build site authority and keep users engaged.",
+                icon: <Link className="w-5 h-5 text-purple-400" />
+              },
+              {
+                title: language === "bn" ? "ইনস্ট্যান্ট ইনডেক্সিং" : "Lightning Fast Indexation",
+                desc: language === "bn" ? "খবর পাবলিশ হওয়ার সাথে সাথেই গুগল ও বিং ক্রলারকে পিং পাঠানো নিশ্চিত করা।" : "Ping search engines the millisecond a post is live to get indexed in minutes, not days.",
+                icon: <Zap className="w-5 h-5 text-amber-400" />
+              },
+              {
+                title: language === "bn" ? "মোবাইল ফ্রেন্ডলি লেআউট" : "Mobile-First Accessibility",
+                desc: language === "bn" ? "নিউজ রিডারদের একটি বড় অংশ মোবাইল ব্যবহারকারী, তাই সাইট ১০০% রেসপনসিভ হওয়া উচিত।" : "Clean, fast-loading interfaces ensure high retention rates from mobile news readers.",
+                icon: <Globe className="w-5 h-5 text-sky-400" />
+              },
+              {
+                title: language === "bn" ? "কিওয়ার্ড ডেনসিটি কন্ট্রোল" : "Natural Keyword Density",
+                desc: language === "bn" ? "কীওয়ার্ড স্টাফিং এড়িয়ে প্রাকৃতিক ভাষায় কন্টেন্ট রাইটিং নিশ্চিত করা।" : "AI maintains natural readability while subtly optimizing for your target news keywords.",
+                icon: <ShieldCheck className="w-5 h-5 text-rose-400" />
+              }
+            ].map((item, idx) => (
+              <div key={idx} className="bg-slate-800/40 border border-slate-700/50 p-6 rounded-2xl hover:bg-slate-800/60 transition-all group">
+                <div className="w-10 h-10 rounded-xl bg-slate-700/50 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                  {item.icon}
+                </div>
+                <h3 className="text-sm font-bold text-white mb-2">{item.title}</h3>
+                <p className="text-[11px] text-slate-400 leading-relaxed">{item.desc}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -1913,7 +2050,7 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                     <p className="text-[11px] text-slate-600 leading-relaxed">
                       {language === "bn"
                         ? "পেমেন্ট সম্পন্ন করার পর সিস্টেম আপনাকে লাইসেন্স কোড প্রদান করবে। কোনো কারণে পেজ বন্ধ হয়ে গেলে mdjeehad@gmail.com এ যোগাযোগ করুন।"
-                        : "After completing your transaction, you will receive your WP NewsMaster activation license code instantly."}
+                        : "After completing your transaction, you will receive your WP NewsMaster activation license code instantly. Contact mdjeehad@gmail.com for help."}
                     </p>
                   </div>
 
@@ -1935,26 +2072,26 @@ export function LandingPage({ onNavigateToDemo, language }: LandingPageProps) {
                         {language === "bn" ? "নির্বাচিত প্ল্যান" : "Selected Plan"}
                       </span>
                       <h4 className="text-sm font-black text-slate-900">
-                        {language === "bn" ? tierDetails[selectedTier].nameBn : tierDetails[selectedTier].name}
+                        {tierDetails[selectedTier] ? (language === "bn" ? tierDetails[selectedTier].nameBn : tierDetails[selectedTier].name) : "Loading..."}
                       </h4>
                     </div>
                     <div className="text-right">
                       {couponApplied ? (
                         <div className="space-y-0.5">
                           <span className="text-[10px] line-through text-slate-400 font-bold block">
-                            ${tierDetails[selectedTier].price} USD
+                            ${tierDetails[selectedTier]?.price || 0} USD
                           </span>
                           <span className="text-base font-extrabold text-blue-700 block">
-                            ${Math.round(tierDetails[selectedTier].price * 0.9 * 100) / 100} USD
+                            ${Math.round((tierDetails[selectedTier]?.price || 0) * 0.9 * 100) / 100} USD
                           </span>
                         </div>
                       ) : (
                         <span className="text-base font-extrabold text-slate-900">
-                          ${tierDetails[selectedTier].price} USD
+                          ${tierDetails[selectedTier]?.price || 0} USD
                         </span>
                       )}
                       <span className="text-[9px] text-slate-400 block mt-0.5">
-                        ≈ ৳{Math.round((couponApplied ? tierDetails[selectedTier].price * 0.9 : tierDetails[selectedTier].price) * 118).toLocaleString()} BDT
+                        ≈ ৳{Math.round((couponApplied ? (tierDetails[selectedTier]?.price || 0) * 0.9 : (tierDetails[selectedTier]?.price || 0)) * 118).toLocaleString()} BDT
                       </span>
                     </div>
                   </div>

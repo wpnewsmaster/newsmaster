@@ -11,6 +11,9 @@ import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import JSZip from "jszip";
 import crypto from "crypto";
+import helmet from "helmet";
+import cors from "cors";
+import rateLimit from "express-rate-limit";
 import { wordpressPluginFiles } from "./src/plugin-files.js";
 import { PaymentsDatabase } from "./src/lib/payments-db.js";
 import { PiprapayService } from "./src/lib/piprapay-service.js";
@@ -24,7 +27,46 @@ const __dirname = path.resolve();
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = process.env.PORT || 3000;
+
+  // Security headers
+  app.use(helmet({
+    contentSecurityPolicy: false, // Disable for SPA development compatibility
+    crossOriginEmbedderPolicy: false
+  }));
+
+  // CORS Configuration
+  const allowedOrigins = [
+    "https://wpnewsmaster.netlify.app",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000"
+  ];
+
+  app.use(cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.indexOf(origin) !== -1 || process.env.NODE_ENV !== "production") {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "x-sandbox-role", "x-sandbox-token"]
+  }));
+
+  // Rate Limiting for sensitive endpoints
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 100, // Limit each IP to 100 requests per window
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many requests, please try again later." }
+  });
+
+  app.use("/api/", apiLimiter);
+
+  app.use(express.json());
 
   const getPluginLastModified = (): string => {
     try {
@@ -41,27 +83,33 @@ async function startServer() {
     }
   };
 
-  app.use(express.json());
-
-  // CORS Middleware handling OPTIONS preflight and custom headers
-  app.use((req, res, next) => {
-    const origin = req.headers.origin || "*";
-    
-    if (origin === "*" || origin === "null") {
-      res.setHeader("Access-Control-Allow-Origin", "*");
-    } else {
-      res.setHeader("Access-Control-Allow-Origin", origin);
-      res.setHeader("Access-Control-Allow-Credentials", "true");
-    }
-    
-    res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-sandbox-role, x-sandbox-token");
-    
-    if (req.method === "OPTIONS") {
-      res.sendStatus(200);
-      return;
-    }
+  // Strict Cache-Control and No-Cache headers for all API requests to prevent stale production responses
+  app.use("/api", (req, res, next) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.setHeader("Surrogate-Control", "no-store");
     next();
+  });
+
+  // Health and Versioning endpoints for deployment verification
+  app.get("/api/health", (req, res) => {
+    res.json({ 
+      status: "ok", 
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      version: "1.3.0",
+      build: "prod-f4b2e8d"
+    });
+  });
+
+  app.get("/api/version", (req, res) => {
+    res.json({ 
+      version: "1.3.0", 
+      buildTime: "2026-07-05T21:02:00Z",
+      commit: "prod-f4b2e8d",
+      backend: "production-hosting"
+    });
   });
 
   // Initialize Gemini SDK with telemetry header
@@ -4525,9 +4573,18 @@ Do not add any markdown packaging (such as \`\`\`json) outside of this JSON bloc
     }
   }, 60000);
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Express simulation server listening on http://0.0.0.0:${PORT}`);
-    setupBackgroundCron(); // Automatically start background cron publisher on boot
+  const server = app.listen(Number(PORT), "0.0.0.0", () => {
+    console.log(`Production server listening on port ${PORT}`);
+    setupBackgroundCron(); 
+  });
+
+  // Graceful shutdown handling for Cloud Run
+  process.on("SIGTERM", () => {
+    console.log("SIGTERM received. Shutting down gracefully...");
+    server.close(() => {
+      console.log("Process terminated.");
+      process.exit(0);
+    });
   });
 }
 

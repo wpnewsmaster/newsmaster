@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Sparkles, ShieldCheck, Mail, Phone, ExternalLink, Scale, Check, Printer, X, FileText, Landmark } from "lucide-react";
+import { BUILD_INFO } from "../version";
 
 interface FooterProps {
   language: "en" | "bn";
@@ -236,7 +237,7 @@ export function Footer({ language, onNavigatePage, externalDocId, onSelectDoc }:
               <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
               <span>Server Online</span>
             </span>
-            <span className="bg-slate-800 px-2 py-1 rounded-md text-slate-400">Version 1.2.0</span>
+            <span className="bg-slate-800 px-2 py-1 rounded-md text-slate-400">Version {BUILD_INFO.version} (Build {BUILD_INFO.commitHash})</span>
           </div>
         </div>
 

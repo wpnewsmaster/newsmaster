@@ -311,8 +311,13 @@ export function DashboardConsole({
         }
       });
       const data = await safeJson(res);
-      if (data.success) {
+      // Handle both { success: true, sites: [] } and raw array []
+      if (Array.isArray(data)) {
+        setCronSites(data);
+      } else if (data && data.success) {
         setCronSites(data.sites || []);
+      } else if (data && data.sites) {
+        setCronSites(data.sites);
       }
     } catch (e) {
       console.error("Failed to load cron sites:", e);
@@ -406,12 +411,10 @@ export function DashboardConsole({
   };
 
   useEffect(() => {
-    if (role === "admin") {
-      if (activeTab === "cron-manager") {
-        loadCronSites();
-      } else if (activeTab === "audit-logs") {
-        loadAuditLogs();
-      }
+    if (activeTab === "cron-manager") {
+      loadCronSites();
+    } else if (activeTab === "audit-logs" && role === "admin") {
+      loadAuditLogs();
     }
   }, [role, activeTab]);
 
@@ -519,7 +522,6 @@ export function DashboardConsole({
     
     const presets: Record<string, any> = {
       "3days": { id: "3day", name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "3 days", prefix: "3DAY", pattern: "WPMS-3DAY-XXXX", key: "WPMS-3DAY-PRO1-3333", badge: "Trial", color: "slate" },
-      "7days": { id: "7day", name: "3 Days Premium Trial", nameBn: "৭ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "7 days", prefix: "7DAY", pattern: "WPMS-7DAY-XXXX", key: "WPMS-7DAY-PRO1-7777", badge: "Trial", color: "slate" },
       "15days": { id: "15days", name: "15 Days Premium Trial", nameBn: "১৫ দিন প্রিমিয়াম ট্রায়াল", price: 10, duration: "15 days", prefix: "15DAY", pattern: "WPMS-15DAY-XXXX", key: "WPMS-15DA-PRO1-1515", badge: "Mid Trial", color: "blue" },
       "1month": { id: "1mon", name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 30, duration: "1 month", prefix: "1MON", pattern: "WPMS-1MON-XXXX", key: "WPMS-1MON-PRO1-1111", badge: "Starter", color: "blue" },
       "3months": { id: "3mon", name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, duration: "3 months", prefix: "3MON", pattern: "WPMS-3MON-XXXX", key: "WPMS-3MON-PRO1-2222", badge: "Popular", color: "blue" },
@@ -3272,7 +3274,7 @@ export function DashboardConsole({
         )}
 
         {/* --- ⚙️ CENTRAL CRON MANAGER ADMIN VIEW --- */}
-        {role === "admin" && activeTab === "cron-manager" && (
+        {activeTab === "cron-manager" && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
               <div>
