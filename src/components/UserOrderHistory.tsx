@@ -187,7 +187,7 @@ export const UserOrderHistory: React.FC<UserOrderHistoryProps> = ({ userId }) =>
 
   const handleDownloadInvoice = (order: Order) => {
     const invoiceContent = `===========================================================
-                   WP NEWS MASTER RECEIPT / INVOICE
+                   Wp NewsMaster RECEIPT / INVOICE
 ===========================================================
 Invoice Number : ${order.invoiceNumber}
 Date Generated : ${new Date(order.createdAt).toLocaleString()}
@@ -198,7 +198,7 @@ Client ID      : ${order.userId}
 Client Email   : ${order.email}
 ===========================================================
 PRODUCT / PLAN DETAILS:
-Item           : WP News Master Premium License Key
+Item           : Wp NewsMaster Premium License Key
 Tier / Plan    : ${order.tier?.toUpperCase()} Plan
 Unit Price     : BDT ${order.amount} ৳
 ===========================================================
@@ -207,7 +207,7 @@ TOTAL AMOUNT DUE : BDT ${order.amount} ৳ (Vat Inclusive)
 LICENSE KEY (IF ACTIVATED):
 License Key    : ${order.licenseKey || "Awaiting Verification / Pending Approval"}
 ===========================================================
-Thank you for supporting WP News Master.
+Thank you for supporting Wp NewsMaster.
 If you have questions, contact us with your Invoice Number.
 ===========================================================`;
 
@@ -511,7 +511,7 @@ If you have questions, contact us with your Invoice Number.
               <div className="flex-1 overflow-y-auto p-6 space-y-6">
                 <div className="flex justify-between items-start">
                   <div className="space-y-1">
-                    <h3 className="text-sm font-black text-blue-700 tracking-wider">WP News Master Ltd</h3>
+                    <h3 className="text-sm font-black text-blue-700 tracking-wider">Wp NewsMaster Ltd</h3>
                     <p className="text-[9px] text-slate-400 leading-normal">
                       Security Licensing Desk<br />
                       Dhaka, Bangladesh
@@ -548,7 +548,7 @@ If you have questions, contact us with your Invoice Number.
                     <tbody className="divide-y divide-slate-100">
                       <tr>
                         <td className="px-4 py-3">
-                          <p className="font-black text-slate-800">WP News Master Premium License Key</p>
+                          <p className="font-black text-slate-800">Wp NewsMaster Premium License Key</p>
                           <p className="text-[9px] text-slate-400 mt-0.5">Plan Type: {selectedOrder.tier?.toUpperCase()} (Continuous automated updates & security pings)</p>
                         </td>
                         <td className="px-4 py-3 text-right font-black text-slate-950 font-mono">৳{selectedOrder.amount}</td>

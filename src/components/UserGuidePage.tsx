@@ -289,7 +289,7 @@ export function UserGuidePage({ language }: { language: "en" | "bn" }) {
             </div>
           </div>
           <a
-            href="https://wa.me/8801600294494"
+            href="https://wa.me/8801631142394"
             target="_blank"
             rel="noopener noreferrer"
             className="w-full md:w-auto px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-md shadow-emerald-600/10 flex items-center justify-center gap-2 tracking-wide transition-all cursor-pointer whitespace-nowrap"

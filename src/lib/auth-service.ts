@@ -38,7 +38,8 @@ export class AuthService {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
     
-    const role = email === "jeehadwp@gmail.com" ? "admin" : "customer";
+    const adminEmails = ["jeehadwp@gmail.com", "admin@wpnewsmaster.com", "jeehadjeehan@gmail.com"];
+    const role = adminEmails.includes(email) ? "admin" : "customer";
     
     const customerData: CustomerUser = {
       uid: user.uid,
@@ -54,15 +55,6 @@ export class AuthService {
   }
 
   static async login(email: string, password: string): Promise<CustomerUser> {
-    if (email === "guest" && password === "admin123") {
-      return {
-        uid: "guest-user-id",
-        name: "Guest Explorer",
-        email: "guest@demo.com",
-        role: "customer",
-        isGuest: true
-      };
-    }
     
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;

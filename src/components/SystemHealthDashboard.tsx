@@ -443,12 +443,12 @@ export function SystemHealthDashboard({
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight" id="dashboard-title-heading">
-                WP NewsMaster Setup &amp; Health Center
+                Wp NewsMaster Setup &amp; Health Center
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
                 {language === "en" 
                   ? "Enterprise-grade AI News Automation cockpit and status compliance panel."
-                  : "আপনার WP NewsMaster ইনস্টলেশনের এন্টারপ্রাইজ-গ্রেড ড্যাশবোর্ড ও রিয়েল-টাইম স্বাস্থ্য পরিমাপক।"}
+                  : "আপনার Wp NewsMaster ইনস্টলেশনের এন্টারপ্রাইজ-গ্রেড ড্যাশবোর্ড ও রিয়েল-টাইম স্বাস্থ্য পরিমাপক।"}
               </p>
             </div>
           </div>
@@ -493,7 +493,7 @@ export function SystemHealthDashboard({
               Congratulations!
             </h2>
             <p className="text-emerald-50 text-xs sm:text-sm font-semibold leading-relaxed">
-              Your WP NewsMaster 5 plugin is fully configured and 100% optimized for hands-free autonomous crawling, high-quality Bengali translation, and instant search-optimized publishing.
+              Your Wp NewsMaster 5 plugin is fully configured and 100% optimized for hands-free autonomous crawling, high-quality Bengali translation, and instant search-optimized publishing.
             </p>
             <div className="flex flex-col items-center justify-center space-y-2 pt-2">
               <span className="text-3xl tracking-widest text-amber-300 font-extrabold block drop-shadow-md">★★★★★</span>

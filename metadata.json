@@ -1,0 +1,6 @@
+{
+  "name": "WP NewsMaster",
+  "description": "AI-powered WordPress News Auto Publisher with manual payment verification and premium license management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

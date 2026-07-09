@@ -18,7 +18,7 @@ export function ContactPage({ language }: ContactPageProps) {
       whatsAppValue: "+880 1631-142394",
       whatsAppDesc: "Click to chat instantly with our digital solution manager.",
       emailTitle: "Email Us",
-      emailValue: "mdjeehad@gmail.com",
+      emailValue: "realtimebd24@gmail.com",
       emailDesc: "Send your inquiries, custom requirements, or license support tickets.",
       officeTitle: "Main Office",
       officeValue: "Dhaka, Bangladesh",
@@ -45,7 +45,7 @@ export function ContactPage({ language }: ContactPageProps) {
       whatsAppValue: "+৮৮০ ১৬০০-২৯৪৪৯৪",
       whatsAppDesc: "আমাদের ডিজিটাল সলিউশন ম্যানেজারের সাথে সরাসরি চ্যাট করতে ক্লিক করুন।",
       emailTitle: "ইমেইল করুন",
-      emailValue: "mdjeehad@gmail.com",
+      emailValue: "realtimebd24@gmail.com",
       emailDesc: "যেকোনো জিজ্ঞাসা, কাস্টম রিকোয়ারমেন্ট অথবা লাইসেন্স সংক্রান্ত মেইল পাঠান।",
       officeTitle: "প্রধান কার্যালয়",
       officeValue: "ঢাকা, বাংলাদেশ",
@@ -100,7 +100,7 @@ export function ContactPage({ language }: ContactPageProps) {
           
           {/* WhatsApp Channel */}
           <a
-            href="https://wa.me/8801600294494"
+            href="https://wa.me/8801631142394"
             target="_blank"
             rel="noopener noreferrer"
             className="block p-6 bg-white border border-slate-200/80 rounded-2xl hover:border-emerald-300 hover:shadow-xs transition-all relative overflow-hidden group"
@@ -126,7 +126,7 @@ export function ContactPage({ language }: ContactPageProps) {
 
           {/* Email Channel */}
           <a
-            href="mailto:mdjeehad@gmail.com"
+            href="mailto:realtimebd24@gmail.com"
             className="block p-6 bg-white border border-slate-200/80 rounded-2xl hover:border-blue-300 hover:shadow-xs transition-all relative overflow-hidden group"
           >
             <div className="absolute right-0 top-0 w-24 h-24 bg-blue-500/5 rounded-bl-full pointer-events-none transition-all group-hover:scale-110" />

@@ -792,7 +792,7 @@ export function DashboardConsole({
         }, 3000);
       } else if (attempts >= maxAttempts) {
         clearInterval(pollInterval);
-        console.warn(`[WP NewsMaster Health Center] Scrolling failed: Element with ID "${targetId}" not found in Control Panel.`);
+        console.warn(`[Wp NewsMaster Health Center] Scrolling failed: Element with ID "${targetId}" not found in Control Panel.`);
       }
     }, intervalTime);
   };
@@ -1685,7 +1685,7 @@ export function DashboardConsole({
                         <button
                           type="button"
                           onClick={() => {
-                            const content = `WP NEWS MASTER PREMIUM LICENSE KEY
+                            const content = `Wp NewsMaster PREMIUM LICENSE KEY
 -------------------------------------------
 Plan Type: ${generatedLicense.tier?.toUpperCase()}
 License Key: ${generatedLicense.key}
@@ -1695,7 +1695,7 @@ Status: Valid (Cryptographically Signed)
 Instructions:
 1. Copy the license key above.
 2. Go to your WordPress Dashboard.
-3. Open WP News Master settings.
+3. Open Wp NewsMaster settings.
 4. Paste the key into the License Key field and click Save & Activate.
 -------------------------------------------`;
                             const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -4138,7 +4138,7 @@ Instructions:
               <div className="border-b border-slate-100 pb-4 mb-6">
                 <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
                   <Users className="w-5 h-5 text-emerald-600" />
-                  WP NewsMaster Customer Registry
+                  Wp NewsMaster Customer Registry
                 </h2>
                 <p className="text-xs text-slate-500 font-medium">View and manage all registered customers, their plans, and license assignments.</p>
               </div>
@@ -4153,7 +4153,7 @@ Instructions:
               <div>
                 <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5 font-sans">
                   <FileText className="w-4 h-4 text-slate-500" />
-                  WP NewsMaster Security Audit Trail
+                  Wp NewsMaster Security Audit Trail
                 </h4>
                 <p className="text-xs text-slate-500 mt-1">
                   Chronological log of license triggers, domain migrations, and diagnostic events. Built with absolute integrity.
@@ -4363,7 +4363,7 @@ Instructions:
               <Facebook className="w-3.5 h-3.5" /> Facebook
             </a>
             <a 
-              href="https://wa.me/8801600294494" 
+              href="https://wa.me/8801631142394" 
               target="_blank" 
               rel="noopener noreferrer" 
               className="flex items-center gap-1.5 text-[#25D366] hover:opacity-80 transition-all"
@@ -4378,9 +4378,9 @@ Instructions:
               <span className="font-mono text-xs font-bold mr-0.5">S</span> Skype
             </a>
             <a 
-              href="mailto:mdjeehad@gmail.com" 
+              href="mailto:realtimebd24@gmail.com" 
               className="flex items-center gap-1 text-rose-600 hover:opacity-80 transition-all font-sans"
-              title="Email: mdjeehad@gmail.com"
+              title="Email: realtimebd24@gmail.com"
             >
               <Mail className="w-3.5 h-3.5" /> Email
             </a>

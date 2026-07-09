@@ -1,5 +1,5 @@
 /**
- * API Helper utility for WP NewsMaster 5
+ * API Helper utility for Wp NewsMaster 5
  * Implements strict response verification, content-type checks, 
  * and external API routing.
  */

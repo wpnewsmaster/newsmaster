@@ -9,10 +9,10 @@ interface AboutPageProps {
 export function AboutPage({ language }: AboutPageProps) {
   const t = {
     en: {
-      title: "About WP NewsMaster",
+      title: "About Wp NewsMaster",
       subtitle: "The Next-Generation Automated News Paraphrasing & Auto-Publishing Suite",
-      description: "WP NewsMaster is engineered to revolutionize digital publishing for Bengali media outlets. By leveraging advanced artificial intelligence, this solution autonomously crawls RSS feeds, translates/paraphrases articles into high-quality standard Bengali, and publishes optimized posts directly to self-hosted WordPress sites.",
-      whyChooseUs: "Why Choose WP NewsMaster?",
+      description: "Wp NewsMaster is engineered to revolutionize digital publishing for Bengali media outlets. By leveraging advanced artificial intelligence, this solution autonomously crawls RSS feeds, translates/paraphrases articles into high-quality standard Bengali, and publishes optimized posts directly to self-hosted WordPress sites.",
+      whyChooseUs: "Why Choose Wp NewsMaster?",
       sectionTitle1: "Pristine Paraphrasing",
       sectionDesc1: "No literal or robotic translations. Our customized Gemini-tuned prompts generate highly natural, readable, and elegant standard Bengali prose.",
       sectionTitle2: "Autopilot Efficiency",
@@ -22,16 +22,16 @@ export function AboutPage({ language }: AboutPageProps) {
       stackTitle: "Our Technology Stack",
       stackDesc: "Built on enterprise-grade OOP PHP architecture and compliant with WordPress VIP coding standards.",
       teamTitle: "Our Team & Craftsmanship",
-      teamDesc: "WP NewsMaster is crafted and maintained by top-tier solution architects specializing in AI integration, SEO optimization, and high-performance WordPress systems.",
+      teamDesc: "Wp NewsMaster is crafted and maintained by top-tier solution architects specializing in AI integration, SEO optimization, and high-performance WordPress systems.",
       authorName: "Md Ziarul Islam Jeehad",
       authorRole: "Full Stack Digital Solution Expert",
       authorTagline: "Committed to delivering rock-solid digital solutions with flawless code design and robust architectures."
     },
     bn: {
-      title: "WP NewsMaster সম্পর্কে",
+      title: "Wp NewsMaster সম্পর্কে",
       subtitle: "নেক্সট-জেনারেশন অটোমেটেড নিউজ প্যারাফ্রেজিং এবং ওয়ার্ডপ্রেস অটো-পাবলিশিং স্যুট",
-      description: "WP NewsMaster মূলত বাংলা নিউজ পোর্টালগুলোর জন্য তৈরি একটি স্বয়ংক্রিয় এআই সিস্টেম। এই সমাধানটি স্বয়ংক্রিয়ভাবে বিভিন্ন আরএসএস সোর্স থেকে সংবাদ সংগ্রহ করে, জেমিনি এআই-এর মাধ্যমে নির্ভুল ও সাবলীল বাংলা ভাষায় রিরাইট করে এবং সরাসরি আপনার ওয়ার্ডপ্রেস সাইটে প্রকাশ করে। কোনো মানুষের সাহায্য ছাড়াই!",
-      whyChooseUs: "কেন WP NewsMaster বেছে নেবেন?",
+      description: "Wp NewsMaster মূলত বাংলা নিউজ পোর্টালগুলোর জন্য তৈরি একটি স্বয়ংক্রিয় এআই সিস্টেম। এই সমাধানটি স্বয়ংক্রিয়ভাবে বিভিন্ন আরএসএস সোর্স থেকে সংবাদ সংগ্রহ করে, জেমিনি এআই-এর মাধ্যমে নির্ভুল ও সাবলীল বাংলা ভাষায় রিরাইট করে এবং সরাসরি আপনার ওয়ার্ডপ্রেস সাইটে প্রকাশ করে। কোনো মানুষের সাহায্য ছাড়াই!",
+      whyChooseUs: "কেন Wp NewsMaster বেছে নেবেন?",
       sectionTitle1: "নির্ভুল ও সাবলীল অনুবাদ",
       sectionDesc1: "কোনো আক্ষরিক বা রোবোটিক অনুবাদ নয়। আমাদের কাস্টমাইজড জেমিনি প্রম্পট অত্যন্ত সাবলীল, প্রাঞ্জল এবং চমৎকার বাংলা ভাষার সংবাদ তৈরি করে।",
       sectionTitle2: "২৪/৭ সম্পূর্ণ স্বয়ংক্রিয়",
@@ -41,7 +41,7 @@ export function AboutPage({ language }: AboutPageProps) {
       stackTitle: "আমাদের টেকনোলজি স্ট্যাক",
       stackDesc: "এন্টারপ্রাইজ-গ্রেড ওওপি (OOP) পিএইচপি আর্কিটেকচার এবং ওয়ার্ডপ্রেস ভিআইপি কোডিং স্ট্যান্ডার্ড অনুসরণ করে সম্পূর্ণ নিরাপদ কোডে তৈরি।",
       teamTitle: "আমাদের লক্ষ্য ও কারিগর",
-      teamDesc: "WP NewsMaster তৈরি করেছেন এবং দেখভাল করছেন এমন অভিজ্ঞ ইঞ্জিনিয়াররা যারা এআই ইন্টিগ্রেশন এবং হাই-পারফরম্যান্স ওয়ার্ডপ্রেস ডেভেলপমেন্টে পারদর্শী।",
+      teamDesc: "Wp NewsMaster তৈরি করেছেন এবং দেখভাল করছেন এমন অভিজ্ঞ ইঞ্জিনিয়াররা যারা এআই ইন্টিগ্রেশন এবং হাই-পারফরম্যান্স ওয়ার্ডপ্রেস ডেভেলপমেন্টে পারদর্শী।",
       authorName: "মোঃ জিয়ারুল ইসলাম জিহাদ",
       authorRole: "ফুল স্ট্যাক ডিজিটাল সলিউশন এক্সপার্ট",
       authorTagline: "ফ্ললেস কোড ডিজাইন এবং শক্তিশালী সফটওয়্যার আর্কিটেকচারের মাধ্যমে সেরা ডিজিটাল সলিউশন প্রদানে প্রতিশ্রুতিবদ্ধ।"

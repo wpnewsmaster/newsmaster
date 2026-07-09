@@ -134,7 +134,7 @@ export default function App() {
             </div>
             
             <p className="text-slate-300 text-sm leading-relaxed">
-              WP NewsMaster requires the following environment variables (or local config fallbacks) to operate. Please define them in your environment settings or a <code className="bg-slate-950 px-1.5 py-0.5 rounded text-red-400 font-mono text-xs">.env</code> file.
+              Wp NewsMaster requires the following environment variables (or local config fallbacks) to operate. Please define them in your environment settings or a <code className="bg-slate-950 px-1.5 py-0.5 rounded text-red-400 font-mono text-xs">.env</code> file.
             </p>
 
             <div className="bg-slate-950/80 rounded-lg p-4 font-mono text-xs border border-slate-800/80">
@@ -157,7 +157,7 @@ export default function App() {
             </div>
 
             <div className="mt-4 pt-4 border-t border-slate-800/80 flex justify-between items-center text-[10px] text-slate-500 font-mono">
-              <span>WP NewsMaster System Guard</span>
+              <span>Wp NewsMaster System Guard</span>
               <span>v1.0.0 Stable</span>
             </div>
           </div>
@@ -202,14 +202,14 @@ export default function App() {
     setCustomerUser(user);
     setCustomerAuthOpen(false);
     setActivePage("customer-dashboard");
-    document.title = "Customer Portal - WP NewsMaster";
+    document.title = "Customer Portal - Wp NewsMaster";
   };
 
   const handleCustomerLogout = () => {
     AuthService.logout();
     setCustomerUser(null);
     setActivePage("home");
-    document.title = "WP NewsMaster - AI News Auto Publisher";
+    document.title = "Wp NewsMaster - AI News Auto Publisher";
   };
 
   const navigate = (path: string) => {
@@ -223,23 +223,23 @@ export default function App() {
     if (cleanPath === "/about") {
       setActivePage("about");
       setExternalDocId(null);
-      document.title = "About Us - WP NewsMaster";
+      document.title = "About Us - Wp NewsMaster";
     } else if (cleanPath === "/contact") {
       setActivePage("contact");
       setExternalDocId(null);
-      document.title = "Contact Support - WP NewsMaster";
+      document.title = "Contact Support - Wp NewsMaster";
     } else if (cleanPath === "/user-guide" || cleanPath === "/guide") {
       setActivePage("guide");
       setExternalDocId(null);
-      document.title = "Complete User Guide - WP NewsMaster";
+      document.title = "Complete User Guide - Wp NewsMaster";
     } else if (cleanPath === "/workspace" || cleanPath === "/simulator" || cleanPath === "/developer-login" || cleanPath === "/admin" || cleanPath === "/dashboard") {
       setActivePage("workspace");
       setExternalDocId(null);
-      document.title = "Interactive Platform - WP NewsMaster";
+      document.title = "Interactive Platform - Wp NewsMaster";
     } else if (cleanPath === "/privacy") {
       setActivePage("home");
       setExternalDocId("privacy");
-      document.title = "Privacy Policy - WP NewsMaster";
+      document.title = "Privacy Policy - Wp NewsMaster";
       setTimeout(() => {
         const el = document.getElementById("global-saas-footer");
         if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -247,7 +247,7 @@ export default function App() {
     } else if (cleanPath === "/terms") {
       setActivePage("home");
       setExternalDocId("terms");
-      document.title = "Terms of Service - WP NewsMaster";
+      document.title = "Terms of Service - Wp NewsMaster";
       setTimeout(() => {
         const el = document.getElementById("global-saas-footer");
         if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -255,7 +255,7 @@ export default function App() {
     } else if (cleanPath === "/refund") {
       setActivePage("home");
       setExternalDocId("refund");
-      document.title = "3-Day Money-Back Guarantee Policy - WP NewsMaster";
+      document.title = "3-Day Money-Back Guarantee Policy - Wp NewsMaster";
       setTimeout(() => {
         const el = document.getElementById("global-saas-footer");
         if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -263,7 +263,7 @@ export default function App() {
     } else if (cleanPath === "/eula") {
       setActivePage("home");
       setExternalDocId("license");
-      document.title = "End User License Agreement (EULA) - WP NewsMaster";
+      document.title = "End User License Agreement (EULA) - Wp NewsMaster";
       setTimeout(() => {
         const el = document.getElementById("global-saas-footer");
         if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -271,7 +271,7 @@ export default function App() {
     } else if (cleanPath === "/pricing") {
       setActivePage("home");
       setExternalDocId(null);
-      document.title = "Pricing Packages - WP NewsMaster";
+      document.title = "Pricing Packages - Wp NewsMaster";
       setTimeout(() => {
         const el = document.getElementById("pricing-plans-section");
         if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -279,7 +279,7 @@ export default function App() {
     } else if (cleanPath === "/faq") {
       setActivePage("home");
       setExternalDocId(null);
-      document.title = "Frequently Asked Questions - WP NewsMaster";
+      document.title = "Frequently Asked Questions - Wp NewsMaster";
       setTimeout(() => {
         const el = document.getElementById("faq-section");
         if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -288,23 +288,24 @@ export default function App() {
       setActivePage("workspace");
       setExternalDocId(null);
       setActiveTab("simulator");
-      document.title = "Setup Wizard - WP NewsMaster Cloud Workspace";
+      document.title = "Setup Wizard - Wp NewsMaster Cloud Workspace";
     } else if (cleanPath === "/customer-dashboard" || cleanPath === "/customer-portal") {
       if (customerUser) {
         setActivePage("customer-dashboard");
         setExternalDocId(null);
-        document.title = "Customer Portal - WP NewsMaster";
+        document.title = "Customer Portal - Wp NewsMaster";
       } else if (!authLoading) {
+        // Only redirect if auth is confirmed to be finished and no user exists
         setActivePage("home");
         setExternalDocId(null);
         setCustomerAuthTab("login");
         setCustomerAuthOpen(true);
-        document.title = "Login - WP NewsMaster";
+        document.title = "Login - Wp NewsMaster";
       }
     } else {
       setActivePage("home");
       setExternalDocId(null);
-      document.title = "WP NewsMaster - Advanced AI WordPress Auto Publisher";
+      document.title = "Wp NewsMaster - Advanced AI WordPress Auto Publisher";
     }
   };
 
@@ -319,7 +320,7 @@ export default function App() {
     return () => {
       window.removeEventListener("popstate", handlePopState);
     };
-  }, []);
+  }, [customerUser, authLoading]);
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [language, setLanguage] = useState<"en" | "bn">("en");
@@ -447,7 +448,7 @@ export default function App() {
           tags: ["মানসিক স্বাস্থ্য", "প্রযুক্তি", "স্মার্টফোন"],
           image_url: "https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?q=80&w=600&auto=format&fit=crop",
           published_at: "2026-06-29 14:32:00",
-          seo_title: "স্মার্টফোনের অতিরিক্ত ব্যবহার ও মানসিক স্বাস্থ্য | WP NewsMaster",
+          seo_title: "স্মার্টফোনের অতিরিক্ত ব্যবহার ও মানসিক স্বাস্থ্য | Wp NewsMaster",
           meta_description: "স্মার্টফোনের অনিয়ন্ত্রিত ব্যবহার ও মানসিক স্বাস্থ্যের উপর মারাত্মক প্রভাব নিয়ে জানুন। কীভাবে স্ক্রিন টাইম কমিয়ে সুস্থ থাকা যায় তার গাইডলাইন।",
           focus_keyword: "স্মার্টফোন অতিরিক্ত ব্যবহার",
           seo_keywords: "স্মার্টফোন, মানসিক স্বাস্থ্য, স্ক্রিন টাইম, প্রযুক্তি আসক্তি",
@@ -544,20 +545,20 @@ export default function App() {
     }
   }, [isWorkspaceUnlocked, workspaceRole]);
 
-  // On-page SEO: dynamically update title and meta tags based on the active language and target keyword WP NewsMaster
+  // On-page SEO: dynamically update title and meta tags based on the active language and target keyword Wp NewsMaster
   useEffect(() => {
     document.documentElement.lang = language;
     const titleText = language === "bn"
-      ? "WP NewsMaster - ওয়ার্ডপ্রেস এআই অটো পাবলিশার ও আরএসএস ট্রান্সলেটর প্লাগইন"
-      : "WP NewsMaster - WordPress AI Auto Publisher & RSS Translator Plugin";
+      ? "Wp NewsMaster - ওয়ার্ডপ্রেস এআই অটো পাবলিশার ও আরএসএস ট্রান্সলেটর প্লাগইন"
+      : "Wp NewsMaster - WordPress AI Auto Publisher & RSS Translator Plugin";
     document.title = titleText;
     
     // Update meta description
     const descMeta = document.querySelector('meta[name="description"]');
     if (descMeta) {
       descMeta.setAttribute("content", language === "bn"
-        ? "WP NewsMaster হলো একটি অত্যাধুনিক ওয়ার্ডপ্রেস এআই অটো-পাবলিশার প্লাগইন যা আরএসএস ফিড থেকে খবর সংগ্রহ করে গুগল জেমিনি এআই-এর মাধ্যমে শতভাগ ইউনিক, আকর্ষণীয় ও এসইও-বান্ধব বাংলায় রিরাইট করে স্বয়ংক্রিয়ভাবে প্রকাশ করে।"
-        : "WP NewsMaster is an advanced WordPress AI Auto-Publisher plugin that fetches RSS feeds, translates & rewrites them into high-quality, plagiarism-free Bengali news articles using Google Gemini 3.5 Flash, complete with auto-generated images and SEO schema."
+        ? "Wp NewsMaster হলো একটি অত্যাধুনিক ওয়ার্ডপ্রেস এআই অটো-পাবলিশার প্লাগইন যা আরএসএস ফিড থেকে খবর সংগ্রহ করে গুগল জেমিনি এআই-এর মাধ্যমে শতভাগ ইউনিক, আকর্ষণীয় ও এসইও-বান্ধব বাংলায় রিরাইট করে স্বয়ংক্রিয়ভাবে প্রকাশ করে।"
+        : "Wp NewsMaster is an advanced WordPress AI Auto-Publisher plugin that fetches RSS feeds, translates & rewrites them into high-quality, plagiarism-free Bengali news articles using Google Gemini 3.5 Flash, complete with auto-generated images and SEO schema."
       );
     }
   }, [language]);
@@ -818,7 +819,7 @@ export default function App() {
           tags: ["AI", "Translation", "Automation"],
           image_url: item.image || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop",
           published_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
-          seo_title: `${bnTitle} | WP NewsMaster`,
+          seo_title: `${bnTitle} | Wp NewsMaster`,
           meta_description: bnTitle.substring(0, 140) + "...",
           focus_keyword: bnTitle.split(" ").slice(0, 2).join(" "),
           seo_keywords: "news, translation, wordpress plugin",
@@ -1180,10 +1181,10 @@ export default function App() {
       });
 
       const trialLicenseContent = `========================================================================
-WP NewsMaster Premium Membership - 3-Day Free Trial License Key
+Wp NewsMaster Premium Membership - 3-Day Free Trial License Key
 ========================================================================
 
-Thank you for choosing WP NewsMaster! 
+Thank you for choosing Wp NewsMaster! 
 
 To help you get started immediately, we have pre-attached a 3-Day Free 
 Trial License Key inside this plugin bundle. 
@@ -1195,7 +1196,7 @@ WPMS-3DAY-PRO1-3333
 
 How to Activate:
 1. Upload and activate this plugin inside your WordPress Admin Dashboard.
-2. Go to Settings > WP NewsMaster.
+2. Go to Settings > Wp NewsMaster.
 3. In the license status card, paste the license key above.
 4. Click "Activate License" to unlock all premium features instantly:
    - Access to ultra-smart Gemini 2.5 models
@@ -1244,7 +1245,7 @@ Happy Publishing!`;
               </div>
               <div>
                 <span className="font-black text-slate-900 tracking-tight text-sm uppercase block">
-                  WP NewsMaster
+                  Wp NewsMaster
                 </span>
                 <span className="text-[10px] text-blue-600 font-extrabold uppercase tracking-wider block -mt-0.5">
                   AI News Publisher
@@ -1316,12 +1317,12 @@ Happy Publishing!`;
             <div className="hidden md:flex items-center space-x-3">
               <button
                 onClick={() => setLanguage(language === "en" ? "bn" : "en")}
-                className="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 hover:text-slate-900 rounded-lg text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                className="group px-3 py-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 hover:text-slate-900 rounded-xl text-xs font-bold tracking-wide flex items-center gap-2 transition-all cursor-pointer shadow-sm hover:shadow active:scale-95"
                 title={language === "en" ? "বাংলায় দেখুন" : "Switch to English"}
                 id="header-lang-toggle-btn"
               >
-                <Languages className="w-3.5 h-3.5 text-blue-600" />
-                <span>{language === "en" ? "English" : "বাংলা"}</span>
+                <Globe className="w-4 h-4 text-blue-600 group-hover:rotate-180 transition-transform duration-500" />
+                <span className="uppercase tracking-widest">{language === "en" ? "EN" : "BN"}</span>
               </button>
               {customerUser ? (
                 <>
@@ -1367,11 +1368,11 @@ Happy Publishing!`;
             <div className="md:hidden flex items-center space-x-2">
               <button
                 onClick={() => setLanguage(language === "en" ? "bn" : "en")}
-                className="p-1.5 bg-slate-100 rounded-lg border border-slate-200 text-slate-600 cursor-pointer"
+                className="p-2 bg-white rounded-xl border border-slate-200 text-slate-600 cursor-pointer shadow-sm active:scale-95 transition-all group"
                 title={language === "en" ? "বাংলায় দেখুন" : "Switch to English"}
                 id="mobile-lang-toggle-btn"
               >
-                <Languages className="w-4 h-4 text-blue-600" />
+                <Globe className="w-4 h-4 text-blue-600 group-hover:rotate-180 transition-transform duration-500" />
               </button>
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -1895,7 +1896,7 @@ Happy Publishing!`;
                   {/* Footnote developer credentials info block */}
                   <div className="mt-12 border-t border-slate-200 pt-6 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-slate-400">
                     <div>
-                      <span>WP NewsMaster © 2026. Built with WordPress OOP and Gemini.</span>
+                      <span>Wp NewsMaster © 2026. Built with WordPress OOP and Gemini.</span>
                     </div>
                     <div className="flex items-center gap-4 font-semibold text-[11px] text-slate-500">
                       <span className="flex items-center gap-1">
@@ -1943,22 +1944,22 @@ Happy Publishing!`;
 
       {/* Floating WhatsApp Support Button */}
       <a
-        href="https://wa.me/8801600294494?text=Hello!%20I%20have%20questions%20about%20WP%20NewsMaster."
+        href="https://wa.me/8801631142394?text=Hello!%20I%20need%20help%20with%20Wp%20NewsMaster."
         target="_blank"
         rel="noopener noreferrer"
-        className="fixed bottom-6 right-6 z-50 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full p-3.5 shadow-lg shadow-emerald-500/20 transition-all hover:scale-110 flex items-center justify-center group"
+        className="fixed bottom-6 right-6 z-50 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full p-3.5 shadow-xl shadow-emerald-500/20 transition-all hover:scale-110 flex items-center justify-center group"
         id="whatsapp-support-floating-btn"
-        title="Contact WP NewsMaster Support on WhatsApp"
+        title="Need Help? Chat with us on WhatsApp"
       >
         {/* Pulsing ring */}
-        <span className="absolute inset-0 rounded-full bg-emerald-400 opacity-20 animate-ping pointer-events-none" />
+        <span className="absolute inset-0 rounded-full border-2 border-emerald-400 opacity-0 group-hover:animate-ping pointer-events-none" />
         
         {/* Icon */}
-        <MessageCircle className="w-6 h-6 relative z-10 shrink-0" />
+        <svg className="w-6 h-6 relative z-10 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51a12.8 12.8 0 0 0-.57-.01c-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>
         
         {/* Label on Hover */}
-        <span className="absolute right-14 bg-slate-900 text-white text-[10px] font-bold py-1 px-2.5 rounded-lg whitespace-nowrap shadow-md opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none -translate-x-2 group-hover:translate-x-0">
-          WhatsApp Support (+8801631142394)
+        <span className="absolute right-16 bg-slate-900 text-white text-[11px] font-bold py-1.5 px-3 rounded-xl whitespace-nowrap shadow-xl opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none -translate-x-2 group-hover:translate-x-0">
+          Need Help? Chat with us on WhatsApp
         </span>
       </a>
 

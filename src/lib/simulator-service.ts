@@ -298,7 +298,7 @@ export const SimulatorService = {
         return docSnap.data();
       }
       return {
-        metaTitle: "WP NewsMaster AI - Advanced News Automation",
+        metaTitle: "Wp NewsMaster AI - Advanced News Automation",
         metaDescription: "The world's most advanced AI-powered WordPress news automation plugin.",
         googleSearchConsoleId: "",
         enableSitemap: true,
@@ -573,36 +573,63 @@ export const SimulatorService = {
   },
 
   submitOrder: async (orderData: any) => {
+    console.log("STEP 1: Starting submitOrder", { planId: orderData.planId, domain: orderData.domain });
+    console.log("Auth State:", {
+      currentUser: auth.currentUser ? "Exists" : "Null",
+      uid: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      isAnonymous: auth.currentUser?.isAnonymous
+    });
+
     try {
       let userId = orderData.userId;
       
       // 1. Create User in Auth if password exists and no userId
       if (orderData.password && orderData.email && !userId) {
+        console.log("STEP 2: Creating new user or signing in", orderData.email);
         try {
           const userCredential = await createUserWithEmailAndPassword(auth, orderData.email, orderData.password);
           userId = userCredential.user.uid;
+          console.log("User created successfully, UID:", userId);
 
           // Save User Doc (Customer Profile)
+          console.log("STEP 3: Saving user document to Firestore", `users/${userId}`);
           await setDoc(doc(db, "users", userId), {
             uid: userId,
-            name: orderData.fullName,
+            name: orderData.fullName || orderData.username || "User",
             email: orderData.email,
-            username: orderData.username,
+            username: orderData.username || orderData.email.split('@')[0],
             role: "customer",
             premiumStatus: "inactive",
             registrationDate: new Date().toISOString(),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp()
           });
+          console.log("User document saved.");
         } catch (authErr: any) {
-          if (authErr.code !== 'auth/email-already-in-use') throw authErr;
+          if (authErr.code === 'auth/email-already-in-use') {
+            console.log("Email already in use, attempting to sign in instead.");
+            try {
+              const signinCredential = await signInWithEmailAndPassword(auth, orderData.email, orderData.password);
+              userId = signinCredential.user.uid;
+              console.log("Signed in successfully, UID:", userId);
+            } catch (signinErr: any) {
+              console.error("Sign-in fallback failed:", signinErr.code, signinErr.message);
+              throw new Error("This email is already registered. Please login with your correct password to continue.");
+            }
+          } else {
+            console.error("Auth creation error:", authErr.code, authErr.message);
+            throw authErr;
+          }
         }
       }
 
-      const isTrial = orderData.planId === "trial";
+      const isTrial = orderData.planId === "trial" || orderData.planId === "3day" || orderData.amount === 0;
+      console.log("Is Trial Detection:", { planId: orderData.planId, amount: orderData.amount, isTrial });
       
       let normalizedDomain = "";
       if (isTrial) {
+        console.log("STEP 4: Trial domain validation");
         if (!orderData.domain) {
           throw new Error("Primary Domain is required for a Free Trial.");
         }
@@ -613,31 +640,55 @@ export const SimulatorService = {
           .split('?')[0]
           .trim();
           
+        console.log("Normalized Domain:", normalizedDomain);
         if (!normalizedDomain) {
           throw new Error("Invalid domain provided.");
         }
         
+        console.log("STEP 5: Checking for duplicate trial in 'trialDomains' collection");
         const trialDomainRef = doc(db, "trialDomains", normalizedDomain);
         const trialDomainSnap = await getDoc(trialDomainRef);
         
         if (trialDomainSnap.exists() && trialDomainSnap.data().used) {
+          console.error("Domain already used for trial:", normalizedDomain);
           throw new Error("This domain has already used its free trial.");
         }
         
+        // Check if this domain is already in 'orders' as an approved license
+        console.log("STEP 5b: Checking for existing approved orders for this domain");
+        const existingOrdersQ = query(collection(db, "orders"), where("domain", "==", orderData.domain), where("status", "==", "approved"));
+        const existingOrdersSnap = await getDocs(existingOrdersQ);
+        if (!existingOrdersSnap.empty) {
+          console.error("Domain already has an active license:", orderData.domain);
+          throw new Error("This domain already has an active license registered.");
+        }
+
         // Add to order data for admin review
         orderData.normalizedDomain = normalizedDomain;
+        console.log("Domain check passed.");
       }
 
-      const status = orderData.status || "pending";
-      const licenseKey = null;
+      const status = orderData.status || (isTrial ? "approved" : "pending");
+      let licenseKey = null;
+
+      // Generate license key immediately for trial if status is approved
+      if (isTrial && status === "approved") {
+        console.log("STEP 6: Generating instant license key for trial");
+        const randomPart = Math.random().toString(36).substring(2, 12)?.toUpperCase();
+        licenseKey = `WPMS-3DAY-TRIAL-${randomPart}`;
+        console.log("Generated Trial Key:", licenseKey);
+      }
 
       // 2. Generate Invoice Number
+      console.log("STEP 7: Generating invoice number");
       const invoiceNumber = orderData.invoiceNumber || (await SimulatorService.generateInvoiceNumber());
+      console.log("Invoice Number:", invoiceNumber);
       const dateStr = new Date().getFullYear().toString() + 
                       (new Date().getMonth() + 1).toString().padStart(2, '0') + 
                       new Date().getDate().toString().padStart(2, '0');
 
       // 3. Save Order
+      console.log("STEP 8: Saving order to Firestore", "collection: orders");
       const orderRef = await addDoc(collection(db, "orders"), {
         ...orderData,
         userId,
@@ -648,8 +699,10 @@ export const SimulatorService = {
         updatedAt: new Date().toISOString(),
         timestamp: serverTimestamp()
       });
+      console.log("Order saved, ID:", orderRef.id);
 
       // 4. Create Invoice Record
+      console.log("STEP 9: Saving invoice to Firestore", `invoices/${invoiceNumber}`);
       await setDoc(doc(db, "invoices", invoiceNumber), {
         orderId: orderRef.id,
         userId,
@@ -660,9 +713,11 @@ export const SimulatorService = {
         createdAt: new Date().toISOString(),
         timestamp: serverTimestamp()
       });
+      console.log("Invoice saved.");
 
       // 5. Save Payment Record as Pending (if not trial)
       if (!isTrial) {
+        console.log("STEP 10: Saving payment record for paid plan");
         await addDoc(collection(db, "payments"), {
           orderId: orderRef.id,
           userId,
@@ -672,9 +727,46 @@ export const SimulatorService = {
           createdAt: new Date().toISOString(),
           timestamp: serverTimestamp()
         });
+        console.log("Payment record saved.");
+      } else if (status === "approved" && licenseKey && userId) {
+        // If it's an auto-approved trial, we should update the user profile immediately
+        console.log("STEP 11: Updating user profile for active trial", `users/${userId}`);
+        const expiryDate = new Date();
+        expiryDate.setDate(expiryDate.getDate() + 3); // 3 day trial
+        
+        await updateDoc(doc(db, "users", userId), {
+          premiumStatus: "active",
+          licenseKey: licenseKey,
+          planId: orderData.planId || "3day",
+          planName: orderData.planName || "3 Days Premium Trial",
+          licenseExpiry: expiryDate.toISOString(),
+          downloadLimit: 5,
+          aiQuota: 50,
+          updatedAt: serverTimestamp()
+        });
+        console.log("User profile updated.");
+
+        // Mark domain as used
+        console.log("STEP 12: Marking domain as used in trialDomains");
+        try {
+          await setDoc(doc(db, "trialDomains", normalizedDomain), {
+            domain: orderData.domain,
+            normalizedDomain: normalizedDomain,
+            used: true,
+            licenseId: licenseKey,
+            orderId: orderRef.id,
+            userId: userId,
+            approvedAt: serverTimestamp(),
+            expiresAt: expiryDate.toISOString()
+          });
+          console.log("Domain marked as used.");
+        } catch (e) {
+          console.warn("Could not write to trialDomains (probably permission). Proceeding anyway as order is saved.", e);
+        }
       }
 
       // 6. Send Initial Notification
+      console.log("STEP 13: Sending notification");
       await addDoc(collection(db, "notifications"), {
         userId,
         title: isTrial ? "Trial Activated" : "Order Received",
@@ -686,10 +778,15 @@ export const SimulatorService = {
         createdAt: new Date().toISOString(),
         timestamp: serverTimestamp()
       });
+      console.log("Notification sent.");
 
+      console.log("STEP 14: submitOrder completed successfully");
       return { success: true, orderId: orderRef.id, licenseKey, invoiceNumber };
-    } catch (error) {
-      console.error("Order submission error:", error);
+    } catch (error: any) {
+      console.error("STEP FAILED: submitOrder error", error);
+      console.error("Error Code:", error.code);
+      console.error("Error Message:", error.message);
+      console.error("Error Stack:", error.stack);
       throw error;
     }
   },
@@ -791,30 +888,30 @@ export const SimulatorService = {
       const settings = settingsSnap.exists() ? settingsSnap.data() : {};
       const { cloudName, uploadPreset } = settings;
 
-      if (cloudName && uploadPreset) {
-        // If Cloudinary is configured, perform a real Cloudinary upload
-        const formData = new FormData();
-        formData.append("file", base64Image);
-        formData.append("upload_preset", uploadPreset);
-
-        const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-          method: "POST",
-          body: formData,
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          return { imageUrl: data.secure_url, publicId: data.public_id };
-        } else {
-          const errMsg = await response.text();
-          console.warn("Cloudinary upload failed, using fallback:", errMsg);
-        }
+      if (!cloudName || !uploadPreset) {
+        throw new Error("Cloudinary is not configured. Please configure Cloudinary settings in the Admin panel.");
       }
-    } catch (e) {
-      console.warn("Error during Cloudinary upload, using fallback:", e);
-    }
 
-    // Fallback: use base64 data URL directly so it functions fully without Cloudinary
-    return { imageUrl: base64Image, publicId: "local-preview-" + Date.now() };
+      // Perform a real Cloudinary upload
+      const formData = new FormData();
+      formData.append("file", base64Image);
+      formData.append("upload_preset", uploadPreset);
+
+      const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return { imageUrl: data.secure_url, publicId: data.public_id };
+      } else {
+        const errMsg = await response.text();
+        throw new Error(`Cloudinary upload failed: ${errMsg}`);
+      }
+    } catch (e: any) {
+      console.error("Cloudinary upload error:", e);
+      throw e;
+    }
   },
 };

@@ -81,7 +81,7 @@ export const AdminSeoSettings: React.FC = () => {
             <Globe className="w-5 h-5 text-blue-600" />
             Global SEO & Platform Branding
           </h2>
-          <p className="text-xs text-slate-500 font-medium">Configure how WP NewsMaster AI appears in search engines and social media.</p>
+          <p className="text-xs text-slate-500 font-medium">Configure how Wp NewsMaster AI appears in search engines and social media.</p>
         </div>
       </div>
 
@@ -102,7 +102,7 @@ export const AdminSeoSettings: React.FC = () => {
                   type="text"
                   value={metaTitle}
                   onChange={(e) => setMetaTitle(e.target.value)}
-                  placeholder="e.g. WP NewsMaster AI - Best WordPress Automation"
+                  placeholder="e.g. Wp NewsMaster AI - Best WordPress Automation"
                   className="w-full px-4 py-2.5 text-xs border border-slate-200 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 outline-none transition-all font-bold"
                 />
                 <p className="text-[9px] text-slate-400 ml-1">Recommended: 50-60 characters. This appears in the browser tab and Google results.</p>

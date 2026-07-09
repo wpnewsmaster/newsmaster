@@ -236,7 +236,7 @@ export const AdminOrderManager: React.FC = () => {
 
   const handleDownloadInvoice = (order: Order) => {
     const invoiceContent = `===========================================================
-                   WP NEWS MASTER RECEIPT / INVOICE
+                   Wp NewsMaster RECEIPT / INVOICE
 ===========================================================
 Invoice Number : ${order.invoiceNumber}
 Date Generated : ${new Date(order.createdAt).toLocaleString()}
@@ -248,7 +248,7 @@ Username       : ${order.username || "N/A"}
 Client Email   : ${order.email}\nDomain         : ${order.domain || "N/A"}
 ===========================================================
 PRODUCT / PLAN DETAILS:
-Item           : WP News Master Premium License Key
+Item           : Wp NewsMaster Premium License Key
 Tier / Plan    : ${order.tier?.toUpperCase()} Plan
 Unit Price     : BDT ${order.amount} ৳
 ===========================================================
@@ -262,7 +262,7 @@ Transaction ID : ${order.transactionId || "N/A"}
 LICENSE KEY:
 License Key    : ${order.licenseKey || "Awaiting Verification / Pending Approval"}
 ===========================================================
-Thank you for supporting WP News Master.
+Thank you for supporting Wp NewsMaster.
 ===========================================================`;
 
     const blob = new Blob([invoiceContent], { type: "text/plain;charset=utf-8" });
@@ -876,7 +876,7 @@ Thank you for supporting WP News Master.
                       <div className="space-y-1.5 text-[11px] py-3">
                         <div className="flex justify-between">
                           <span className="text-white/40">MERCHANT:</span>
-                          <span className="font-bold text-emerald-400">WP News Master Premium</span>
+                          <span className="font-bold text-emerald-400">Wp NewsMaster Premium</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-white/40">INVOICE:</span>

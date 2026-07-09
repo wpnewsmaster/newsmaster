@@ -19,7 +19,7 @@ export const wordpressPluginFiles: PluginFile[] = [
     language: "php",
     content: `<?php
 /**
- * Plugin Name:       WP NewsMaster
+ * Plugin Name:       Wp NewsMaster
  * Plugin URI:        https://github.com/example/wp-newsmaster
  * Description:       Automatically fetch news from RSS feeds, rewrite using Gemini AI to generate original, non-plagiarized Bengali summaries with SEO-friendly titles, and auto-publish them in WordPress.
  * Version:           1.0.5
@@ -1302,8 +1302,8 @@ class Admin_Settings {
      */
     public function add_plugin_admin_menu() {
         add_options_page(
-            esc_html__( 'WP NewsMaster Settings', 'ai-news-auto-publisher' ),
-            esc_html__( 'WP NewsMaster', 'ai-news-auto-publisher' ),
+            esc_html__( 'Wp NewsMaster Settings', 'ai-news-auto-publisher' ),
+            esc_html__( 'Wp NewsMaster', 'ai-news-auto-publisher' ),
             'manage_options',
             'ai-news-auto-publisher',
             [ $this, 'render_settings_page' ]
@@ -1340,8 +1340,19 @@ class Admin_Settings {
         
         $output['rewrite_tone']     = isset( $input['rewrite_tone'] ) && in_array( $input['rewrite_tone'], [ 'standard', 'editorial', 'bulletin', 'creative' ] ) ? $input['rewrite_tone'] : 'standard';
         $output['rewrite_format']   = isset( $input['rewrite_format'] ) && in_array( $input['rewrite_format'], [ 'standard', 'takeaways', 'qa_style', 'chronological', 'editorial_quotes' ] ) ? $input['rewrite_format'] : 'standard';
-        $output['target_lang1']     = isset( $input['target_lang1'] ) ? sanitize_text_field( $input['target_lang1'] ) : 'same';
-        $output['target_lang2']     = isset( $input['target_lang2'] ) ? sanitize_text_field( $input['target_lang2'] ) : 'none';
+        // New Translation Settings UI fields
+        $output['translation_mode']   = isset( $input['translation_mode'] ) && in_array( $input['translation_mode'], [ 'single', 'multi' ] ) ? $input['translation_mode'] : 'single';
+        $output['target_lang_single'] = isset( $input['target_lang_single'] ) ? sanitize_text_field( $input['target_lang_single'] ) : 'same';
+        $output['target_langs_multi'] = isset( $input['target_langs_multi'] ) && is_array( $input['target_langs_multi'] ) ? array_map( 'sanitize_text_field', $input['target_langs_multi'] ) : [];
+
+        // Map to backward-compatible keys for the translation engine
+        if ( $output['translation_mode'] === 'multi' ) {
+            $output['target_lang1'] = isset( $output['target_langs_multi'][0] ) ? $output['target_langs_multi'][0] : 'same';
+            $output['target_lang2'] = isset( $output['target_langs_multi'][1] ) ? $output['target_langs_multi'][1] : 'none';
+        } else {
+            $output['target_lang1'] = $output['target_lang_single'];
+            $output['target_lang2'] = 'none';
+        }
         $output['google_indexing_api'] = isset( $input['google_indexing_api'] ) && $input['google_indexing_api'] === 'yes' ? 'yes' : 'no';
         $output['indexnow_api']     = isset( $input['indexnow_api'] ) && $input['indexnow_api'] === 'yes' ? 'yes' : 'no';
         $output['xml_sitemap']      = isset( $input['xml_sitemap'] ) && $input['xml_sitemap'] === 'yes' ? 'yes' : 'no';
@@ -1361,6 +1372,9 @@ class Admin_Settings {
             $output['gemini_model']     = 'auto';
             $output['rewrite_tone']     = 'standard';
             $output['rewrite_format']   = 'standard';
+            $output['translation_mode']   = 'single';
+            $output['target_lang_single'] = 'same';
+            $output['target_langs_multi'] = [];
             $output['target_lang1']     = 'same';
             $output['target_lang2']     = 'none';
             $output['google_indexing_api'] = 'no';
@@ -1900,7 +1914,7 @@ class Admin_Settings {
                 <div style="margin: 0;">
                     <h1 style="margin: 0; display: inline-flex; align-items: center; gap: 10px; font-weight: 700; color: #1e293b; font-size: 24px;">
                         <span class="dashicons dashicons-translation" style="font-size: 28px; width: 28px; height: 28px; color: #2563eb; margin: 0;"></span>
-                        <?php esc_html_e( 'WP NewsMaster Settings', 'ai-news-auto-publisher' ); ?>
+                        <?php esc_html_e( 'Wp NewsMaster Settings', 'ai-news-auto-publisher' ); ?>
                     </h1>
                     <p style="margin: 5px 0 0 0; color: #64748b; font-size: 13px;"><?php esc_html_e( 'Configure automatic news fetching, duplicate checks, and high-quality Bengali content rewriting powered by Google Gemini AI.', 'ai-news-auto-publisher' ); ?></p>
                 </div>
@@ -1938,11 +1952,11 @@ class Admin_Settings {
 
             <?php if ( isset( $_GET['update_status'] ) && $_GET['update_status'] === 'success' ) : ?>
                 <div class="notice notice-success is-dismissible">
-                    <p><strong>🎉 <?php esc_html_e( 'WP NewsMaster successfully updated to the latest version!', 'ai-news-auto-publisher' ); ?></strong></p>
+                    <p><strong>🎉 <?php esc_html_e( 'Wp NewsMaster successfully updated to the latest version!', 'ai-news-auto-publisher' ); ?></strong></p>
                 </div>
             <?php elseif ( isset( $_GET['update_status'] ) && $_GET['update_status'] === 'error' ) : ?>
                 <div class="notice notice-error is-dismissible">
-                    <p><strong>❌ <?php esc_html_e( 'WP NewsMaster automatic update failed!', 'ai-news-auto-publisher' ); ?></strong></p>
+                    <p><strong>❌ <?php esc_html_e( 'Wp NewsMaster automatic update failed!', 'ai-news-auto-publisher' ); ?></strong></p>
                     <p style="font-family: monospace; font-size: 12px; background: #fff0f1; padding: 8px; border-left: 3px solid #d63638; color: #d63638;"><?php echo esc_html( urldecode( $_GET['update_err'] ) ); ?></p>
                 </div>
             <?php endif; ?>
@@ -2552,7 +2566,7 @@ class Admin_Settings {
                         <span style="display: inline-block; padding: 4px 12px; background: rgba(255,255,255,0.2); border-radius: 20px; font-size: 11px; font-weight: bold; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 12px;">🎉 System Compliance Verified</span>
                         <h2 style="color: #fff; font-size: 28px; font-weight: 900; margin: 0 0 10px 0;">Congratulations!</h2>
                         <p style="margin: 0; font-size: 14px; max-width: 650px; margin-left: auto; margin-right: auto; line-height: 1.5; color: #ccfbf1;">
-                            Your WP NewsMaster plugin is fully configured and 100% optimized for hands-free autonomous crawling, high-quality Bengali translation, and search-optimized publishing.
+                            Your Wp NewsMaster plugin is fully configured and 100% optimized for hands-free autonomous crawling, high-quality Bengali translation, and search-optimized publishing.
                         </p>
                         <div style="margin-top: 15px;">
                             <span style="font-size: 24px; color: #fbbf24; letter-spacing: 4px;">★★★★★</span>
@@ -2783,7 +2797,7 @@ class Admin_Settings {
                 <div style="border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; margin-bottom: 20px;">
                     <h2 style="margin: 0; font-size: 18px; color: #1e293b; display: flex; align-items: center; gap: 8px;">
                         <span class="dashicons dashicons-editor-help" style="color: #f59e0b; font-size: 22px; width: 22px; height: 22px; margin-top: 2px;"></span>
-                        <?php esc_html_e( 'WP NewsMaster Setup Guide & FAQ', 'ai-news-auto-publisher' ); ?>
+                        <?php esc_html_e( 'Wp NewsMaster Setup Guide & FAQ', 'ai-news-auto-publisher' ); ?>
                     </h2>
                     <p style="margin: 5px 0 0 0; font-size: 13px; color: #64748b;">
                         <?php esc_html_e( 'Follow these instructions to establish a stable, professional automated news publishing workflow.', 'ai-news-auto-publisher' ); ?>
@@ -2802,7 +2816,7 @@ class Admin_Settings {
                             <?php esc_html_e( '১. ইনস্টলেশন প্রক্রিয়া', 'ai-news-auto-publisher' ); ?>
                         </h4>
                         <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #475569;">
-                            <?php esc_html_e( 'প্লাগইন ZIP ফাইলটি আপলোড করে অ্যাক্টিভেট করুন। বাম পাশের মেনু থেকে Settings > WP NewsMaster এ যান।', 'ai-news-auto-publisher' ); ?>
+                            <?php esc_html_e( 'প্লাগইন ZIP ফাইলটি আপলোড করে অ্যাক্টিভেট করুন। বাম পাশের মেনু থেকে Settings > Wp NewsMaster এ যান।', 'ai-news-auto-publisher' ); ?>
                         </p>
                     </div>
                     <!-- Step 2 -->
@@ -2946,7 +2960,7 @@ class Admin_Settings {
                     </div>
                     <div>
                         <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: <?php echo $is_licensed ? '#14532d' : '#78350f'; ?>; display: flex; align-items: center; gap: 8px;">
-                             <?php esc_html_e( 'WP NewsMaster Premium Membership', 'ai-news-auto-publisher' ); ?>
+                             <?php esc_html_e( 'Wp NewsMaster Premium Membership', 'ai-news-auto-publisher' ); ?>
                             <span style="font-size: 11px; padding: 2px 8px; border-radius: 20px; font-weight: bold; background: <?php echo $is_licensed ? '#16a34a' : '#ea580c'; ?>; color: #fff;">
                                  <?php echo $is_licensed ? esc_html__( 'Active', 'ai-news-auto-publisher' ) : esc_html__( 'Inactive', 'ai-news-auto-publisher' ); ?>
                             </span>
@@ -3449,45 +3463,211 @@ class Admin_Settings {
 
 
 
-                            <!-- Multilingual Support Section -->
+                            <!-- Translation Settings Section -->
                             <tr style="border-top: 1px solid #ccd0d4;">
-                                <th scope="row" style="padding-top: 20px;"><strong style="font-size: 14px;"><?php esc_html_e( 'Multilingual Support', 'ai-news-auto-publisher' ); ?></strong></th>
+                                <th scope="row" style="padding-top: 20px;"><strong style="font-size: 14px;"><?php esc_html_e( 'Translation Settings', 'ai-news-auto-publisher' ); ?></strong></th>
                                 <td style="padding-top: 20px;">
+                                    <?php
+                                    $translation_mode = isset($settings['translation_mode']) ? $settings['translation_mode'] : '';
+                                    if (empty($translation_mode)) {
+                                        if (isset($settings['target_lang2']) && $settings['target_lang2'] !== 'none') {
+                                            $translation_mode = 'multi';
+                                        } else {
+                                            $translation_mode = 'single';
+                                        }
+                                    }
+                                    $target_lang_single = isset($settings['target_lang_single']) ? $settings['target_lang_single'] : (isset($settings['target_lang1']) ? $settings['target_lang1'] : 'same');
+                                    
+                                    $target_langs_multi = isset($settings['target_langs_multi']) && is_array($settings['target_langs_multi']) ? $settings['target_langs_multi'] : [];
+                                    if (empty($target_langs_multi)) {
+                                        if (isset($settings['target_lang1']) && $settings['target_lang1'] !== 'same') {
+                                            $target_langs_multi[] = $settings['target_lang1'];
+                                        }
+                                        if (isset($settings['target_lang2']) && $settings['target_lang2'] !== 'none') {
+                                            $target_langs_multi[] = $settings['target_lang2'];
+                                        }
+                                    }
+                                    
+                                    $langs = [
+                                        'bn' => 'Bengali (বাংলা)', 'en' => 'English', 'hi' => 'Hindi (হিन्दी)', 'ur' => 'Urdu (اردو)', 'ar' => 'Arabic (العربية)',
+                                        'es' => 'Spanish (Español)', 'fr' => 'French (Français)', 'de' => 'German (Deutsch)', 'it' => 'Italian (Italiano)', 'pt' => 'Portuguese (Português)',
+                                        'nl' => 'Dutch (Nederlands)', 'ru' => 'Russian (Русский)', 'tr' => 'Turkish (Türkçe)', 'ja' => 'Japanese (日本語)', 'ko' => 'Korean (한국어)',
+                                        'zh-cn' => 'Chinese Simplified (简体中文)', 'zh-tw' => 'Chinese Traditional (繁體中文)', 'vi' => 'Vietnamese (Tiếng Việt)', 'th' => 'Thai (ไทย)',
+                                        'id' => 'Indonesian (Bahasa Indonesia)', 'ms' => 'Malay (Bahasa Melayu)', 'pl' => 'Polish (Polski)', 'ro' => 'Romanian (Română)',
+                                        'el' => 'Greek (Ελληνικά)', 'he' => 'Hebrew (עברית)', 'fa' => 'Persian (ফারসি)', 'sv' => 'Swedish (Svenska)', 'no' => 'Norwegian (Norsk)',
+                                        'da' => 'Danish (Dansk)', 'fi' => 'Finnish (Suomi)', 'cs' => 'Czech (Čeština)', 'hu' => 'Hungarian (Magyar)', 'sk' => 'Slovak (Slovenčina)',
+                                        'sl' => 'Slovenian (Slovenščina)', 'hr' => 'Croatian (Hrvatski)', 'sr' => 'Serbian (Српски)', 'bg' => 'Bulgarian (Български)', 'uk' => 'Ukrainian (Українська)',
+                                        'lt' => 'Lithuanian (Lietuvių)', 'lv' => 'Latvian (Latviešu)', 'et' => 'Estonian (Eesti)'
+                                    ];
+                                    ?>
                                     <?php if ( License_Manager::is_activated() ) : ?>
-                                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 50rem;">
-                                            <div>
-                                                <label for="ainap_target_lang1" style="display:block; font-weight:600; margin-bottom:5px;"><?php esc_html_e( 'Target Language 1 (Primary)', 'ai-news-auto-publisher' ); ?></label>
-                                                <select id="ainap_target_lang1" name="ainap_settings[target_lang1]" style="width:100%;">
-                                                    <option value="same" <?php selected( isset( $settings['target_lang1'] ) ? $settings['target_lang1'] : 'same', 'same' ); ?>><?php esc_html_e( 'Auto Detect & Keep Source', 'ai-news-auto-publisher' ); ?></option>
-                                                    <?php 
-                                                    $langs = [
-                                                        'bn' => 'Bengali (বাংলা)', 'en' => 'English', 'hi' => 'Hindi (হিन्दी)', 'ur' => 'Urdu (اردو)', 'ar' => 'Arabic (العربية)',
-                                                        'es' => 'Spanish (Español)', 'fr' => 'French (Français)', 'de' => 'German (Deutsch)', 'it' => 'Italian (Italiano)', 'pt' => 'Portuguese (Português)',
-                                                        'nl' => 'Dutch (Nederlands)', 'ru' => 'Russian (Русский)', 'tr' => 'Turkish (Türkçe)', 'ja' => 'Japanese (日本語)', 'ko' => 'Korean (한국어)',
-                                                        'zh-cn' => 'Chinese Simplified (简体中文)', 'zh-tw' => 'Chinese Traditional (繁體中文)', 'vi' => 'Vietnamese (Tiếng Việt)', 'th' => 'Thai (ไทย)',
-                                                        'id' => 'Indonesian (Bahasa Indonesia)', 'ms' => 'Malay (Bahasa Melayu)', 'pl' => 'Polish (Polski)', 'ro' => 'Romanian (Română)',
-                                                        'el' => 'Greek (Ελληνικά)', 'he' => 'Hebrew (עבריত)', 'fa' => 'Persian (ফারসি)', 'sv' => 'Swedish (Svenska)', 'no' => 'Norwegian (Norsk)',
-                                                        'da' => 'Danish (Dansk)', 'fi' => 'Finnish (Suomi)', 'cs' => 'Czech (Čেština)', 'hu' => 'Hungarian (Magyar)', 'sk' => 'Slovak (Slovenčina)',
-                                                        'sl' => 'Slovenian (Slovenščina)', 'hr' => 'Croatian (Hrvatski)', 'sr' => 'Serbian (Српски)', 'bg' => 'Bulgarian (Български)', 'uk' => 'Ukrainian (Українська)',
-                                                        'lt' => 'Lithuanian (Lietuvių)', 'lv' => 'Latvian (Latviešu)', 'et' => 'Estonian (Eesti)',
-                                                    ];
-                                                    foreach ( $langs as $code => $name ) : ?>
-                                                        <option value="<?php echo esc_attr( $code ); ?>" <?php selected( isset( $settings['target_lang1'] ) ? $settings['target_lang1'] : 'same', $code ); ?>><?php echo esc_html( $name ); ?></option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                                <p class="description"><?php esc_html_e( 'Main target language for rewriting.', 'ai-news-auto-publisher' ); ?></p>
+                                        <div style="max-width: 600px;">
+                                            <!-- Translation Mode -->
+                                            <div style="margin-bottom: 24px;">
+                                                <label style="display: flex; align-items: center; font-weight: 600; margin-bottom: 8px; font-size: 14px;">
+                                                    <span style="margin-right: 6px;">🌐</span> <?php esc_html_e( 'Translation Mode', 'ai-news-auto-publisher' ); ?>
+                                                </label>
+                                                <div style="display: flex; gap: 20px;">
+                                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                                        <input type="radio" name="ainap_settings[translation_mode]" value="single" class="ainap-trans-mode" <?php checked($translation_mode, 'single'); ?>>
+                                                        <span style="font-weight: 500;"><?php esc_html_e('Single Language', 'ai-news-auto-publisher'); ?></span>
+                                                    </label>
+                                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                                        <input type="radio" name="ainap_settings[translation_mode]" value="multi" class="ainap-trans-mode" <?php checked($translation_mode, 'multi'); ?>>
+                                                        <span style="font-weight: 500;"><?php esc_html_e('Multi Language', 'ai-news-auto-publisher'); ?></span>
+                                                    </label>
+                                                </div>
+                                                <p class="description" id="ainap-trans-mode-desc-single" style="margin-top: 6px; <?php echo $translation_mode === 'single' ? '' : 'display:none;'; ?>">
+                                                    <?php esc_html_e('Best for websites publishing in one target language.', 'ai-news-auto-publisher'); ?>
+                                                </p>
+                                                <p class="description" id="ainap-trans-mode-desc-multi" style="margin-top: 6px; <?php echo $translation_mode === 'multi' ? '' : 'display:none;'; ?>">
+                                                    <?php esc_html_e('Translate each generated article into up to two languages automatically.', 'ai-news-auto-publisher'); ?>
+                                                </p>
                                             </div>
-                                            <div>
-                                                <label for="ainap_target_lang2" style="display:block; font-weight:600; margin-bottom:5px;"><?php esc_html_e( 'Target Language 2 (Duplicate)', 'ai-news-auto-publisher' ); ?></label>
-                                                <select id="ainap_target_lang2" name="ainap_settings[target_lang2]" style="width:100%;">
-                                                    <option value="none" <?php selected( isset( $settings['target_lang2'] ) ? $settings['target_lang2'] : 'none', 'none' ); ?>><?php esc_html_e( 'None (Single Language Only)', 'ai-news-auto-publisher' ); ?></option>
+
+                                            <!-- Single Language Target -->
+                                            <div id="ainap-trans-single-wrap" style="margin-bottom: 20px; transition: all 0.3s; <?php echo $translation_mode === 'single' ? '' : 'display:none;'; ?>">
+                                                <label for="ainap_target_lang_single" style="display: flex; align-items: center; font-weight: 600; margin-bottom: 8px; font-size: 14px;">
+                                                    <span style="margin-right: 6px;">🎯</span> <?php esc_html_e( 'Target Language', 'ai-news-auto-publisher' ); ?>
+                                                </label>
+                                                <select id="ainap_target_lang_single" name="ainap_settings[target_lang_single]" style="width: 100%; max-width: 400px; padding: 6px;">
+                                                    <option value="same" <?php selected($target_lang_single, 'same'); ?>><?php esc_html_e('Auto Detect & Keep Source', 'ai-news-auto-publisher'); ?></option>
                                                     <?php foreach ( $langs as $code => $name ) : ?>
-                                                        <option value="<?php echo esc_attr( $code ); ?>" <?php selected( isset( $settings['target_lang2'] ) ? $settings['target_lang2'] : 'none', $code ); ?>><?php echo esc_html( $name ); ?></option>
+                                                        <option value="<?php echo esc_attr($code); ?>" <?php selected($target_lang_single, $code); ?>><?php echo esc_html($name); ?></option>
                                                     <?php endforeach; ?>
                                                 </select>
-                                                <p class="description"><?php esc_html_e( 'Publish a duplicate post in a second language.', 'ai-news-auto-publisher' ); ?></p>
+                                            </div>
+
+                                            <!-- Multi Language Target -->
+                                            <div id="ainap-trans-multi-wrap" style="margin-bottom: 20px; transition: all 0.3s; <?php echo $translation_mode === 'multi' ? '' : 'display:none;'; ?>">
+                                                <label style="display: flex; align-items: center; font-weight: 600; margin-bottom: 8px; font-size: 14px;">
+                                                    <span style="margin-right: 6px;">🌎</span> <?php esc_html_e( 'Target Languages', 'ai-news-auto-publisher' ); ?>
+                                                </label>
+                                                <div style="position: relative; max-width: 400px;" id="ainap-multi-dropdown-container">
+                                                    <div id="ainap-multi-trigger" style="border: 1px solid #8c8f94; padding: 6px 10px; border-radius: 4px; background: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center; min-height: 32px;">
+                                                        <span id="ainap-multi-selected-text" style="color: #2c3338; font-size: 14px;"><?php esc_html_e('Select languages...', 'ai-news-auto-publisher'); ?></span>
+                                                        <span style="font-size: 10px; color: #50575e;">▼</span>
+                                                    </div>
+                                                    <div id="ainap-multi-dropdown" style="display: none; position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #8c8f94; border-top: none; border-radius: 0 0 4px 4px; z-index: 100; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                                                        <input type="text" id="ainap-multi-search" placeholder="<?php esc_attr_e('Search languages...', 'ai-news-auto-publisher'); ?>" style="width: 100%; border: none; border-bottom: 1px solid #eee; padding: 8px 10px; outline: none; box-sizing: border-box; box-shadow: none;">
+                                                        <div style="max-height: 200px; overflow-y: auto; padding: 5px 0;" id="ainap-multi-list">
+                                                            <?php foreach ( $langs as $code => $name ) : ?>
+                                                                <label class="ainap-multi-item" style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; cursor: pointer; margin: 0;" onmouseover="this.style.background='#f0f0f1'" onmouseout="this.style.background='transparent'">
+                                                                    <input type="checkbox" name="ainap_settings[target_langs_multi][]" value="<?php echo esc_attr($code); ?>" class="ainap-multi-checkbox" <?php checked(in_array($code, $target_langs_multi)); ?> style="margin: 0;">
+                                                                    <span class="ainap-multi-name" style="font-size: 13px;"><?php echo esc_html($name); ?></span>
+                                                                </label>
+                                                            <?php endforeach; ?>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <p id="ainap-multi-error" style="color: #d63638; font-weight: 600; margin-top: 8px; display: none;"></p>
                                             </div>
                                         </div>
+
+                                        <script>
+                                        document.addEventListener("DOMContentLoaded", function() {
+                                            const modeRadios = document.querySelectorAll(".ainap-trans-mode");
+                                            const singleWrap = document.getElementById("ainap-trans-single-wrap");
+                                            const multiWrap = document.getElementById("ainap-trans-multi-wrap");
+                                            const descSingle = document.getElementById("ainap-trans-mode-desc-single");
+                                            const descMulti = document.getElementById("ainap-trans-mode-desc-multi");
+
+                                            modeRadios.forEach(radio => {
+                                                radio.addEventListener("change", function() {
+                                                    if (this.value === "single") {
+                                                        singleWrap.style.display = "block";
+                                                        descSingle.style.display = "block";
+                                                        multiWrap.style.display = "none";
+                                                        descMulti.style.display = "none";
+                                                    } else {
+                                                        singleWrap.style.display = "none";
+                                                        descSingle.style.display = "none";
+                                                        multiWrap.style.display = "block";
+                                                        descMulti.style.display = "block";
+                                                    }
+                                                });
+                                            });
+
+                                            const searchInput = document.getElementById("ainap-multi-search");
+                                            const items = document.querySelectorAll(".ainap-multi-item");
+                                            const checkboxes = document.querySelectorAll(".ainap-multi-checkbox");
+                                            const errorMsg = document.getElementById("ainap-multi-error");
+                                            const form = singleWrap.closest("form");
+                                            
+                                            const trigger = document.getElementById("ainap-multi-trigger");
+                                            const dropdown = document.getElementById("ainap-multi-dropdown");
+                                            const selectedText = document.getElementById("ainap-multi-selected-text");
+                                            
+                                            function updateSelectedText() {
+                                                const checked = document.querySelectorAll(".ainap-multi-checkbox:checked");
+                                                if (checked.length === 0) {
+                                                    selectedText.textContent = "Select languages...";
+                                                } else {
+                                                    const names = Array.from(checked).map(cb => cb.nextElementSibling.textContent.split(' ')[0]);
+                                                    selectedText.textContent = names.join(', ');
+                                                }
+                                            }
+                                            
+                                            if (trigger) {
+                                                updateSelectedText();
+                                                trigger.addEventListener("click", function(e) {
+                                                    e.stopPropagation();
+                                                    dropdown.style.display = dropdown.style.display === "none" ? "block" : "none";
+                                                    if (dropdown.style.display === "block") {
+                                                        searchInput.focus();
+                                                    }
+                                                });
+                                                
+                                                document.addEventListener("click", function(e) {
+                                                    if (!document.getElementById("ainap-multi-dropdown-container").contains(e.target)) {
+                                                        dropdown.style.display = "none";
+                                                    }
+                                                });
+                                            }
+
+                                            if (searchInput) {
+                                                searchInput.addEventListener("input", function() {
+                                                    const filter = this.value.toLowerCase();
+                                                    items.forEach(item => {
+                                                        const text = item.querySelector(".ainap-multi-name").textContent.toLowerCase();
+                                                        item.style.display = text.includes(filter) ? "flex" : "none";
+                                                    });
+                                                });
+                                            }
+
+                                            checkboxes.forEach(cb => {
+                                                cb.addEventListener("change", function() {
+                                                    const checkedCount = document.querySelectorAll(".ainap-multi-checkbox:checked").length;
+                                                    if (checkedCount > 2) {
+                                                        this.checked = false;
+                                                        errorMsg.textContent = "You can select up to 2 target languages.";
+                                                        errorMsg.style.display = "block";
+                                                        setTimeout(() => errorMsg.style.display = "none", 3000);
+                                                    }
+                                                    updateSelectedText();
+                                                });
+                                            });
+
+                                            if (form) {
+                                                form.addEventListener("submit", function(e) {
+                                                    const isMulti = document.querySelector(".ainap-trans-mode:checked").value === "multi";
+                                                    if (isMulti) {
+                                                        const checkedCount = document.querySelectorAll(".ainap-multi-checkbox:checked").length;
+                                                        if (checkedCount === 0) {
+                                                            e.preventDefault();
+                                                            errorMsg.textContent = "Please select at least one language.";
+                                                            errorMsg.style.display = "block";
+                                                        } else if (checkedCount > 2) {
+                                                            e.preventDefault();
+                                                            errorMsg.textContent = "You can select up to 2 target languages.";
+                                                            errorMsg.style.display = "block";
+                                                        }
+                                                    }
+                                                });
+                                            }
+                                        });
+                                        </script>
+
                                     <?php else : ?>
                                         <div style="background: #eef2ff; padding: 15px; border-radius: 8px; border-left: 4px solid #6366f1; max-width: 32rem;">
                                             <strong style="color: #4338ca; display: block; margin-bottom: 5px;"><?php esc_html_e( 'Pro Feature: Multilingual Publishing', 'ai-news-auto-publisher' ); ?></strong>
@@ -3497,7 +3677,6 @@ class Admin_Settings {
                                     <?php endif; ?>
                                 </td>
                             </tr>
-
                             <!-- Google Instant Indexing & Search Engine SEO Setup Section -->
                             <tr style="border-top: 1px solid #ccd0d4;">
                                 <th scope="row" style="padding-top: 20px;"><strong style="font-size: 14px;"><?php esc_html_e( 'Search Engine & Google SEO Setup', 'ai-news-auto-publisher' ); ?></strong></th>
@@ -3651,13 +3830,13 @@ class Admin_Settings {
                             <a href="https://www.facebook.com/wpnewsmaster" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #1877f2; font-size: 12px; font-weight: 600;" title="Connect on Facebook">
                                 <span style="font-size: 14px;">📘</span> Facebook
                             </a>
-                            <a href="https://wa.me/8801600294494" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #25d366; font-size: 12px; font-weight: 600;" title="Message on WhatsApp">
+                            <a href="https://wa.me/8801631142394" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #25d366; font-size: 12px; font-weight: 600;" title="Message on WhatsApp">
                                 <span style="font-size: 14px;">💬</span> WhatsApp
                             </a>
                             <a href="skype:Jeehad13?chat" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #00aff0; font-size: 12px; font-weight: 600;" title="Call on Skype">
                                 <span style="font-size: 14px;">📞</span> Skype
                             </a>
-                            <a href="mailto:mdjeehad@gmail.com" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #d93025; font-size: 12px; font-weight: 600;" title="Send an Email">
+                            <a href="mailto:realtimebd24@gmail.com" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #d93025; font-size: 12px; font-weight: 600;" title="Send an Email">
                                 <span style="font-size: 14px;">✉️</span> Email
                             </a>
                         </div>
@@ -5804,7 +5983,7 @@ if ( ! empty( $req_key ) && hash_equals( PINGER_KEY, $req_key ) && empty( $actio
             if ( stripos( $body, 'LOCKED' ) !== false ) {
                 $msg = 'Locked (Recently triggered)';
             } else {
-                $msg = 'Success: Triggered WP NewsMaster';
+                $msg = 'Success: Triggered Wp NewsMaster';
             }
         } elseif ( $status === 403 ) {
             $msg = 'Forbidden: WP Token invalid';
@@ -6024,7 +6203,7 @@ if ( isset( $_GET['key'] ) || ( isset( $_SERVER['HTTP_ACCEPT'] ) && $_SERVER['HT
 
         <footer class="bg-white border-t border-slate-200 py-4 px-6 text-center text-xs text-slate-400">
             <div class="max-w-7xl mx-auto">
-                <p>© 2026 WP NewsMaster - Zero Traffic Auto Cron Pinger Console. Built by Ziarul Islam Jeehad.</p>
+                <p>© 2026 Wp NewsMaster - Zero Traffic Auto Cron Pinger Console. Built by Ziarul Islam Jeehad.</p>
             </div>
         </footer>
 

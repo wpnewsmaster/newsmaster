@@ -340,7 +340,7 @@ export const CustomerDashboardPortal: React.FC<CustomerDashboardPortalProps> = (
   const handleDownloadInvoice = (order: Order) => {
     const calculatedAmount = language === "en" ? `${(order.amount / 118).toFixed(2)} USD` : `${order.amount} BDT`;
     const invoiceContent = `===========================================================
-                   WP NEWS MASTER RECEIPT / INVOICE
+                   Wp NewsMaster RECEIPT / INVOICE
 ===========================================================
 Invoice Number : ${order.invoiceNumber}
 Date Generated : ${new Date(order.createdAt).toLocaleString()}
@@ -351,7 +351,7 @@ Client ID      : ${order.userId}
 Client Email   : ${order.email}
 ===========================================================
 PRODUCT / PLAN DETAILS:
-Item           : WP News Master Premium License Key
+Item           : Wp NewsMaster Premium License Key
 Tier / Plan    : ${order.tier?.toUpperCase()} Plan
 Unit Price     : ৳${calculatedAmount}
 ===========================================================
@@ -360,7 +360,7 @@ TOTAL AMOUNT DUE : ৳${calculatedAmount} (Vat Inclusive)
 LICENSE KEY (IF ACTIVATED):
 License Key    : ${order.licenseKey || "Awaiting Verification / Pending Approval"}
 ===========================================================
-Thank you for supporting WP News Master.
+Thank you for supporting Wp NewsMaster.
 ===========================================================`;
 
     const blob = new Blob([invoiceContent], { type: "text/plain;charset=utf-8" });
@@ -856,7 +856,7 @@ Thank you for supporting WP News Master.
                             <span className="text-xs font-black text-slate-900 font-mono">Invoice: {order.invoiceNumber}</span>
                             {getStatusBadge(order.status)}
                           </div>
-                          <p className="text-[10px] text-slate-400">{formatCurrency(order.amount)} for WP NewsMaster {order.tier?.toUpperCase()} license key</p>
+                          <p className="text-[10px] text-slate-400">{formatCurrency(order.amount)} for Wp NewsMaster {order.tier?.toUpperCase()} license key</p>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -1238,7 +1238,7 @@ Thank you for supporting WP News Master.
             >
               <div className="bg-slate-900 p-6 text-white flex justify-between items-center">
                 <div>
-                  <h3 className="text-sm font-black tracking-wide uppercase">WP NewsMaster Invoice</h3>
+                  <h3 className="text-sm font-black tracking-wide uppercase">Wp NewsMaster Invoice</h3>
                   <p className="text-[10px] text-slate-400 font-mono mt-0.5">Invoice No: {selectedInvoiceOrder.invoiceNumber}</p>
                 </div>
                 <button 
@@ -1272,7 +1272,7 @@ Thank you for supporting WP News Master.
                       <span className="text-right">Total</span>
                     </div>
                     <div className="grid grid-cols-3 p-2.5 border-b border-slate-100">
-                      <span className="font-black text-slate-800">WP NewsMaster {selectedInvoiceOrder.tier?.toUpperCase()} Plan</span>
+                      <span className="font-black text-slate-800">Wp NewsMaster {selectedInvoiceOrder.tier?.toUpperCase()} Plan</span>
                       <span className="text-center">{selectedInvoiceOrder.tier}</span>
                       <span className="text-right font-bold text-slate-900">{formatCurrency(selectedInvoiceOrder.amount)}</span>
                     </div>

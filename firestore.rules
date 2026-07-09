@@ -10,7 +10,12 @@ service cloud.firestore {
     function isAdmin() {
       return isAuthenticated() && (
         ('role' in request.auth.token && request.auth.token.role == 'admin') || 
-        ('email' in request.auth.token && request.auth.token.email == 'jeehadwp@gmail.com') ||
+        ('email' in request.auth.token && (
+          request.auth.token.email == 'jeehadwp@gmail.com' || 
+          request.auth.token.email == 'jeehadjeehan@gmail.com' || 
+          request.auth.token.email == 'admin@wpnewsmaster.com'
+        )) ||
+        (request.auth.uid == 'oYrMqID5NqX1Ma1CYN481Tkqg8lv2') ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
       );
@@ -19,7 +24,8 @@ service cloud.firestore {
     // Trial Domains collection
     match /trialDomains/{domain} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow create: if isAuthenticated();
+      allow update, delete: if isAdmin();
     }
 
     // Users collection
