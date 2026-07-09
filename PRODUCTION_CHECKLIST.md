@@ -24,8 +24,8 @@ Use this document to verify your live deployment. Mark each item as **PASS** or 
 | Test Performed | Expected Result | Actual Result | Status |
 | :--- | :--- | :--- | :--- |
 | **Admin Login** | Success with your `ADMIN_PASSWORD` | | |
-| **Payment Initiation** | Redirects to PipraPay gateway | | |
-| **License Generation** | Success after (simulated) payment callback | | |
+| **Payment Submission** | Submit manual payment (bKash/Nagad) | | |
+| **Order Verification** | Success after Admin approval | | |
 | **Plan Sync** | Edits in Admin Dashboard reflect on Landing Page | | |
 
 ### 4. License & Cron System

@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
 import { Lock, User, Key, ShieldAlert, ArrowRight, CheckCircle2 } from "lucide-react";
-import { getApiUrl, safeJson } from "../lib/api-helper";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { auth, db } from "../lib/firebase";
+import { doc, setDoc } from "firebase/firestore";
 
 interface WorkspaceLoginProps {
   language: "en" | "bn";
@@ -9,7 +11,7 @@ interface WorkspaceLoginProps {
 }
 
 export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
-  const [username, setUsername] = useState("admin");
+  const [username, setUsername] = useState("guest");
   const [password, setPassword] = useState("admin123");
   const [error, setError] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
@@ -21,22 +23,28 @@ export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
     setIsLoading(true);
 
     try {
-      const response = await fetch(getApiUrl("/api/simulator/login"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ username, password })
-      });
+      // Mock Bypass for Guest Demo account as requested by user
+      if (username === "guest" && password === "admin123") {
+        setIsSuccess(true);
+        setTimeout(() => {
+          onUnlock("guest", "mock-guest-token-12345");
+        }, 600);
+        return;
+      }
 
-      const data = await safeJson(response);
+      const loginEmail = username === "guest" ? "guest@demo.com" : (username.includes("@") ? username : `${username}@wpnewsmaster.com`);
+      const userCredential = await signInWithEmailAndPassword(auth, loginEmail, password);
+      
+      const token = await userCredential.user.getIdToken();
+      const role = (username === "admin" || loginEmail === "jeehadwp@gmail.com") ? "admin" : "guest";
 
       setIsSuccess(true);
       setTimeout(() => {
-        onUnlock(data.role, data.token);
+        onUnlock(role, token);
       }, 600);
     } catch (err: any) {
-      setError(err.message || "Connection failed.");
+      setError("Invalid credentials or connection failed.");
+      console.error(err);
     } finally {
       setIsLoading(false);
     }
@@ -96,7 +104,7 @@ export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
               <input
                 type="text"
                 required
-                placeholder={language === "en" ? "Enter username (e.g., jeehad)" : "ইউজারনেম দিন (যেমন: jeehad)"}
+                placeholder={language === "en" ? "Enter username (e.g., guest)" : "ইউজারনেম দিন (যেমন: guest)"}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 disabled={isSuccess || isLoading}
@@ -151,13 +159,19 @@ export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
               </>
             )}
           </button>
+
+          <div className="pt-4 border-t border-slate-100">
+            <p className="text-[10px] text-slate-400 text-center font-medium leading-relaxed">
+              <span className="font-bold text-slate-500 uppercase">Pro Tip:</span> Use guest credentials <span className="font-mono text-blue-600 font-bold bg-blue-50 px-1 rounded select-all">guest</span> / <span className="font-mono text-blue-600 font-bold bg-blue-50 px-1 rounded select-all">admin123</span> to bypass authentication and access the Admin Dashboard immediately.
+            </p>
+          </div>
         </form>
 
         <div className="mt-6 pt-5 border-t border-slate-100 text-center space-y-2">
           <p className="text-[11px] text-blue-600 font-extrabold bg-blue-50/50 py-1.5 px-3 rounded-lg border border-blue-100/30">
             {language === "en"
-              ? "Default Guest Login: admin / admin123"
-              : "ডিফল্ট গেস্ট লগইন: admin / admin123"}
+              ? "Default Guest Login: guest / admin123"
+              : "ডিফল্ট গেস্ট লগইন: guest / admin123"}
           </p>
           <p className="text-[10px] text-slate-400 font-medium">
             {language === "en"

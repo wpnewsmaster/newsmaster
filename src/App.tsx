@@ -13,6 +13,12 @@ import { ContactPage } from "./components/ContactPage";
 import { WorkspaceLogin } from "./components/WorkspaceLogin";
 import { UserGuidePage } from "./components/UserGuidePage";
 import { Footer } from "./components/Footer";
+import { CustomerAuthModal } from "./components/CustomerAuthModal";
+import { CustomerDashboardPortal } from "./components/CustomerDashboardPortal";
+import { AuthService, CustomerUser } from "./lib/auth-service";
+import { auth, db, getMissingFirebaseEnvVars } from "./lib/firebase";
+import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, setDoc } from "firebase/firestore";
 import { wordpressPluginFiles } from "./plugin-files";
 import JSZip from "jszip";
 import { getApiUrl, safeJson } from "./lib/api-helper";
@@ -20,7 +26,7 @@ import {
   Languages, FileCode, Sliders, Database, Download, Sparkles, 
   CheckCircle, ShieldAlert, KeyRound, ArrowUpRight, HelpCircle,
   Home, MessageSquare, Info, Terminal, Menu, X, Globe, Lock, MessageCircle,
-  BookOpen
+  BookOpen, User, LogOut, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
@@ -50,6 +56,8 @@ interface SimulatedSettings {
   google_indexing_api?: string;
   indexnow_api?: string;
   auto_extract_source_image?: string;
+  target_lang1?: string;
+  target_lang2?: string;
   existing_categories?: string[];
   avoid_categories?: string[];
   license_key?: string;
@@ -84,6 +92,8 @@ interface SimulatedPost {
   seo_keywords?: string;
   seo_score?: number;
   seo_suggestions?: string[];
+  _ainap_post_language?: string;
+  _ainap_post_language_name?: string;
 }
 
 interface FeedItem {
@@ -97,8 +107,110 @@ interface FeedItem {
 }
 
 export default function App() {
-  const [activePage, setActivePage] = useState<"home" | "about" | "contact" | "workspace" | "guide">("home");
+  const [missingEnvVars] = useState<string[]>(() => getMissingFirebaseEnvVars());
+
+  const [activePage, setActivePage] = useState<"home" | "about" | "contact" | "workspace" | "guide" | "customer-dashboard">("home");
   const [externalDocId, setExternalDocId] = useState<string | null>(null);
+
+  // Customer Account & Authentication States
+  const [customerUser, setCustomerUser] = useState<CustomerUser | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+  const [customerAuthOpen, setCustomerAuthOpen] = useState<boolean>(false);
+  const [customerAuthTab, setCustomerAuthTab] = useState<"login" | "register" | "forgot">("login");
+
+  if (missingEnvVars.length > 0) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-6 font-sans">
+        <div className="max-w-xl w-full bg-slate-900 border border-red-500/30 rounded-xl p-8 shadow-2xl relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-red-500 to-amber-500"></div>
+          <div className="flex flex-col gap-5">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-red-500/10 rounded-lg text-red-400">
+                <ShieldAlert className="w-6 h-6" />
+              </div>
+              <h1 className="text-xl font-bold tracking-tight text-white">
+                Firebase Setup Verification Failed
+              </h1>
+            </div>
+            
+            <p className="text-slate-300 text-sm leading-relaxed">
+              WP NewsMaster requires the following environment variables (or local config fallbacks) to operate. Please define them in your environment settings or a <code className="bg-slate-950 px-1.5 py-0.5 rounded text-red-400 font-mono text-xs">.env</code> file.
+            </p>
+
+            <div className="bg-slate-950/80 rounded-lg p-4 font-mono text-xs border border-slate-800/80">
+              <div className="text-slate-500 mb-2">// Missing required environment variables:</div>
+              {missingEnvVars.map((v) => (
+                <div key={v} className="flex items-center gap-2 text-red-400 py-0.5">
+                  <span className="text-red-500">✗</span> {v}
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-3 text-xs text-slate-300">
+              <p className="font-semibold text-white text-sm">How to resolve:</p>
+              <ol className="list-decimal pl-4 space-y-1.5 text-slate-400 leading-relaxed">
+                <li>Create a <code className="bg-slate-950 px-1.5 py-0.5 rounded text-emerald-400 font-mono text-[10px]">.env</code> file at the project root directory.</li>
+                <li>Populate it with the environment variables listed above. Refer to <code className="bg-slate-950 px-1.5 py-0.5 rounded text-emerald-400 font-mono text-[10px]">.env.example</code> for template structure.</li>
+                <li>If deploying to Netlify, Vercel, or GitHub Actions, navigate to Environment Variables settings and paste these values.</li>
+                <li>Restart your local Vite server (<code className="bg-slate-950 px-1.5 py-0.5 rounded text-amber-400 font-mono text-[10px]">npm run dev</code>).</li>
+              </ol>
+            </div>
+
+            <div className="mt-4 pt-4 border-t border-slate-800/80 flex justify-between items-center text-[10px] text-slate-500 font-mono">
+              <span>WP NewsMaster System Guard</span>
+              <span>v1.0.0 Stable</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Synchronize customerUser using Firebase Auth listener
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (user: any) => {
+      // Don't overwrite if we already have a guest user session active
+      if (customerUser?.isGuest) return;
+
+      setAuthLoading(true);
+      if (user) {
+        try {
+          const u = await AuthService.getCurrentUser();
+          setCustomerUser(u);
+          
+          // Auto-unlock workspace for admins
+          if (u && u.role === "admin") {
+            localStorage.setItem("isWorkspaceUnlocked", "true");
+            localStorage.setItem("workspaceRole", "admin");
+            setIsWorkspaceUnlocked(true);
+            setWorkspaceRole("admin");
+          }
+        } catch (err) {
+          console.error("Error fetching user document:", err);
+          setCustomerUser(null);
+        }
+      } else {
+        setCustomerUser(null);
+      }
+      setAuthLoading(false);
+    });
+    
+    return () => unsubscribe();
+  }, [customerUser?.isGuest]);
+
+  const handleCustomerLogin = (user: CustomerUser) => {
+    setCustomerUser(user);
+    setCustomerAuthOpen(false);
+    setActivePage("customer-dashboard");
+    document.title = "Customer Portal - WP NewsMaster";
+  };
+
+  const handleCustomerLogout = () => {
+    AuthService.logout();
+    setCustomerUser(null);
+    setActivePage("home");
+    document.title = "WP NewsMaster - AI News Auto Publisher";
+  };
 
   const navigate = (path: string) => {
     window.history.pushState(null, "", path);
@@ -120,7 +232,7 @@ export default function App() {
       setActivePage("guide");
       setExternalDocId(null);
       document.title = "Complete User Guide - WP NewsMaster";
-    } else if (cleanPath === "/workspace" || cleanPath === "/simulator") {
+    } else if (cleanPath === "/workspace" || cleanPath === "/simulator" || cleanPath === "/developer-login" || cleanPath === "/admin" || cleanPath === "/dashboard") {
       setActivePage("workspace");
       setExternalDocId(null);
       document.title = "Interactive Platform - WP NewsMaster";
@@ -143,7 +255,7 @@ export default function App() {
     } else if (cleanPath === "/refund") {
       setActivePage("home");
       setExternalDocId("refund");
-      document.title = "7-Day Money-Back Guarantee Policy - WP NewsMaster";
+      document.title = "3-Day Money-Back Guarantee Policy - WP NewsMaster";
       setTimeout(() => {
         const el = document.getElementById("global-saas-footer");
         if (el) el.scrollIntoView({ behavior: "smooth" });
@@ -177,6 +289,18 @@ export default function App() {
       setExternalDocId(null);
       setActiveTab("simulator");
       document.title = "Setup Wizard - WP NewsMaster Cloud Workspace";
+    } else if (cleanPath === "/customer-dashboard" || cleanPath === "/customer-portal") {
+      if (customerUser) {
+        setActivePage("customer-dashboard");
+        setExternalDocId(null);
+        document.title = "Customer Portal - WP NewsMaster";
+      } else if (!authLoading) {
+        setActivePage("home");
+        setExternalDocId(null);
+        setCustomerAuthTab("login");
+        setCustomerAuthOpen(true);
+        document.title = "Login - WP NewsMaster";
+      }
     } else {
       setActivePage("home");
       setExternalDocId(null);
@@ -206,6 +330,7 @@ export default function App() {
   const [workspaceRole, setWorkspaceRole] = useState<"admin" | "guest">(() => {
     return (localStorage.getItem("workspaceRole") as "admin" | "guest") || "guest";
   });
+  const [isDeveloperAuthReady, setIsDeveloperAuthReady] = useState<boolean>(false);
   const [workspaceToken, setWorkspaceToken] = useState<string>(() => {
     return localStorage.getItem("workspaceToken") || "";
   });
@@ -288,6 +413,8 @@ export default function App() {
         google_indexing_api: "yes",
         indexnow_api: "yes",
         xml_sitemap: "yes",
+        target_lang1: "same",
+        target_lang2: "none",
         license_key: "",
         license_status: "inactive",
         license_type: "3-Day Trial License",
@@ -390,6 +517,32 @@ export default function App() {
   useEffect(() => {
     loadSimulatorStatus();
   }, []);
+
+  // Keep developer admin Firebase Auth session synchronized on reload / load
+  useEffect(() => {
+    if (isWorkspaceUnlocked && workspaceRole === "admin") {
+      setIsDeveloperAuthReady(false);
+      
+      const unsubscribe = onAuthStateChanged(auth, async (user) => {
+        if (!user) {
+          // If Firebase Auth says no user, they are not authenticated.
+          // Clear local storage to force them back to the login screen.
+          console.warn("No active Firebase Auth session found. Logging out local workspace state.");
+          localStorage.removeItem("isWorkspaceUnlocked");
+          localStorage.removeItem("workspaceRole");
+          localStorage.removeItem("workspaceToken");
+          setIsWorkspaceUnlocked(false);
+          setWorkspaceRole("guest");
+          setWorkspaceToken("");
+        } else {
+          setIsDeveloperAuthReady(true);
+        }
+      });
+      return () => unsubscribe();
+    } else {
+      setIsDeveloperAuthReady(true);
+    }
+  }, [isWorkspaceUnlocked, workspaceRole]);
 
   // On-page SEO: dynamically update title and meta tags based on the active language and target keyword WP NewsMaster
   useEffect(() => {
@@ -590,58 +743,104 @@ export default function App() {
     setIsProcessing(true);
     if (isClientOnlyMode) {
       addSimulatedLogClient(`Processing article: "${item.title}"...`, "info");
-      await new Promise(r => setTimeout(r, 500));
-      addSimulatedLogClient("Extracting source tags and analyzing semantic metadata...", "info");
-      await new Promise(r => setTimeout(r, 800));
-      addSimulatedLogClient(`Sending prompt to Gemini model: ${settings?.gemini_model || "gemini-3.1-flash-lite"}...`, "info");
       
-      let bnTitle = "";
-      let bnContent = "";
+      const targetLanguages = [];
+      if (settings?.target_lang1) targetLanguages.push(settings.target_lang1);
+      if (settings?.target_lang2 && settings.target_lang2 !== "none") targetLanguages.push(settings.target_lang2);
       
-      const titleLower = item.title.toLowerCase();
-      if (titleLower.includes("stars") || titleLower.includes("webb")) {
-        bnTitle = "জেমস ওয়েব টেলিস্কোপে ধরা পড়ল মহাজাগতিক ধূলিমেঘে নতুন নক্ষত্রের জন্মের অপরূপ দৃশ্য";
-        bnContent = `<p>জেমস ওয়েব স্পেস টেলিস্কোপ ব্যবহার করে জ্যোতির্বিজ্ঞানীরা ঘন আণবিক ফিলামেন্ট দ্বারা বেষ্টিত তরুণ নক্ষত্রদের একটি চমৎকার নার্সারি বা জন্মস্থান আবিষ্কার করেছেন।</p>
-<p>এটি চরম প্রতিকূল এবং ধূলিময় পরিবেশে আদিম গ্রহ এবং নক্ষত্রমণ্ডলী গঠনের প্রক্রিয়া সম্পর্কে সম্পূর্ণ নতুন বৈজ্ঞানিক তথ্য প্রদান করে। গবেষকরা জানান, এই পর্যবেক্ষণ মহাবিশ্বের সৃষ্টিরহস্য উন্মোচনে অত্যন্ত সহায়ক হবে।</p>`;
-      } else if (titleLower.includes("ev") || titleLower.includes("battery")) {
-        bnTitle = "ব্যাটারি উৎপাদন খরচ ২৪% হ্রাস পাওয়ায় বিশ্বজুড়ে বৈদ্যুতিক গাড়ির বিক্রি রেকর্ড উচ্চতায়";
-        bnContent = `<p>নতুন আন্তর্জাতিক গবেষণা প্রতিবেদনে দেখা গেছে, ব্যাটারি উৎপাদন খরচ ব্যাপক হ্রাস পাওয়ায় বিশ্বজুড়ে বৈদ্যুতিক গাড়ি (ইভি) বিক্রির গতি এক অভাবনীয় মাত্রায় বৃদ্ধি পেয়েছে।</p>
-<p>শিল্প খাতের শীর্ষ বিশ্লেষকরা পূর্বাভাস দিয়েছেন যে আগামী প্রান্তিকের মধ্যেই পরিবেশবান্ধব এই গাড়িগুলোর মূল্য প্রচলিত জ্বালানি চালিত গাড়ির সমান পর্যায়ে নেমে আসবে, যা গ্রিন এনার্জি বিপ্লবকে ত্বরান্বিত করবে।</p>`;
-      } else if (titleLower.includes("plastic") || titleLower.includes("seaweed")) {
-        bnTitle = "সামুদ্রিক শৈবালের নির্যাস থেকে অত্যন্ত সাশ্রয়ী ও পচনশীল পরিবেশবান্ধব প্লাস্টিক আবিষ্কার";
-        bnContent = `<p>একদল বিজ্ঞানী সামুদ্রিক শৈবালের প্রাকৃতিক উপাদান থেকে সফলভাবে প্রচলিত একবার ব্যবহারযোগ্য প্লাস্টিক প্যাকেজিংয়ের বিকল্প জৈব উপাদান তৈরি করেছেন, যা ব্যবহারের পর সাধারণ মাটিতে মাত্র ১৪ দিনের মধ্যে সম্পূর্ণ পচে যায়।</p>
-<p>এই আবিষ্কার বিশ্বব্যাপী প্লাস্টিক দূষণ রোধে এবং প্যাকেজিং শিল্পে ক্ষতিকারক কেমিক্যালের ব্যবহার বন্ধে একটি যুগান্তকারী মাইলফলক স্থাপন করতে পারে বলে মনে করছেন পরিবেশবিদরা।</p>`;
-      } else {
-        bnTitle = "এআই প্রযুক্তি দ্বারা স্বয়ংক্রিয়ভাবে তৈরি অনূদিত খবর: " + item.title.substring(0, 45) + "...";
-        bnContent = `<p>গুগল জেমিনি এআই মডেলের সহায়তায় এই সংবাদটি সম্পূর্ণ ইউনিকভাবে রিরাইট করা হয়েছে। এটি সার্চ ইঞ্জিনে দ্রুত ইনডেক্স ও র‍্যাংক পেতে সাহায্য করবে।</p>
-<p>পেশাদার ব্লগিং এবং অটো-পাবলিশিংয়ের সুবিধা দিতে WP NewsMaster প্লাগইনটি কাজ করছে ব্যাকগ্রাউন্ডে কোনো ম্যানুয়াল হস্তক্ষেপ ছাড়াই।</p>`;
+      if (targetLanguages.length === 0) targetLanguages.push("same");
+
+      let successCount = 0;
+
+      for (const lang of targetLanguages) {
+        await new Promise(r => setTimeout(r, 500));
+        addSimulatedLogClient(`Detecting source language and rewriting to: ${lang === "same" ? "Source Language" : lang.toUpperCase()}...`, "info");
+        await new Promise(r => setTimeout(r, 800));
+        addSimulatedLogClient(`Sending prompt to Gemini model: ${settings?.gemini_model || "gemini-3.1-flash-lite"}...`, "info");
+        
+        let bnTitle = "";
+        let bnContent = "";
+        let targetLangName = lang === "same" ? "Bengali" : (lang === "en" ? "English" : (lang === "es" ? "Spanish" : (lang === "ar" ? "Arabic" : (lang === "fr" ? "French" : (lang === "ja" ? "Japanese" : (lang === "de" ? "German" : lang.toUpperCase()))))));
+        
+        const titleLower = item.title.toLowerCase();
+        // Expanded mock logic for multilingual demo
+        if (titleLower.includes("stars") || titleLower.includes("webb")) {
+          if (lang === "en") {
+            bnTitle = "James Webb Telescope Captures Majestic Newborn Stars in Deep Cosmic Dust Cloud";
+            bnContent = `<p>Astronomers using the James Webb Space Telescope have discovered a stunning nursery of young stars surrounded by dense molecular filaments.</p>
+  <p>This provides brand new insights into early planetary and stellar formation under extreme conditions. Researchers say these observations are crucial for uncovering the mysteries of the universe's creation.</p>`;
+          } else if (lang === "es") {
+            bnTitle = "El Telescopio James Webb captura majestuosas estrellas recién nacidas en una densa nube de polvo cósmico";
+            bnContent = `<p>Los astrónomos que utilizan el telescopio espacial James Webb han descubierto una impresionante guardería de estrellas jóvenes rodeadas de densos filamentos moleculares.</p>
+  <p>Esto proporciona nuevos conocimientos sobre la formación planetaria y estelar temprana en condiciones extremas. Los investigadores dicen que estas observaciones son cruciales para descubrir los misterios de la creación del universo.</p>`;
+          } else if (lang === "fr") {
+            bnTitle = "Le télescope James Webb capture de majestueuses étoiles naissantes dans un nuage de poussière cosmique";
+            bnContent = `<p>Les astronomes utilisant le télescope spatial James Webb ont découvert une nurserie d'étoiles jeunes entourée de filaments moléculaires denses.</p>`;
+          } else if (lang === "de") {
+            bnTitle = "James-Webb-Teleskop fängt majestätische neugeborene Sterne in einer tiefen kosmischen Staubwolke ein";
+            bnContent = `<p>Astronomen haben mit dem James-Webb-Weltraumteleskop eine beeindruckende Kinderstube junger Sterne entdeckt.</p>`;
+          } else if (lang === "ja") {
+            bnTitle = "ジェイムズ・ウェッブ宇宙望遠鏡、深宇宙の塵の雲の中に壮大な誕生したばかりの星々を捉える";
+            bnContent = `<p>ジェイムズ・ウェッブ宇宙望遠鏡を使用した天文学者たちは、高密度の分子フィラメントに囲まれた若い星々の見事な苗床を発見しました。</p>`;
+          } else {
+            bnTitle = "জেমস ওয়েব টেলিস্কোপে ধরা পড়ল মহাজাগতিক ধূলিমেঘে নতুন নক্ষত্রের জন্মের অপরূপ দৃশ্য";
+            bnContent = `<p>জেমস ওয়েব স্পেস টেলিস্কোপ ব্যবহার করে জ্যোতির্বিজ্ঞানীরা ঘন আণবিক ফিলামেন্ট দ্বারা বেষ্টিত তরুণ নক্ষত্রদের একটি চমৎকার নার্সারি বা জন্মস্থান আবিষ্কার করেছেন।</p>
+  <p>এটি চরম প্রতিকূল এবং ধূলিময় পরিবেশে আদিম গ্রহ এবং নক্ষত্রমণ্ডলী গঠনের প্রক্রিয়া সম্পর্কে সম্পূর্ণ নতুন বৈজ্ঞানিক তথ্য প্রদান করে। গবেষকরা জানান, এই পর্যবেক্ষণ মহাবিশ্বের সৃষ্টিরহস্য উন্মোচনে অত্যন্ত সহায়ক হবে।</p>`;
+          }
+        } else if (titleLower.includes("ev") || titleLower.includes("battery")) {
+          if (lang === "en") {
+            bnTitle = "Global EV Sales Hit Historic High as Battery Costs Drop 24%";
+            bnContent = `<p>A new international research report shows that global electric vehicle (EV) sales have accelerated at an unprecedented rate, driven by a massive drop in battery production costs.</p>
+  <p>Industry analysts predict that within the next quarter, these eco-friendly vehicles will reach price parity with traditional internal combustion engine cars, accelerating the green energy revolution.</p>`;
+          } else if (lang === "ar") {
+            bnTitle = "مبيعات السيارات الكهربائية العالمية تسجل مستوى تاريخياً مع انخفاض تكاليف البطاريات بنسبة 24%";
+            bnContent = `<p>أظهر تقرير بحثي دولي جديد أن مبيعات السيارات الكهربائية العالمية قد تسارعت بمعدل غير مسبوق.</p>`;
+          } else {
+            bnTitle = "ব্যাটারি উৎপাদন খরচ ২৪% হ্রাস পাওয়ায় বিশ্বজুড়ে বৈদ্যুতিক গাড়ির বিক্রি রেকর্ড উচ্চতায়";
+            bnContent = `<p>নতুন আন্তর্জাতিক গবেষণা প্রতিবেদনে দেখা গেছে, ব্যাটারি উৎপাদন খরচ ব্যাপক হ্রাস পাওয়ায় বিশ্বজুড়ে বৈদ্যুতিক গাড়ি (ইভি) বিক্রির গতি এক অভাবনীয় মাত্রায় বৃদ্ধি পেয়েছে।</p>
+  <p>শিল্প খাতের শীর্ষ বিশ্লেষকরা পূর্বাভাস দিয়েছেন যে আগামী প্রান্তিকের মধ্যেই পরিবেশবান্ধব এই গাড়িগুলোর মূল্য প্রচলিত জ্বালানি চালিত গাড়ির সমান পর্যায়ে নেমে আসবে, যা গ্রিন এনার্জি বিপ্লবকে ত্বরান্বিত করবে।</p>`;
+          }
+        } else {
+          bnTitle = (lang === "en" ? "AI Generated News: " : (lang === "es" ? "Noticias generadas por IA: " : (lang === "fr" ? "Nouvelles générées par IA: " : "এআই দ্বারা তৈরি খবর: "))) + item.title.substring(0, 45) + "...";
+          bnContent = `<p>This article has been uniquely rewritten with the help of the Google Gemini AI model. This will help with fast indexing and ranking on search engines.</p>`;
+        }
+
+        const newPost: SimulatedPost = {
+          id: Date.now() + (lang === "same" ? 0 : Math.floor(Math.random() * 1000)),
+          title: bnTitle,
+          content: bnContent,
+          original_title: item.title,
+          original_url: item.link,
+          guid: (item.guid || `guid-${Date.now()}`) + "-" + lang,
+          status: settings?.post_status || "draft",
+          author_id: settings?.author_id || 1,
+          categories: [settings?.default_category === 1 ? "News & Politics" : "Science & Tech"],
+          tags: ["AI", "Translation", "Automation"],
+          image_url: item.image || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop",
+          published_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
+          seo_title: `${bnTitle} | WP NewsMaster`,
+          meta_description: bnTitle.substring(0, 140) + "...",
+          focus_keyword: bnTitle.split(" ").slice(0, 2).join(" "),
+          seo_keywords: "news, translation, wordpress plugin",
+          seo_score: 96,
+          seo_suggestions: ["✓ Focus Keyword present in first paragraph.", "✓ Content is plagiarism-free.", "✓ Images and subheadings correctly optimized."],
+          _ainap_post_language: lang,
+          _ainap_post_language_name: targetLangName
+        };
+
+        await new Promise(r => setTimeout(r, 600));
+        addSimulatedLogClient(`SEO validation completed for ${targetLangName}. Score: 96/100. Metadata stored: {lang: ${lang}}`, "info");
+        
+        setPosts(prev => {
+          const updated = [newPost, ...prev];
+          localStorage.setItem("simulationPosts", JSON.stringify(updated));
+          return updated;
+        });
+
+        addSimulatedLogClient(`[Success] ${targetLangName} version published. Post ID: ${newPost.id}`, "success");
+        successCount++;
       }
-
-      const newPost: SimulatedPost = {
-        id: Date.now(),
-        title: bnTitle,
-        content: bnContent,
-        original_title: item.title,
-        original_url: item.link,
-        guid: item.guid || `guid-${Date.now()}`,
-        status: settings?.post_status || "draft",
-        author_id: settings?.author_id || 1,
-        categories: [settings?.default_category === 1 ? "খবর ও রাজনীতি" : "বিজ্ঞান ও প্রযুক্তি"],
-        tags: ["এআই", "অনুবাদ", "অটোমেশন"],
-        image_url: item.image || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?q=80&w=600&auto=format&fit=crop",
-        published_at: new Date().toISOString().replace('T', ' ').substring(0, 19),
-        seo_title: `${bnTitle} | WP NewsMaster`,
-        meta_description: bnTitle.substring(0, 140) + "...",
-        focus_keyword: bnTitle.split(" ").slice(0, 2).join(" "),
-        seo_keywords: "খবর, অনুবাদ, ওয়ার্ডপ্রেস প্লাগইন",
-        seo_score: 96,
-        seo_suggestions: ["✓ Focus Keyword প্রথম প্যারায় আছে।", "✓ রিরাইটিং কন্টেন্ট প্লেজারিজম-মুক্ত।", "✓ সাবহেডিং এবং ছবি ব্যবহার ঠিক রয়েছে।"]
-      };
-
-      await new Promise(r => setTimeout(r, 600));
-      addSimulatedLogClient("Yoast SEO validation checks completed. Score: 96/100.", "info");
       
-      await new Promise(r => setTimeout(r, 400));
       if (settings?.google_indexing_api === "yes") {
         addSimulatedLogClient("API Ping sent to Google Indexing Service.", "success");
       }
@@ -649,15 +848,8 @@ export default function App() {
         addSimulatedLogClient("API Ping sent to Bing & Yandex IndexNow API gateways.", "success");
       }
 
-      setPosts(prev => {
-        const updated = [newPost, ...prev];
-        localStorage.setItem("simulationPosts", JSON.stringify(updated));
-        return updated;
-      });
-
-      addSimulatedLogClient(`[Success] Post published successfully to WP site. Post ID: ${newPost.id}`, "success");
       setIsProcessing(false);
-      return true;
+      return successCount > 0;
     }
 
     try {
@@ -737,7 +929,36 @@ export default function App() {
     }
   };
 
-  const handleNavigateToDemo = (planPreset?: string, generatedLicense?: string) => {
+  const handleUnlockWorkspace = async (role: "admin" | "guest", token: string) => {
+    localStorage.setItem("isWorkspaceUnlocked", "true");
+    localStorage.setItem("workspaceRole", role);
+    localStorage.setItem("workspaceToken", token);
+    setWorkspaceRole(role);
+    setWorkspaceToken(token);
+    setIsWorkspaceUnlocked(true);
+    
+    // For guest, we also set a mock customer user to avoid re-auth loops
+    if (role === "guest") {
+      const mockUser: CustomerUser = {
+        uid: "guest-uid-12345",
+        email: "guest@demo.com",
+        name: "Guest Explorer",
+        username: "guest",
+        role: "customer",
+        isGuest: true
+      };
+      setCustomerUser(mockUser);
+      await handleActivateLicense("WPMS-3DAY-PRO1-3333", "guest-test@newsauto.com");
+    }
+  };
+
+  const handleNavigateToDemo = async (planPreset?: string, generatedLicense?: string) => {
+    if (planPreset === "guest") {
+      // Direct mock bypass for guest demo
+      handleUnlockWorkspace("guest", "mock-guest-token-12345");
+      return;
+    }
+
     if (generatedLicense) {
       setLicensePresetKey(generatedLicense);
     } else if (planPreset) {
@@ -760,7 +981,7 @@ export default function App() {
 
   const handleActivateLicense = async (licenseKey: string, licenseEmail: string): Promise<{ success: boolean; error?: string }> => {
     if (isClientOnlyMode && settings) {
-      const isTrial = licenseKey.toUpperCase() === "WPMS-3DAY-PRO1-3333";
+      const isTrial = licenseKey?.toUpperCase() === "WPMS-3DAY-PRO1-3333";
       const type = isTrial ? "3 Days Premium Trial" : "Lifetime Elite Agency (Premium Membership)";
       const expiry = isTrial ? "3 Days Remaining" : "Lifetime License (Never Expires)";
       const updated: SimulatedSettings = {
@@ -1007,7 +1228,7 @@ Happy Publishing!`;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col selection:bg-blue-100 selection:text-blue-950">
-      
+      <div className="hidden">v1.0.5-debug</div>
       {/* Global SaaS Header */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -1102,6 +1323,36 @@ Happy Publishing!`;
                 <Languages className="w-3.5 h-3.5 text-blue-600" />
                 <span>{language === "en" ? "English" : "বাংলা"}</span>
               </button>
+              {customerUser ? (
+                <>
+                  <button
+                    onClick={() => navigate("/customer-dashboard")}
+                    className={`px-3 py-2 border rounded-lg text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all cursor-pointer ${
+                      activePage === "customer-dashboard"
+                        ? "bg-blue-50 border-blue-200 text-blue-700 font-extrabold"
+                        : "bg-white border-slate-200 hover:bg-slate-50 text-slate-700 hover:text-slate-900"
+                    }`}
+                  >
+                    <User className="w-3.5 h-3.5 text-blue-600" />
+                    <span>My Dashboard</span>
+                  </button>
+                  <button
+                    onClick={handleCustomerLogout}
+                    className="px-3 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-100 text-rose-700 rounded-lg text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Logout</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => { setCustomerAuthTab("login"); setCustomerAuthOpen(true); }}
+                  className="px-3 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 rounded-lg text-xs font-bold tracking-wide flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>Customer Portal</span>
+                </button>
+              )}
               <button
                 onClick={() => handleDownloadPluginZip()}
                 className="px-4 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
@@ -1182,6 +1433,34 @@ Happy Publishing!`;
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
               </button>
+              {customerUser ? (
+                <>
+                  <button
+                    onClick={() => { navigate("/customer-dashboard"); setIsMobileMenuOpen(false); }}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide transition-all flex items-center gap-1.5 ${
+                      activePage === "customer-dashboard" ? "bg-blue-50 text-blue-700 font-extrabold" : "text-slate-600 hover:bg-slate-50"
+                    }`}
+                  >
+                    <User className="w-3.5 h-3.5 text-blue-600" />
+                    <span>My Dashboard</span>
+                  </button>
+                  <button
+                    onClick={() => { handleCustomerLogout(); setIsMobileMenuOpen(false); }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-rose-600 hover:bg-rose-50 transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Logout</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  onClick={() => { setCustomerAuthTab("login"); setCustomerAuthOpen(true); setIsMobileMenuOpen(false); }}
+                  className="w-full text-left px-3 py-2 rounded-lg text-xs font-bold tracking-wide text-blue-600 hover:bg-blue-50 transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>Customer Login / Register</span>
+                </button>
+              )}
             </div>
 
             <div className="pt-2 border-t border-slate-100">
@@ -1209,7 +1488,13 @@ Happy Publishing!`;
               transition={{ duration: 0.15 }}
               className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8"
             >
-              <LandingPage onNavigateToDemo={handleNavigateToDemo} language={language} />
+              <LandingPage 
+                onNavigateToDemo={handleNavigateToDemo} 
+                language={language} 
+                user={customerUser}
+                onLoginSuccess={handleCustomerLogin}
+                onOpenDashboard={() => setActivePage("customer-dashboard")}
+              />
             </motion.div>
           ) : activePage === "about" ? (
             <motion.div
@@ -1243,6 +1528,42 @@ Happy Publishing!`;
             >
               <UserGuidePage language={language} />
             </motion.div>
+          ) : activePage === "customer-dashboard" ? (
+            <motion.div
+              key="customer-dashboard-view"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15 }}
+              className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8"
+            >
+              {authLoading ? (
+                <div className="flex flex-col items-center justify-center py-20 space-y-4">
+                  <Loader2 className="w-10 h-10 animate-spin text-blue-600" />
+                  <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Loading Your Dashboard...</p>
+                </div>
+              ) : customerUser ? (
+                <CustomerDashboardPortal 
+                  user={customerUser} 
+                  onLogout={handleCustomerLogout} 
+                  language={language} 
+                />
+              ) : (
+                <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center max-w-md mx-auto space-y-4 shadow-sm">
+                  <div className="w-16 h-16 bg-slate-50 text-slate-400 rounded-full flex items-center justify-center mx-auto">
+                    <User className="w-8 h-8" />
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900">Sign in required</h3>
+                  <p className="text-sm text-slate-500">Please sign in to view your subscription dashboard and license keys.</p>
+                  <button
+                    onClick={() => { setCustomerAuthTab("login"); setCustomerAuthOpen(true); }}
+                    className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-md shadow-blue-500/20 transition-all active:scale-95"
+                  >
+                    Sign In to Portal
+                  </button>
+                </div>
+              )}
+            </motion.div>
           ) : !isWorkspaceUnlocked ? (
             <motion.div
               key="workspace-login-view"
@@ -1251,19 +1572,9 @@ Happy Publishing!`;
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15 }}
             >
-              <WorkspaceLogin 
+            <WorkspaceLogin 
                 language={language} 
-                onUnlock={async (role, token) => {
-                  localStorage.setItem("isWorkspaceUnlocked", "true");
-                  localStorage.setItem("workspaceRole", role);
-                  localStorage.setItem("workspaceToken", token);
-                  setWorkspaceRole(role);
-                  setWorkspaceToken(token);
-                  setIsWorkspaceUnlocked(true);
-                  if (role === "guest") {
-                    await handleActivateLicense("WPMS-3DAY-PRO1-3333", "guest-test@newsauto.com");
-                  }
-                }} 
+                onUnlock={handleUnlockWorkspace} 
               />
             </motion.div>
           ) : (
@@ -1510,28 +1821,35 @@ Happy Publishing!`;
                         className="focus:outline-none"
                       >
                         {activeTab === "simulator" && settings && (
-                          <DashboardConsole
-                            settings={settings}
-                            logs={logs}
-                            onUpdateSettings={handleUpdateSettings}
-                            onClearLogs={handleClearLogs}
-                            onTriggerCron={handleTriggerCron}
-                            onFetchFeeds={handleFetchFeeds}
-                            onProcessArticle={handleProcessArticle}
-                            isProcessing={isProcessing}
-                            isFetchingFeeds={isFetchingFeeds}
-                            onActivateLicense={handleActivateLicense}
-                            onDeactivateLicense={handleDeactivateLicense}
-                            onUpdatePlugin={handleUpdatePluginVersion}
-                            licensePresetKey={licensePresetKey}
-                            onClearPresetKey={() => setLicensePresetKey("")}
-                            onNavigatePage={setActivePage}
-                            language={language}
-                            role={workspaceRole}
-                            isClientOnlyMode={isClientOnlyMode}
-                            smartAiState={smartAiState}
-                            onReloadSmartAi={loadSmartAiStatus}
-                          />
+                          workspaceRole === "admin" && !isDeveloperAuthReady ? (
+                            <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm flex flex-col items-center justify-center space-y-4">
+                              <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+                              <p className="text-slate-500 font-medium tracking-tight">Authenticating Admin Workspace...</p>
+                            </div>
+                          ) : (
+                            <DashboardConsole
+                              settings={settings}
+                              logs={logs}
+                              onUpdateSettings={handleUpdateSettings}
+                              onClearLogs={handleClearLogs}
+                              onTriggerCron={handleTriggerCron}
+                              onFetchFeeds={handleFetchFeeds}
+                              onProcessArticle={handleProcessArticle}
+                              isProcessing={isProcessing}
+                              isFetchingFeeds={isFetchingFeeds}
+                              onActivateLicense={handleActivateLicense}
+                              onDeactivateLicense={handleDeactivateLicense}
+                              onUpdatePlugin={handleUpdatePluginVersion}
+                              licensePresetKey={licensePresetKey}
+                              onClearPresetKey={() => setLicensePresetKey("")}
+                              onNavigatePage={setActivePage}
+                              language={language}
+                              role={workspaceRole}
+                              isClientOnlyMode={isClientOnlyMode}
+                              smartAiState={smartAiState}
+                              onReloadSmartAi={loadSmartAiStatus}
+                            />
+                          )
                         )}
 
                         {activeTab === "posts" && (
@@ -1643,6 +1961,14 @@ Happy Publishing!`;
           WhatsApp Support (+8801631142394)
         </span>
       </a>
+
+      {/* Customer Registration and Login Dialog */}
+      <CustomerAuthModal
+        isOpen={customerAuthOpen}
+        onClose={() => setCustomerAuthOpen(false)}
+        initialTab={customerAuthTab}
+        onLoginSuccess={handleCustomerLogin}
+      />
 
     </div>
   );

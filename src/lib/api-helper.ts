@@ -32,6 +32,24 @@ export function getApiUrl(path: string): string {
 }
 
 /**
+ * Gets the administrative headers required for restricted API endpoints.
+ * Pulls workspaceRole and workspaceToken from localStorage.
+ */
+export function getAdminHeaders(): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  
+  const role = localStorage.getItem("workspaceRole") || "";
+  const token = localStorage.getItem("workspaceToken") || "";
+  
+  return {
+    "x-sandbox-role": role,
+    "x-sandbox-token": token,
+    "x-workspace-role": role,
+    "x-workspace-token": token
+  };
+}
+
+/**
  * Safely parses response JSON after strictly validating response status
  * and verifying that the Content-Type header contains "application/json".
  * Prevents the "Unexpected token '<', '<!DOCTYPE...' is not valid JSON" parsing crash.

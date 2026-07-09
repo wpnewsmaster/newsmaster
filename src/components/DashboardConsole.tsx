@@ -9,12 +9,21 @@ import {
   Settings, HelpCircle, CheckCircle2, AlertTriangle, ShieldAlert,
   KeyRound, ArrowUpRight, Facebook, MessageCircle, Mail,
   Globe, Activity, Check, X, XCircle, AlertCircle, Calendar, Wifi, WifiOff,
-  Lock, Database, Coins, ChevronUp, ChevronDown, Sliders, Power, Edit2, Clock, FileText
+  Lock, Database, Coins, ChevronUp, ChevronDown, Sliders, Power, Edit2, Clock, FileText, User, LogOut, Loader2, ShieldCheck, CreditCard, Users
 } from "lucide-react";
 import { motion } from "motion/react";
+import { SeedService } from "../lib/seed-service";
 import jeehadAvatar from "../assets/images/jeehad_avatar_1782592292327.jpg";
-import { getApiUrl, safeJson } from "../lib/api-helper";
+import { getApiUrl, safeJson, getAdminHeaders } from "../lib/api-helper";
+import { SimulatorService } from "../lib/simulator-service";
 import { SystemHealthDashboard } from "./SystemHealthDashboard";
+import { AdminOrderManager } from "./AdminOrderManager";
+import { AdminPaymentSettings } from "./AdminPaymentSettings";
+import { AdminCustomerRegistry } from "./AdminCustomerRegistry";
+import { AdminSeoSettings } from "./AdminSeoSettings";
+import { UserOrderHistory } from "./UserOrderHistory";
+import { CustomerDashboardPortal } from "./CustomerDashboardPortal";
+import { CustomerUser } from "../lib/auth-service";
 
 function md5(string: string): string {
   function rotateLeft(lValue: number, iShiftBits: number) {
@@ -148,6 +157,8 @@ interface SimulatedSettings {
   google_indexing_api?: string;
   indexnow_api?: string;
   auto_extract_source_image?: string;
+  target_lang1?: string;
+  target_lang2?: string;
   existing_categories?: string[];
   avoid_categories?: string[];
   license_key?: string;
@@ -193,6 +204,9 @@ interface DashboardConsoleProps {
   isClientOnlyMode?: boolean;
   smartAiState?: any;
   onReloadSmartAi?: () => void;
+  customerUser?: CustomerUser | null;
+  onCustomerLoginClick?: () => void;
+  onCustomerLogoutClick?: () => void;
 }
 
 export function LicenseCountdown({ expiryStr }: { expiryStr?: string }) {
@@ -283,9 +297,21 @@ export function DashboardConsole({
   isClientOnlyMode = false,
   smartAiState,
   onReloadSmartAi,
+  customerUser,
+  onCustomerLoginClick,
+  onCustomerLogoutClick,
 }: DashboardConsoleProps) {
   const [newFeedUrl, setNewFeedUrl] = useState<string>("");
-  const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai" | "plans-admin" | "cron-manager" | "audit-logs">("health");
+  const localWorkspaceFetch = async (input: string, init?: RequestInit): Promise<Response> => {
+    const wRole = localStorage.getItem("workspaceRole") || "guest";
+    const wToken = localStorage.getItem("workspaceToken") || "";
+    const headers = new Headers(init?.headers);
+    headers.set("x-workspace-role", wRole);
+    headers.set("x-workspace-token", wToken);
+    const targetUrl = getApiUrl(input);
+    return fetch(targetUrl, { ...init, headers });
+  };
+  const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai" | "plans-admin" | "cron-manager" | "audit-logs" | "payment-management-admin" | "customers-admin" | "orders-admin" | "my-orders">(() => role === "admin" ? "health" : "feed");
   const [fetchedItems, setFetchedItems] = useState<FeedItem[]>([]);
   const [visibleFeedItems, setVisibleFeedItems] = useState<number>(5);
   const [processedItemGuids, setProcessedItemGuids] = useState<Set<string>>(new Set());
@@ -294,6 +320,8 @@ export function DashboardConsole({
   // --- Central Cron & Audit Logs Admin States ---
   const [cronSites, setCronSites] = useState<any[]>([]);
   const [isCronSitesLoading, setIsCronSitesLoading] = useState<boolean>(false);
+  const [simulatedLogs, setSimulatedLogs] = useState<any[]>([]);
+  const [isLogsLoading, setIsLogsLoading] = useState<boolean>(false);
   const [cronSitesSearch, setCronSitesSearch] = useState<string>("");
   const [cronSitesFilter, setCronSitesFilter] = useState<string>("all");
 
@@ -301,24 +329,34 @@ export function DashboardConsole({
   const [isAuditLogsLoading, setIsAuditLogsLoading] = useState<boolean>(false);
   const [auditLogsFilter, setAuditLogsFilter] = useState<string>("all");
 
+  useEffect(() => {
+    const adminOnlyTabs = [
+      "health",
+      "control",
+      "license-tracker",
+      "smart-ai",
+      "plans-admin",
+      "orders-admin",
+      "wallets-admin",
+      "customers-admin",
+      "cron-manager",
+      "audit-logs",
+      "payment-settings-admin",
+      "payment-management-admin"
+    ];
+    if (role !== "admin" && adminOnlyTabs.includes(activeTab)) {
+      setActiveTab("feed");
+    }
+  }, [role, activeTab]);
+
   const loadCronSites = async () => {
     setIsCronSitesLoading(true);
     try {
-      const res = await fetch(getApiUrl("/api/admin/cron-sites"), {
-        headers: {
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        }
-      });
-      const data = await safeJson(res);
-      // Handle both { success: true, sites: [] } and raw array []
-      if (Array.isArray(data)) {
-        setCronSites(data);
-      } else if (data && data.success) {
-        setCronSites(data.sites || []);
-      } else if (data && data.sites) {
-        setCronSites(data.sites);
-      }
+      const data = await SimulatorService.getCronSites();
+      setCronSites(data || []);
+      
+      // Also load simulated logs for cron proof
+      loadSimulatedLogs();
     } catch (e) {
       console.error("Failed to load cron sites:", e);
     } finally {
@@ -326,19 +364,23 @@ export function DashboardConsole({
     }
   };
 
+  const loadSimulatedLogs = async () => {
+    setIsLogsLoading(true);
+    try {
+      const data = await SimulatorService.getSimulatedLogs();
+      setSimulatedLogs(data || []);
+    } catch (e) {
+      console.error("Failed to load simulated logs:", e);
+    } finally {
+      setIsLogsLoading(false);
+    }
+  };
+
   const loadAuditLogs = async () => {
     setIsAuditLogsLoading(true);
     try {
-      const res = await fetch(getApiUrl("/api/admin/audit-logs"), {
-        headers: {
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        }
-      });
-      const data = await safeJson(res);
-      if (data.success) {
-        setAuditLogs(data.logs || []);
-      }
+      const data = await SimulatorService.getAuditLogs();
+      setAuditLogs(data || []);
     } catch (e) {
       console.error("Failed to load audit logs:", e);
     } finally {
@@ -346,22 +388,11 @@ export function DashboardConsole({
     }
   };
 
-  const toggleCronSite = async (id: string) => {
+  const toggleCronSite = async (id: string, currentEnabled: boolean) => {
     try {
-      const res = await fetch(getApiUrl("/api/admin/cron-sites/toggle"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        },
-        body: JSON.stringify({ id })
-      });
-      const data = await safeJson(res);
-      if (data.success) {
-        setCronSites(data.sites || []);
-        loadAuditLogs(); // Refresh audit logs to show toggle action
-      }
+      await SimulatorService.toggleCronSite(id, !currentEnabled);
+      await loadCronSites();
+      loadAuditLogs(); // Refresh audit logs
     } catch (e) {
       console.error("Failed to toggle cron site:", e);
     }
@@ -369,20 +400,9 @@ export function DashboardConsole({
 
   const deleteCronSite = async (id: string) => {
     try {
-      const res = await fetch(getApiUrl("/api/admin/cron-sites/delete"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        },
-        body: JSON.stringify({ id })
-      });
-      const data = await safeJson(res);
-      if (data.success) {
-        setCronSites(data.sites || []);
-        loadAuditLogs(); // Refresh audit logs
-      }
+      await SimulatorService.deleteCronSite(id);
+      await loadCronSites();
+      loadAuditLogs(); // Refresh audit logs
     } catch (e) {
       console.error("Failed to delete cron site:", e);
     }
@@ -390,21 +410,9 @@ export function DashboardConsole({
 
   const retryCronSite = async (id: string) => {
     try {
-      const res = await fetch(getApiUrl("/api/admin/cron-sites/retry"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        },
-        body: JSON.stringify({ id })
-      });
-      const data = await safeJson(res);
-      if (data.success) {
-        setCronSites(data.sites || []);
-        loadAuditLogs(); // Refresh audit logs
-        alert("Diagnostic ping test executed successfully!");
-      }
+      await SimulatorService.retryCronSite(id);
+      loadAuditLogs(); // Refresh audit logs
+      alert("Diagnostic ping test executed successfully!");
     } catch (e) {
       console.error("Failed to retry cron site:", e);
     }
@@ -423,6 +431,32 @@ export function DashboardConsole({
   const [activationError, setActivationError] = useState<string>("");
   const [isActivating, setIsActivating] = useState<boolean>(false);
   const [isUpdatingPlugin, setIsUpdatingPlugin] = useState<boolean>(false);
+  const [isSeeding, setIsSeeding] = useState<boolean>(false);
+
+  const handleSeedData = async () => {
+    if (!window.confirm("This will seed initial plans and payment methods into your Firestore database. Continue?")) return;
+    setIsSeeding(true);
+    try {
+      await SeedService.seedAll();
+      alert("Database seeded successfully! Please refresh or switch tabs to see the updates.");
+      if (activeTab === "plans-admin") loadAdminPlans();
+    } catch (err: any) {
+      alert("Seeding failed: " + err.message);
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
+  const [generatedLicense, setGeneratedLicense] = useState<{
+    key: string;
+    tier: string;
+    email: string;
+    saved: boolean;
+    activated: boolean;
+    validated: boolean;
+    validationMessage: string;
+  } | null>(null);
+  const [generatorFeedback, setGeneratorFeedback] = useState<{ text: string; type: "success" | "error" | "" }>({ text: "", type: "" });
 
   // Site Licensing States
   const [sites, setSites] = useState<SimulatedLicenseSite[]>([]);
@@ -454,19 +488,35 @@ export function DashboardConsole({
   const [planKey, setPlanKey] = useState("");
   const [planPrefix, setPlanPrefix] = useState("");
   const [planPattern, setPlanPattern] = useState("");
+  const [planDurationDays, setPlanDurationDays] = useState<number>(30);
+  const [planDownloadLimit, setPlanDownloadLimit] = useState<number>(100);
+  const [planAiQuota, setPlanAiQuota] = useState<number>(500);
+  const [planAllowedWallets, setPlanAllowedWallets] = useState<string[]>([]);
+  const [allWallets, setAllWallets] = useState<any[]>([]);
   const [planPresetType, setPlanPresetType] = useState("custom");
   const [isSavingPlan, setIsSavingPlan] = useState(false);
   const [plansError, setPlansError] = useState("");
+  const [showDeletedPlans, setShowDeletedPlans] = useState(false);
 
   const loadAdminPlans = async () => {
     try {
-      const res = await fetch(getApiUrl("/api/simulator/plans"));
-      const data = await safeJson(res);
-      if (data.success) {
-        setAdminPlans(data.plans || []);
-      }
+      const data = await SimulatorService.getPlans(showDeletedPlans);
+      setAdminPlans(data || []);
+      
+      // Also load wallets to allow linking
+      const walletData = await SimulatorService.getPaymentMethods();
+      setAllWallets(walletData || []);
     } catch (e: any) {
       console.error("Failed to load plans in admin panel:", e);
+    }
+  };
+
+  const handleRestorePlan = async (id: string) => {
+    try {
+      await SimulatorService.restorePlan(id);
+      await loadAdminPlans();
+    } catch (err: any) {
+      alert("Restore failed: " + err.message);
     }
   };
 
@@ -474,7 +524,7 @@ export function DashboardConsole({
     if (role === "admin" && activeTab === "plans-admin") {
       loadAdminPlans();
     }
-  }, [role, activeTab]);
+  }, [role, activeTab, showDeletedPlans]);
 
   const handleOpenCreateModal = () => {
     setEditingPlan(null);
@@ -490,6 +540,10 @@ export function DashboardConsole({
     setPlanKey("");
     setPlanPrefix("");
     setPlanPattern("");
+    setPlanDurationDays(30);
+    setPlanDownloadLimit(100);
+    setPlanAiQuota(500);
+    setPlanAllowedWallets([]);
     setPlanPresetType("custom");
     setPlansError("");
     setIsPlanModalOpen(true);
@@ -509,6 +563,10 @@ export function DashboardConsole({
     setPlanKey(plan.key || "");
     setPlanPrefix(plan.prefix || "");
     setPlanPattern(plan.pattern || "");
+    setPlanDurationDays(plan.durationDays || 30);
+    setPlanDownloadLimit(plan.downloadLimit || 100);
+    setPlanAiQuota(plan.aiQuota || 500);
+    setPlanAllowedWallets(plan.allowedWallets || []);
     setPlanPresetType("custom");
     setPlansError("");
     setIsPlanModalOpen(true);
@@ -521,14 +579,41 @@ export function DashboardConsole({
     }
     
     const presets: Record<string, any> = {
-      "3days": { id: "3day", name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "3 days", prefix: "3DAY", pattern: "WPMS-3DAY-XXXX", key: "WPMS-3DAY-PRO1-3333", badge: "Trial", color: "slate" },
-      "15days": { id: "15days", name: "15 Days Premium Trial", nameBn: "১৫ দিন প্রিমিয়াম ট্রায়াল", price: 10, duration: "15 days", prefix: "15DAY", pattern: "WPMS-15DAY-XXXX", key: "WPMS-15DA-PRO1-1515", badge: "Mid Trial", color: "blue" },
-      "1month": { id: "1mon", name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 30, duration: "1 month", prefix: "1MON", pattern: "WPMS-1MON-XXXX", key: "WPMS-1MON-PRO1-1111", badge: "Starter", color: "blue" },
-      "3months": { id: "3mon", name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, duration: "3 months", prefix: "3MON", pattern: "WPMS-3MON-XXXX", key: "WPMS-3MON-PRO1-2222", badge: "Popular", color: "blue" },
-      "6months": { id: "6mon", name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, duration: "6 months", prefix: "6MON", pattern: "WPMS-6MON-XXXX", key: "WPMS-6MON-PRO1-3333", badge: "Best Value", color: "rose" },
-      "1year": { id: "1yer", name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, duration: "1 year", prefix: "1YEAR", pattern: "WPMS-1YEAR-XXXX", key: "WPMS-1YER-PRO1-4444", badge: "Yearly Save", color: "amber" },
-      "3years": { id: "3yer", name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, duration: "3 years", prefix: "3YEAR", pattern: "WPMS-3YEAR-XXXX", key: "WPMS-3YER-PRO1-5555", badge: "Super Save", color: "emerald" },
-      "lifetime": { id: "lifetime", name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, duration: "lifetime", prefix: "LIFE", pattern: "WPMS-LIFE-XXXX", key: "WPMS-LIFE-PRO1-9999", badge: "Agency", color: "purple" }
+      "3days": { 
+        id: "3day", name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "3 days", 
+        prefix: "3DAY", pattern: "WPMS-3DAY-XXXX", key: "WPMS-3DAY-PRO1-3333", badge: "Trial", color: "slate",
+        durationDays: 3, downloadLimit: 5, aiQuota: 50
+      },
+      "1month": { 
+        id: "1mon", name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 30, duration: "1 month", 
+        prefix: "1MON", pattern: "WPMS-1MON-XXXX", key: "WPMS-1MON-PRO1-1111", badge: "Starter", color: "blue",
+        durationDays: 30, downloadLimit: 100, aiQuota: 500
+      },
+      "3months": { 
+        id: "3mon", name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, duration: "3 months", 
+        prefix: "3MON", pattern: "WPMS-3MON-XXXX", key: "WPMS-3MON-PRO1-2222", badge: "Popular", color: "blue",
+        durationDays: 90, downloadLimit: 350, aiQuota: 2000
+      },
+      "6months": { 
+        id: "6mon", name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, duration: "6 months", 
+        prefix: "6MON", pattern: "WPMS-6MON-XXXX", key: "WPMS-6MON-PRO1-3333", badge: "Best Value", color: "rose",
+        durationDays: 180, downloadLimit: 800, aiQuota: 5000
+      },
+      "1year": { 
+        id: "1yer", name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, duration: "1 year", 
+        prefix: "1YEAR", pattern: "WPMS-1YEAR-XXXX", key: "WPMS-1YER-PRO1-4444", badge: "Yearly Save", color: "amber",
+        durationDays: 365, downloadLimit: 2000, aiQuota: 12000
+      },
+      "3years": { 
+        id: "3yer", name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, duration: "3 years", 
+        prefix: "3YEAR", pattern: "WPMS-3YEAR-XXXX", key: "WPMS-3YER-PRO1-5555", badge: "Super Save", color: "emerald",
+        durationDays: 1095, downloadLimit: 6000, aiQuota: 40000
+      },
+      "lifetime": { 
+        id: "lifetime", name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, duration: "lifetime", 
+        prefix: "LIFE", pattern: "WPMS-LIFE-XXXX", key: "WPMS-LIFE-PRO1-9999", badge: "Agency", color: "purple",
+        durationDays: 9999, downloadLimit: 99999, aiQuota: 999999
+      }
     };
 
     const p = presets[presetVal];
@@ -543,6 +628,9 @@ export function DashboardConsole({
       setPlanKey(p.key);
       setPlanBadge(p.badge);
       setPlanColor(p.color);
+      setPlanDurationDays(p.durationDays);
+      setPlanDownloadLimit(p.downloadLimit);
+      setPlanAiQuota(p.aiQuota);
     }
   };
 
@@ -565,33 +653,17 @@ export function DashboardConsole({
         enabled: planEnabled,
         key: planKey || undefined,
         prefix: planPrefix || undefined,
-        pattern: planPattern || undefined
+        pattern: planPattern || undefined,
+        durationDays: Number(planDurationDays),
+        downloadLimit: Number(planDownloadLimit),
+        aiQuota: Number(planAiQuota),
+        allowedWallets: planAllowedWallets
       };
 
-      const url = editingPlan 
-        ? getApiUrl(`/api/simulator/plans/${editingPlan.id}`)
-        : getApiUrl("/api/simulator/plans");
-        
-      const method = editingPlan ? "PUT" : "POST";
-
-      const res = await fetch(url, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        },
-        body: JSON.stringify(payload)
-      });
-
-      const data = await safeJson(res);
-      if (data.success) {
-        setAdminPlans(data.plans || []);
-        setIsPlanModalOpen(false);
-        setEditingPlan(null);
-      } else {
-        setPlansError(data.error || "Failed to save plan.");
-      }
+      await SimulatorService.savePlan(payload);
+      await loadAdminPlans();
+      setIsPlanModalOpen(false);
+      setEditingPlan(null);
     } catch (err: any) {
       setPlansError(err.message || "Failed to save plan.");
     } finally {
@@ -600,22 +672,28 @@ export function DashboardConsole({
   };
 
   const handleDeletePlan = async (id: string) => {
+    console.log("Delete button clicked (handleDeletePlan)");
+    console.log("Plan ID to delete:", id);
+    if (role !== "admin") {
+      console.warn("Permission denied. Only Admins can delete plans.");
+      return;
+    }
+
+    const plan = adminPlans.find(p => p.id === id);
+    const isAlreadySoftDeleted = plan?.deleted === true;
+    
+    // In iframe preview, window.confirm is often blocked and returns false immediately, aborting the delete.
+    // Removed to allow delete to proceed.
+    console.log("Proceeding with delete (bypassing window.confirm for iframe compatibility)");
+
     try {
-      const res = await fetch(getApiUrl(`/api/simulator/plans/${id}`), {
-        method: "DELETE",
-        headers: {
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        }
-      });
-      const data = await safeJson(res);
-      if (data.success) {
-        setAdminPlans(data.plans || []);
-      } else {
-        alert(data.error || "Delete failed.");
-      }
+      // If already soft deleted, do a permanent delete. Otherwise do a soft delete.
+      console.log("Calling SimulatorService.deletePlan()");
+      await SimulatorService.deletePlan(id, !isAlreadySoftDeleted);
+      console.log("deletePlan completed successfully in SimulatorService");
+      await loadAdminPlans();
     } catch (err: any) {
-      alert("Delete failed: " + err.message);
+      console.error("Action failed in handleDeletePlan:", err);
     }
   };
 
@@ -637,19 +715,8 @@ export function DashboardConsole({
     }
 
     try {
-      const res = await fetch(getApiUrl("/api/simulator/plans/reorder"), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        },
-        body: JSON.stringify({ orderedIds: newPlans.map(p => p.id) })
-      });
-      const data = await safeJson(res);
-      if (data.success) {
-        setAdminPlans(data.plans || []);
-      }
+      await SimulatorService.reorderPlans(newPlans.map(p => p.id));
+      await loadAdminPlans();
     } catch (err: any) {
       console.error("Reordering failed:", err);
     }
@@ -657,18 +724,11 @@ export function DashboardConsole({
 
   const handleTogglePlanEnabled = async (id: string, currentStatus: boolean) => {
     try {
-      const res = await fetch(getApiUrl(`/api/simulator/plans/${id}`), {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          "x-sandbox-role": role,
-          "x-sandbox-token": localStorage.getItem("sandboxToken") || ""
-        },
-        body: JSON.stringify({ enabled: !currentStatus })
-      });
-      const data = await safeJson(res);
-      if (data.success) {
-        setAdminPlans(data.plans || []);
+      // Find the plan in adminPlans state to get the full object
+      const planToUpdate = adminPlans.find(p => p.id === id);
+      if (planToUpdate) {
+        await SimulatorService.savePlan({ ...planToUpdate, enabled: !currentStatus });
+        await loadAdminPlans();
       }
     } catch (err: any) {
       alert("Toggle status failed: " + err.message);
@@ -757,7 +817,9 @@ export function DashboardConsole({
     }
 
     try {
-      const res = await fetch(getApiUrl("/api/simulator/license-sites"));
+      const res = await fetch(getApiUrl("/api/simulator/license-sites"), {
+        headers: getAdminHeaders()
+      });
       const data = await safeJson(res);
       if (data.sites) {
         setSites(data.sites);
@@ -811,7 +873,10 @@ export function DashboardConsole({
     try {
       const res = await fetch(getApiUrl("/api/simulator/license-sites/toggle"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getAdminHeaders()
+        },
         body: JSON.stringify({ id })
       });
       const data = await safeJson(res);
@@ -839,7 +904,10 @@ export function DashboardConsole({
     try {
       const res = await fetch(getApiUrl("/api/simulator/license-sites/delete"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...getAdminHeaders()
+        },
         body: JSON.stringify({ id })
       });
       const data = await safeJson(res);
@@ -862,63 +930,20 @@ export function DashboardConsole({
       return;
     }
 
-    if (isClientOnlyMode) {
-      const domainNormalized = newSiteDomain.replace(/^(https?:\/\/)?(www\.)?/, "").split("/")[0].toLowerCase();
-      const alreadyExists = sites.some(s => s.domain.toLowerCase() === domainNormalized);
-      if (alreadyExists) {
-        setSiteErrorMsg("Domain is already attached to this license key.");
-        return;
-      }
-
-      const activeKey = settings?.license_key || "";
-      const isTrial = activeKey.toUpperCase() === "WPMS-3DAY-PRO1-3333";
-      const maxAllowed = isTrial ? 3 : 999;
-      if (sites.length >= maxAllowed) {
-        setSiteErrorMsg(`License domain limit reached. Trial plans are capped at ${maxAllowed} domains.`);
-        return;
-      }
-
-      const newSite: SimulatedLicenseSite = {
-        id: String(Date.now()),
-        domain: domainNormalized,
-        status: "active" as const,
-        expiryDate: newSiteExpiry || (isTrial ? new Date(Date.now() + 3 * 86400000).toISOString().split("T")[0] : "Never Expires"),
+    try {
+      await SimulatorService.addLicenseSite({
+        domain: newSiteDomain,
+        expiryDate: newSiteExpiry || undefined,
         newsUploadStatus: newSiteUploadStatus,
-        lastUploadError: newSiteUploadStatus === "error" ? (newSiteCustomError || "REST API payload handshake timeout.") : undefined,
-        activatedAt: new Date().toISOString().split("T")[0]
-      };
-
-      const updated = [...sites, newSite];
-      setSites(updated);
-      localStorage.setItem("licenseSites", JSON.stringify(updated));
+        lastUploadError: newSiteUploadStatus === "error" ? newSiteCustomError : undefined
+      });
+      const updatedSites = await SimulatorService.getLicenseSites();
+      setSites(updatedSites);
       setNewSiteDomain("");
       setNewSiteExpiry("");
       setNewSiteCustomError("");
       setSiteSuccessMsg(`Domain "${newSiteDomain}" added to your license successfully!`);
       setTimeout(() => setSiteSuccessMsg(""), 4000);
-      return;
-    }
-
-    try {
-      const res = await fetch(getApiUrl("/api/simulator/license-sites/add"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          domain: newSiteDomain,
-          expiryDate: newSiteExpiry || undefined,
-          newsUploadStatus: newSiteUploadStatus,
-          lastUploadError: newSiteUploadStatus === "error" ? newSiteCustomError : undefined
-        })
-      });
-      const data = await safeJson(res);
-      if (data.success && data.sites) {
-        setSites(data.sites);
-        setNewSiteDomain("");
-        setNewSiteExpiry("");
-        setNewSiteCustomError("");
-        setSiteSuccessMsg(`Domain "${newSiteDomain}" added to your license successfully!`);
-        setTimeout(() => setSiteSuccessMsg(""), 4000);
-      }
     } catch (err) {
       console.error(err);
       setSiteErrorMsg("Network error adding domain.");
@@ -956,7 +981,10 @@ export function DashboardConsole({
 
       const res = await fetch(getApiUrl("/api/simulator/license-sites/test-upload"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          ...getAdminHeaders()
+        },
         body: JSON.stringify({ id, targetStatus, customError })
       });
       const data = await safeJson(res);
@@ -994,17 +1022,27 @@ export function DashboardConsole({
     else if (tier === "1yer") prefix = "1YER";
     else if (tier === "3yer") prefix = "3YER";
     
-    const randPart1 = (Math.random().toString(36).substring(2, 6) + "ABCD").substring(0, 4).toUpperCase();
-    const randPart2 = (Math.random().toString(36).substring(2, 6) + "EFGH").substring(0, 4).toUpperCase();
+    const randPart1 = (Math.random().toString(36).substring(2, 6) + "ABCD").substring(0, 4)?.toUpperCase();
+    const randPart2 = (Math.random().toString(36).substring(2, 6) + "EFGH").substring(0, 4)?.toUpperCase();
     
     const salt = "WPMS_SEC_SALT_2026";
     const stringToHash = prefix + randPart1 + randPart2 + salt;
-    const checksum = md5(stringToHash).substring(0, 4).toUpperCase();
+    const checksum = md5(stringToHash).substring(0, 4)?.toUpperCase();
     
     const key = `WPMS-${prefix}-${randPart1}-${randPart2}-${checksum}`;
     setActivationKey(key);
     setActivationEmail("test-client@newsauto.com");
     setActivationError("");
+
+    setGeneratedLicense({
+      key,
+      tier,
+      email: "test-client@newsauto.com",
+      saved: false,
+      activated: false,
+      validated: false,
+      validationMessage: "",
+    });
   };
 
   const handleAddFeed = (url: string) => {
@@ -1152,10 +1190,10 @@ export function DashboardConsole({
         })()}
 
         {/* Navigation Tabs */}
-        <div className="flex gap-2 border-b border-slate-200 pb-px">
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-px overflow-x-auto no-scrollbar">
           <button
             onClick={() => setActiveTab("health")}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 ${
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all flex items-center gap-1.5 whitespace-nowrap ${
               activeTab === "health"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1167,7 +1205,7 @@ export function DashboardConsole({
           </button>
           <button
             onClick={() => setActiveTab("control")}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all ${
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all whitespace-nowrap ${
               activeTab === "control"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1183,7 +1221,7 @@ export function DashboardConsole({
                 handleFetchClick();
               }
             }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative ${
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative whitespace-nowrap ${
               activeTab === "feed"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1199,7 +1237,7 @@ export function DashboardConsole({
           </button>
           <button
             onClick={() => setActiveTab("license-tracker")}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative ${
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative whitespace-nowrap ${
               activeTab === "license-tracker"
                 ? "border-blue-600 text-blue-600"
                 : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1213,6 +1251,18 @@ export function DashboardConsole({
               </span>
             )}
           </button>
+          <button
+            onClick={() => setActiveTab("my-orders")}
+            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
+              activeTab === "my-orders"
+                ? "border-blue-600 text-blue-600"
+                : "border-transparent text-slate-500 hover:text-slate-700"
+            }`}
+            id="tab-btn-my-orders"
+          >
+            <Coins className="w-3.5 h-3.5 text-indigo-500" />
+            My Orders & Billing
+          </button>
           {role === "admin" && (
             <>
               <button
@@ -1220,7 +1270,7 @@ export function DashboardConsole({
                   setActiveTab("smart-ai");
                   if (onReloadSmartAi) onReloadSmartAi();
                 }}
-                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative ${
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative whitespace-nowrap ${
                   activeTab === "smart-ai"
                     ? "border-blue-600 text-blue-600"
                     : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1236,7 +1286,7 @@ export function DashboardConsole({
               </button>
               <button
                 onClick={() => setActiveTab("plans-admin")}
-                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 ${
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "plans-admin"
                     ? "border-blue-600 text-blue-600"
                     : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1247,8 +1297,56 @@ export function DashboardConsole({
                 Pricing Plans Admin
               </button>
               <button
+                onClick={() => setActiveTab("orders-admin")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
+                  activeTab === "orders-admin"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-orders-admin"
+              >
+                <FileText className="w-3.5 h-3.5 text-blue-500" />
+                Order Management
+              </button>
+              <button
+                onClick={() => setActiveTab("payment-management-admin")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
+                  activeTab === "payment-management-admin"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-payment-management-admin"
+              >
+                <CreditCard className="w-3.5 h-3.5 text-indigo-500" />
+                Payment Management
+              </button>
+              <button
+                onClick={() => setActiveTab("customers-admin")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
+                  activeTab === "customers-admin"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-customers-admin"
+              >
+                <Users className="w-3.5 h-3.5 text-emerald-500" />
+                Customer Registry
+              </button>
+              <button
+                onClick={() => setActiveTab("seo-admin")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
+                  activeTab === "seo-admin"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-seo-admin"
+              >
+                <Globe className="w-3.5 h-3.5 text-blue-600" />
+                SEO Settings
+              </button>
+              <button
                 onClick={() => setActiveTab("cron-manager")}
-                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 ${
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "cron-manager"
                     ? "border-blue-600 text-blue-600"
                     : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1265,7 +1363,7 @@ export function DashboardConsole({
               </button>
               <button
                 onClick={() => setActiveTab("audit-logs")}
-                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 ${
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "audit-logs"
                     ? "border-blue-600 text-blue-600"
                     : "border-transparent text-slate-500 hover:text-slate-700"
@@ -1279,7 +1377,7 @@ export function DashboardConsole({
           )}
         </div>
 
-        {activeTab === "health" && (
+        {role === "admin" && activeTab === "health" && (
           <SystemHealthDashboard 
             language={language}
             role={role}
@@ -1305,7 +1403,7 @@ export function DashboardConsole({
           />
         )}
 
-        {activeTab === "control" && (
+        {role === "admin" && activeTab === "control" && (
           /* Controls view */
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6" id="simulator-settings-panel">
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
@@ -1395,11 +1493,11 @@ export function DashboardConsole({
               {settings.license_status === "active" ? (
                 /* Active License details */
                 <div className="bg-white p-4 rounded-lg border border-blue-100 space-y-3 shadow-2xs">
-                  <div className="grid grid-cols-2 gap-3 text-[11px] leading-relaxed">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[11px] leading-relaxed">
                     <div>
                       <span className="text-slate-400 font-bold block uppercase tracking-wider text-[9px]">License Key</span>
                       <span className="font-mono text-slate-700 select-all font-semibold">
-                        {settings.license_key ? (role === "guest" ? settings.license_key.replace(/-[^-]+-[^-]+-[^-]+$/, "-••••-••••-••••") : settings.license_key) : ""}
+                        {settings.license_key ? ((role as string) === "guest" ? settings.license_key.replace(/-[^-]+-[^-]+-[^-]+$/, "-••••-••••-••••") : settings.license_key) : ""}
                       </span>
                     </div>
                     <div>
@@ -1422,7 +1520,7 @@ export function DashboardConsole({
                     <span className="text-[10px] text-slate-400">
                       Unlocks Gemini models &amp; full auto-cron scheduling limits.
                     </span>
-                    {role === "guest" ? (
+                    {(role as string) === "guest" ? (
                       <button
                         type="button"
                         disabled
@@ -1457,7 +1555,7 @@ export function DashboardConsole({
                         placeholder="e.g. WPMS-LIFE-ABCD-EFGH-9999"
                         value={activationKey}
                         onChange={(e) => {
-                          setActivationKey(e.target.value.toUpperCase());
+                          setActivationKey(e.target.value?.toUpperCase());
                           setActivationError("");
                         }}
                         className="w-full text-xs px-3 py-2 border border-slate-200 rounded-md focus:outline-none focus:border-blue-500 font-mono"
@@ -1515,11 +1613,11 @@ export function DashboardConsole({
 
               {/* ADMIN TOOLS: LICENSE KEY GENERATOR */}
               <div className="bg-white/60 p-4 rounded-lg border border-slate-200/80 shadow-2xs space-y-3 relative overflow-hidden">
-                {role === "guest" && (
+                {(role as string) === "guest" && (
                   <div className="absolute inset-0 bg-slate-50/90 backdrop-blur-[1px] flex flex-col items-center justify-center text-center p-3 z-10">
                     <Lock className="w-5 h-5 text-amber-500 mb-1" />
                     <span className="text-[11px] font-bold text-slate-700">Generator Locked for Guest</span>
-                    <span className="text-[9px] text-slate-400 mt-0.5">Only jeehad (Admin) can generate license keys.</span>
+                    <span className="text-[9px] text-slate-400 mt-0.5">Only verified Administrators can generate license keys.</span>
                   </div>
                 )}
                 <div className="flex items-start gap-2.5">
@@ -1556,6 +1654,188 @@ export function DashboardConsole({
                     </button>
                   ))}
                 </div>
+
+                {generatedLicense && (
+                  <div className="mt-3 p-3.5 bg-slate-50 rounded-lg border border-slate-200/60 space-y-2.5">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        Generated Key ({generatedLicense.tier?.toUpperCase()})
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        {generatedLicense.email}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <div className="flex-1 font-mono text-xs font-bold text-blue-700 bg-blue-50 px-3 py-2 rounded border border-blue-100 select-all tracking-wider text-center sm:text-left">
+                        {generatedLicense.key}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 shrink-0 justify-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(generatedLicense.key);
+                            setGeneratorFeedback({ text: "✓ License Key copied to clipboard!", type: "success" });
+                          }}
+                          className="px-2 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded text-[10px] font-bold transition-all shadow-3xs cursor-pointer"
+                        >
+                          Copy
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const content = `WP NEWS MASTER PREMIUM LICENSE KEY
+-------------------------------------------
+Plan Type: ${generatedLicense.tier?.toUpperCase()}
+License Key: ${generatedLicense.key}
+Client Email: ${generatedLicense.email}
+Created At: ${new Date().toLocaleDateString("en-US", { year: 'numeric', month: 'long', day: 'numeric' })}
+Status: Valid (Cryptographically Signed)
+Instructions:
+1. Copy the license key above.
+2. Go to your WordPress Dashboard.
+3. Open WP News Master settings.
+4. Paste the key into the License Key field and click Save & Activate.
+-------------------------------------------`;
+                            const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement("a");
+                            link.href = url;
+                            link.download = `license_${generatedLicense.key}.txt`;
+                            link.click();
+                            URL.revokeObjectURL(url);
+                            setGeneratorFeedback({ text: "✓ License details downloaded as .txt!", type: "success" });
+                          }}
+                          className="px-2 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded text-[10px] font-bold transition-all shadow-3xs cursor-pointer"
+                        >
+                          Download
+                        </button>
+                      </div>
+                    </div>
+
+                    {generatorFeedback.text && (
+                      <div className={`text-[10px] p-2 rounded font-semibold text-center ${
+                        generatorFeedback.type === "success" ? "bg-emerald-50 text-emerald-700 border border-emerald-100" : "bg-rose-50 text-rose-700 border border-rose-100"
+                      }`}>
+                        {generatorFeedback.text}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const res = await localWorkspaceFetch("/api/simulator/free-license", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                email: generatedLicense.email,
+                                tier: generatedLicense.tier,
+                                license_key: generatedLicense.key,
+                              }),
+                            });
+                            const data = await safeJson(res);
+                            if (data.key) {
+                              setGeneratedLicense(prev => prev ? { ...prev, saved: true } : null);
+                              setGeneratorFeedback({ text: "✓ License saved to server DB successfully!", type: "success" });
+                            }
+                          } catch (e: any) {
+                            setGeneratorFeedback({ text: `Failed to save key: ${e.message}`, type: "error" });
+                          }
+                        }}
+                        className={`px-2 py-1.5 rounded text-[10px] font-black transition-all shadow-2xs border ${
+                          generatedLicense.saved
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-slate-800 hover:bg-slate-900 text-white border-transparent cursor-pointer"
+                        }`}
+                      >
+                        {generatedLicense.saved ? "✓ Saved to DB" : "Save to Database"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const res = await onActivateLicense(generatedLicense.key, generatedLicense.email);
+                            if (res.success) {
+                              setGeneratedLicense(prev => prev ? { ...prev, activated: true } : null);
+                              setGeneratorFeedback({ text: "✓ License activated on current simulator!", type: "success" });
+                            } else {
+                              setGeneratorFeedback({ text: `Activation failed: ${res.error}`, type: "error" });
+                            }
+                          } catch (e: any) {
+                            setGeneratorFeedback({ text: `Activation error: ${e.message}`, type: "error" });
+                          }
+                        }}
+                        className={`px-2 py-1.5 rounded text-[10px] font-black transition-all shadow-2xs border ${
+                          generatedLicense.activated
+                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            : "bg-blue-600 hover:bg-blue-700 text-white border-transparent cursor-pointer"
+                        }`}
+                      >
+                        {generatedLicense.activated ? "✓ Activated" : "Activate Instance"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const parts = generatedLicense.key.split("-");
+                            const block1 = parts[1];
+                            const block2 = parts[2];
+                            const block3 = parts[3];
+                            const block4 = parts[4];
+                            const stringToHash = block1 + block2 + block3 + "WPMS_SEC_SALT_2026";
+                            const expectedChecksum = md5(stringToHash).substring(0, 4)?.toUpperCase();
+                            const formatOk = parts.length === 5 && parts[0] === "WPMS";
+                            const checksumOk = block4 === expectedChecksum;
+
+                            let serverStatus = "Checking server...";
+                            try {
+                              const res = await localWorkspaceFetch("/api/license/heartbeat", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  license_key: generatedLicense.key,
+                                  domain: "validator-node.local"
+                                }),
+                              });
+                              const data = await safeJson(res);
+                              if (data.active !== undefined || data.success) {
+                                serverStatus = "Verified Active on Server!";
+                              } else {
+                                serverStatus = data.error || "Key unregistered on Server (click Save first).";
+                              }
+                            } catch (e) {
+                              serverStatus = "Server Offline or Error.";
+                            }
+
+                            setGeneratedLicense(prev => prev ? {
+                              ...prev,
+                              validated: true,
+                              validationMessage: `Format: ${formatOk ? "Valid" : "Invalid"}, Checksum: ${checksumOk ? "Valid" : "Invalid"}. Server: ${serverStatus}`
+                            } : null);
+                            
+                            setGeneratorFeedback({ text: "✓ Cryptographic validation completed!", type: "success" });
+                          } catch (e: any) {
+                            setGeneratorFeedback({ text: `Validation error: ${e.message}`, type: "error" });
+                          }
+                        }}
+                        className="px-2 py-1.5 bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 rounded text-[10px] font-black transition-all shadow-3xs cursor-pointer"
+                      >
+                        {generatedLicense.validated ? "✓ Check Valid" : "Validate Checksum"}
+                      </button>
+                    </div>
+
+                    {generatedLicense.validated && (
+                      <p className="text-[9px] font-medium text-slate-500 font-sans leading-normal bg-white p-2 rounded border border-slate-100">
+                        ℹ️ <strong>Status:</strong> {generatedLicense.validationMessage}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1606,7 +1886,7 @@ export function DashboardConsole({
                   <button
                     type="button"
                     onClick={() => {
-                      const mockKey = "AIzaSySimulated_" + Math.random().toString(36).substring(2, 12).toUpperCase();
+                      const mockKey = "AIzaSySimulated_" + Math.random().toString(36).substring(2, 12)?.toUpperCase();
                       onUpdateSettings({ api_key: mockKey });
                     }}
                     className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
@@ -1832,6 +2112,137 @@ export function DashboardConsole({
                   </span>
                 </div>
               </div>
+
+              {/* Multilingual Support Section (New) */}
+              <div id="multilingual-support-card" className="border-t border-slate-100 pt-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <Globe className="w-4 h-4 text-indigo-600" />
+                  <h5 className="text-xs font-bold text-slate-900">
+                    {language === "bn" ? "মাল্টিলিঙ্গুয়াল সাপোর্ট (Multilingual Support)" : "Multilingual Support"}
+                  </h5>
+                  {settings.license_status !== "active" && (
+                    <span className="text-[9px] font-black bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded uppercase tracking-tighter">
+                      Pro Feature
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className={settings.license_status !== "active" ? "opacity-50 pointer-events-none" : ""}>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1.5">
+                      Target Language 1 (প্রথম টার্গেট ভাষা)
+                    </label>
+                    <select
+                      value={settings.target_lang1 || "same"}
+                      onChange={(e) => onUpdateSettings({ target_lang1: e.target.value })}
+                      className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 bg-white"
+                    >
+                      <option value="same">Auto Detect & Keep Source Language</option>
+                      <option value="bn">Bengali (বাংলা)</option>
+                      <option value="en">English</option>
+                      <option value="hi">Hindi (हिन्दी)</option>
+                      <option value="ur">Urdu (اردو)</option>
+                      <option value="ar">Arabic (العربية)</option>
+                      <option value="es">Spanish (Español)</option>
+                      <option value="fr">French (Français)</option>
+                      <option value="de">German (Deutsch)</option>
+                      <option value="it">Italian (Italiano)</option>
+                      <option value="pt">Portuguese (Português)</option>
+                      <option value="nl">Dutch (Nederlands)</option>
+                      <option value="ru">Russian (Русский)</option>
+                      <option value="tr">Turkish (Türkçe)</option>
+                      <option value="ja">Japanese (日本語)</option>
+                      <option value="ko">Korean (한국어)</option>
+                      <option value="zh-cn">Chinese Simplified (简体中文)</option>
+                      <option value="zh-tw">Chinese Traditional (繁體中文)</option>
+                      <option value="vi">Vietnamese (Tiếng Việt)</option>
+                      <option value="th">Thai (ไทย)</option>
+                      <option value="id">Indonesian (Bahasa Indonesia)</option>
+                      <option value="ms">Malay (Bahasa Melayu)</option>
+                      <option value="pl">Polish (Polski)</option>
+                      <option value="ro">Romanian (Română)</option>
+                      <option value="el">Greek (Ελληνিকা)</option>
+                      <option value="he">Hebrew (עברית)</option>
+                      <option value="fa">Persian (فارসি)</option>
+                      <option value="sv">Swedish (Svenska)</option>
+                      <option value="no">Norwegian (Norsk)</option>
+                      <option value="da">Danish (Dansk)</option>
+                      <option value="fi">Finnish (Suomi)</option>
+                      <option value="cs">Czech (Čeština)</option>
+                      <option value="hu">Hungarian (Magyar)</option>
+                      <option value="sk">Slovak (Slovenčina)</option>
+                      <option value="sl">Slovenian (Slovenščina)</option>
+                      <option value="hr">Croatian (Hrvatski)</option>
+                      <option value="sr">Serbian (Српски)</option>
+                      <option value="bg">Bulgarian (Български)</option>
+                      <option value="uk">Ukrainian (Українська)</option>
+                      <option value="lt">Lithuanian (Lietuvių)</option>
+                      <option value="lv">Latvian (Latviešu)</option>
+                      <option value="et">Estonian (Eesti)</option>
+                    </select>
+                    <p className="text-[10px] text-slate-400 mt-1 leading-normal">
+                      Main target language for rewriting. AI will automatically detect the source language of the feed content.
+                    </p>
+                  </div>
+
+                  <div className={settings.license_status !== "active" ? "opacity-50 pointer-events-none" : ""}>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1.5">
+                      Target Language 2 (ঐচ্ছিক দ্বিতীয় ভাষা)
+                    </label>
+                    <select
+                      value={settings.target_lang2 || "none"}
+                      onChange={(e) => onUpdateSettings({ target_lang2: e.target.value })}
+                      className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500 bg-white"
+                    >
+                      <option value="none">None (Single Language Only)</option>
+                      <option value="bn">Bengali (বাংলা)</option>
+                      <option value="en">English</option>
+                      <option value="hi">Hindi (हिन्दी)</option>
+                      <option value="ur">Urdu (اردو)</option>
+                      <option value="ar">Arabic (العربية)</option>
+                      <option value="es">Spanish (Español)</option>
+                      <option value="fr">French (Français)</option>
+                      <option value="de">German (Deutsch)</option>
+                      <option value="it">Italian (Italiano)</option>
+                      <option value="pt">Portuguese (Português)</option>
+                      <option value="nl">Dutch (Nederlands)</option>
+                      <option value="ru">Russian (Русский)</option>
+                      <option value="tr">Turkish (Türkçe)</option>
+                      <option value="ja">Japanese (日本語)</option>
+                      <option value="ko">Korean (한국어)</option>
+                      <option value="zh-cn">Chinese Simplified (简体中文)</option>
+                      <option value="zh-tw">Chinese Traditional (繁體中文)</option>
+                      <option value="vi">Vietnamese (Tiếng Việt)</option>
+                      <option value="th">Thai (ไทย)</option>
+                      <option value="id">Indonesian (Bahasa Indonesia)</option>
+                      <option value="ms">Malay (Bahasa Melayu)</option>
+                      <option value="pl">Polish (Polski)</option>
+                      <option value="ro">Romanian (Română)</option>
+                      <option value="el">Greek (Ελληνিকা)</option>
+                      <option value="he">Hebrew (עבריত)</option>
+                      <option value="fa">Persian (فارসি)</option>
+                      <option value="sv">Swedish (Svenska)</option>
+                      <option value="no">Norwegian (Norsk)</option>
+                      <option value="da">Danish (Dansk)</option>
+                      <option value="fi">Finnish (Suomi)</option>
+                      <option value="cs">Czech (Čeština)</option>
+                      <option value="hu">Hungarian (Magyar)</option>
+                      <option value="sk">Slovak (Slovenčina)</option>
+                      <option value="sl">Slovenian (Slovenščina)</option>
+                      <option value="hr">Croatian (Hrvatski)</option>
+                      <option value="sr">Serbian (Српски)</option>
+                      <option value="bg">Bulgarian (Български)</option>
+                      <option value="uk">Ukrainian (Українська)</option>
+                      <option value="lt">Lithuanian (Lietuvių)</option>
+                      <option value="lv">Latvian (Latviešu)</option>
+                      <option value="et">Estonian (Eesti)</option>
+                    </select>
+                    <p className="text-[10px] text-slate-400 mt-1 leading-normal">
+                      Optional: Publish a duplicate post in a second language simultaneously.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Avoid Categories / AI Exclusions */}
@@ -2053,7 +2464,7 @@ export function DashboardConsole({
                     <span className="text-xs font-semibold text-slate-800 block">WP-Admin Notification Engine</span>
                     <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono">ONLINE</span>
                   </div>
-                  <p className="text-[10px] text-slate-500 leading-normal">Real-time admin notification bar and Slack/Webhook integration dispatcher is operational.</p>
+                  <p className="text-[10px] text-slate-500 leading-normal">Real-time admin notification bar and Slack/External integration dispatcher is operational.</p>
                 </div>
 
                 <div id="database-ready-card" className="p-3 border border-slate-150 rounded-lg bg-white space-y-1 transition-all duration-350">
@@ -2267,8 +2678,8 @@ export function DashboardConsole({
           </div>
         )}
 
-        {activeTab === "license-tracker" && (
-          role === "guest" ? (
+        {role === "admin" && activeTab === "license-tracker" && (
+          (role as string) === "guest" ? (
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 space-y-6 flex-1 flex flex-col items-center justify-center min-h-[500px] text-center">
               <div className="w-16 h-16 bg-amber-50 text-amber-500 border border-amber-200 rounded-full flex items-center justify-center mx-auto shadow-xs">
                 <Lock className="w-8 h-8 animate-bounce" />
@@ -2636,6 +3047,36 @@ export function DashboardConsole({
         )}
 
         {/* Smart AI Manager Panel View */}
+        {activeTab === "my-orders" && (
+          <div className="space-y-6 animate-fade-in">
+            {customerUser ? (
+              <CustomerDashboardPortal 
+                user={customerUser} 
+                onLogout={onCustomerLogoutClick || (() => {})} 
+                language={language}
+              />
+            ) : (
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 text-center max-w-md mx-auto space-y-4">
+                <div className="w-12 h-12 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto shadow-sm">
+                  <User className="w-6 h-6" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-800">Client Billing Portal</h3>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  Sign in or register a customer account to view your active premium license keys, download receipts, review order history, and upload manual payment receipts securely.
+                </p>
+                <div className="pt-2">
+                  <button
+                    onClick={onCustomerLoginClick}
+                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer shadow-sm inline-block"
+                  >
+                    Login or Register Account
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {role === "admin" && activeTab === "smart-ai" && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
             <div>
@@ -2801,7 +3242,7 @@ export function DashboardConsole({
                       </div>
 
                       {/* Health stats */}
-                      <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-1.5 text-[10px]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-slate-100 pt-1.5 text-[10px]">
                         <div>
                           <span className="text-slate-400">Success Rate:</span>
                           <strong className="text-slate-700 block">{successRate}%</strong>
@@ -2899,14 +3340,25 @@ export function DashboardConsole({
                   Configure live tiers, pricing, active licenses, badges, and display translations instantly on the landing page checkout.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleOpenCreateModal}
-                className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Create New Plan
-              </button>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 cursor-pointer bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={showDeletedPlans}
+                    onChange={(e) => setShowDeletedPlans(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
+                  />
+                  <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Show Archived</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleOpenCreateModal}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Create New Plan
+                </button>
+              </div>
             </div>
 
             {/* Plans List Table/Cards */}
@@ -2968,7 +3420,7 @@ export function DashboardConsole({
                       {/* Info Pills */}
                       <div className="flex flex-wrap gap-1.5">
                         <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2 py-0.5 rounded-sm font-sans">
-                          Price: ${plan.price}
+                          Price: ৳{plan.price}
                         </span>
                         {plan.nameBn && (
                           <span className="bg-slate-100 text-slate-600 text-[10px] font-bold px-2 py-0.5 rounded-sm">
@@ -3003,18 +3455,32 @@ export function DashboardConsole({
 
                     {/* Actions bar */}
                     <div className="border-t border-slate-100 pt-3 mt-4 flex justify-between items-center">
-                      <button
-                        type="button"
-                        onClick={() => handleTogglePlanEnabled(plan.id, plan.enabled !== false)}
-                        className={`text-[10px] font-bold px-2 py-1 rounded transition-all flex items-center gap-1 cursor-pointer ${
-                          plan.enabled !== false 
-                            ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" 
-                            : "bg-slate-100 text-slate-500 hover:bg-slate-200"
-                        }`}
-                      >
-                        <Power className="w-3 h-3" />
-                        {plan.enabled !== false ? "Active / Enabled" : "Disabled"}
-                      </button>
+                      {plan.deleted ? (
+                        <div className="flex items-center gap-2">
+                          <span className="bg-rose-50 text-rose-600 text-[10px] font-black px-2 py-1 rounded uppercase border border-rose-100">Archived / Deleted</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRestorePlan(plan.id)}
+                            className="text-emerald-600 hover:text-emerald-700 font-bold text-[10px] flex items-center gap-1 uppercase tracking-wider cursor-pointer bg-emerald-50 px-2 py-1 rounded border border-emerald-100"
+                          >
+                            <RefreshCw className="w-3 h-3" />
+                            Restore
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePlanEnabled(plan.id, plan.enabled !== false)}
+                          className={`text-[10px] font-bold px-2 py-1 rounded transition-all flex items-center gap-1 cursor-pointer ${
+                            plan.enabled !== false 
+                              ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" 
+                              : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                          }`}
+                        >
+                          <Power className="w-3 h-3" />
+                          {plan.enabled !== false ? "Active / Enabled" : "Disabled"}
+                        </button>
+                      )}
 
                       <div className="flex items-center gap-1.5">
                         <button
@@ -3023,15 +3489,20 @@ export function DashboardConsole({
                           className="px-2.5 py-1 text-[11px] bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-800 border border-slate-200 rounded-lg font-bold transition-all flex items-center gap-1 cursor-pointer"
                         >
                           <Edit2 className="w-3 h-3" />
-                          Edit Plan
+                          Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeletePlan(plan.id)}
-                          className="p-1 text-slate-400 hover:text-rose-600 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-150 rounded transition-all cursor-pointer"
-                          title="Delete Plan"
+                          className={`px-2.5 py-1 text-[11px] font-bold border rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
+                            plan.deleted 
+                              ? "bg-rose-600 text-white border-rose-600 hover:bg-rose-700" 
+                              : "bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border-slate-200 hover:border-rose-200"
+                          }`}
+                          title={plan.deleted ? "Permanent Delete" : "Soft Delete"}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-3 h-3" />
+                          {plan.deleted ? "Purge" : "Delete"}
                         </button>
                       </div>
                     </div>
@@ -3079,8 +3550,6 @@ export function DashboardConsole({
                         >
                           <option value="custom">✨ Custom (Manually Input Parameters)</option>
                           <option value="3days">3 Days Free Trial (Blueprint Preset)</option>
-                          <option value="7days">7 Days Free Trial (Blueprint Preset)</option>
-                          <option value="15days">15 Days Premium Trial (Blueprint Preset)</option>
                           <option value="1month">1 Month Premium Plan (Blueprint Preset)</option>
                           <option value="3months">3 Months Premium Plan (Blueprint Preset)</option>
                           <option value="6months">6 Months Premium Plan (Blueprint Preset)</option>
@@ -3094,7 +3563,7 @@ export function DashboardConsole({
                       </div>
                     )}
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Plan Identifier ID</label>
                         <input
@@ -3108,7 +3577,7 @@ export function DashboardConsole({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price (USD)</label>
+                        <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price (BDT)</label>
                         <input
                           type="number"
                           required
@@ -3121,7 +3590,7 @@ export function DashboardConsole({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">English Title</label>
                         <input
@@ -3146,7 +3615,7 @@ export function DashboardConsole({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Duration text</label>
                         <input
@@ -3164,21 +3633,21 @@ export function DashboardConsole({
                           type="text"
                           required
                           value={planKey}
-                          onChange={(e) => setPlanKey(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+                          onChange={(e) => setPlanKey(e.target.value?.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                           placeholder="e.g. WPMS-1MON-PRO1-1111"
                           className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500 font-mono uppercase"
                         />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">License Prefix ID</label>
                         <input
                           type="text"
                           required
                           value={planPrefix}
-                          onChange={(e) => setPlanPrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                          onChange={(e) => setPlanPrefix(e.target.value?.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                           placeholder="e.g. 1MON, LIFE"
                           className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white disabled:bg-slate-100 disabled:text-slate-500 font-mono uppercase"
                         />
@@ -3196,7 +3665,7 @@ export function DashboardConsole({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Badge label (Optional)</label>
                         <input
@@ -3221,6 +3690,74 @@ export function DashboardConsole({
                           <option value="amber">Amber (Gold Badge)</option>
                           <option value="slate">Slate (Muted Grey)</option>
                         </select>
+                      </div>
+                    </div>
+
+                    {/* License and Quota Section */}
+                    <div className="bg-slate-50/50 p-4 rounded-xl border border-slate-200 space-y-3">
+                      <h5 className="text-[10px] font-black text-slate-500 uppercase flex items-center gap-1.5">
+                        <ShieldCheck className="w-3 h-3 text-blue-500" />
+                        License & Quota Rules (Backend Sync)
+                      </h5>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Days</label>
+                          <input
+                            type="number"
+                            value={planDurationDays}
+                            onChange={(e) => setPlanDurationDays(Number(e.target.value))}
+                            className="w-full text-xs px-2 py-1.5 border border-slate-200 rounded bg-white font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">Downloads</label>
+                          <input
+                            type="number"
+                            value={planDownloadLimit}
+                            onChange={(e) => setPlanDownloadLimit(Number(e.target.value))}
+                            className="w-full text-xs px-2 py-1.5 border border-slate-200 rounded bg-white font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[9px] font-bold text-slate-400 uppercase mb-1">AI Quota</label>
+                          <input
+                            type="number"
+                            value={planAiQuota}
+                            onChange={(e) => setPlanAiQuota(Number(e.target.value))}
+                            className="w-full text-xs px-2 py-1.5 border border-slate-200 rounded bg-white font-mono"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Wallet Selection Section */}
+                    <div className="bg-indigo-50/30 p-4 rounded-xl border border-indigo-100 space-y-3">
+                      <h5 className="text-[10px] font-black text-slate-500 uppercase flex items-center gap-1.5">
+                        <CreditCard className="w-3 h-3 text-indigo-500" />
+                        Allowed Payment Wallets
+                      </h5>
+                      <div className="flex flex-wrap gap-2">
+                        {allWallets.length === 0 ? (
+                          <p className="text-[10px] text-slate-400 italic">No wallets configured in Payment Settings.</p>
+                        ) : (
+                          allWallets.map(wallet => (
+                            <label key={wallet.id} className="flex items-center gap-1.5 bg-white border border-slate-200 px-2 py-1 rounded-lg cursor-pointer hover:border-indigo-300 transition-colors">
+                              <input
+                                type="checkbox"
+                                checked={planAllowedWallets.includes(wallet.id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setPlanAllowedWallets([...planAllowedWallets, wallet.id]);
+                                  } else {
+                                    setPlanAllowedWallets(planAllowedWallets.filter(id => id !== wallet.id));
+                                  }
+                                }}
+                                className="h-3 w-3 rounded text-indigo-600 focus:ring-indigo-500"
+                              />
+                              <span className="text-[10px] font-bold text-slate-700">{wallet.name} ({wallet.number})</span>
+                            </label>
+                          ))
+                        )}
                       </div>
                     </div>
 
@@ -3274,7 +3811,13 @@ export function DashboardConsole({
         )}
 
         {/* --- ⚙️ CENTRAL CRON MANAGER ADMIN VIEW --- */}
-        {activeTab === "cron-manager" && (
+        {role === "admin" && activeTab === "seo-admin" && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+            <AdminSeoSettings />
+          </div>
+        )}
+
+        {role === "admin" && activeTab === "cron-manager" && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
               <div>
@@ -3474,7 +4017,7 @@ export function DashboardConsole({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => toggleCronSite(site.id)}
+                                  onClick={() => toggleCronSite(site.id, site.active)}
                                   className={`px-2 py-1 text-[10px] text-white border rounded font-bold transition-all flex items-center gap-1 cursor-pointer ${
                                     site.active 
                                       ? "bg-amber-600 hover:bg-amber-700 border-amber-600" 
@@ -3509,10 +4052,101 @@ export function DashboardConsole({
                 </table>
               )}
             </div>
+
+            {/* LIVE SIMULATION STREAM FOR CRON PROOF */}
+            <div className="mt-8 border-t border-slate-100 pt-6">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-slate-500" />
+                  <h4 className="text-xs font-black text-slate-700 uppercase tracking-tight">WP-Cron Engine Live Stream</h4>
+                  <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                </div>
+                <button 
+                  onClick={loadSimulatedLogs}
+                  className="text-[10px] font-bold text-sky-600 hover:text-sky-700 flex items-center gap-1 cursor-pointer"
+                  type="button"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isLogsLoading ? "animate-spin" : ""}`} />
+                  Refresh Stream
+                </button>
+              </div>
+              <div className="bg-slate-900 rounded-xl p-4 font-mono text-[11px] leading-relaxed max-h-[300px] overflow-y-auto shadow-inner border border-slate-800">
+                {simulatedLogs.length === 0 ? (
+                  <div className="text-slate-600 italic py-4 text-center">
+                    Initializing real-time simulation stream... Waiting for next cron trigger.
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    {simulatedLogs.slice().reverse().map((log, i) => (
+                      <div key={i} className="flex gap-3 items-start border-b border-slate-800/50 pb-1.5 last:border-0 last:pb-0">
+                        <span className="text-slate-500 flex-shrink-0">[{log.time}]</span>
+                        <span className={`flex-shrink-0 font-bold uppercase ${
+                          log.type === "success" ? "text-emerald-400" :
+                          log.type === "error" ? "text-rose-400" :
+                          log.type === "warning" ? "text-amber-400" : "text-sky-400"
+                        }`}>
+                          {log.type}:
+                        </span>
+                        <span className="text-slate-300">{log.message}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <p className="mt-2 text-[10px] text-slate-400 italic">
+                Note: This is a real-time server-side simulation log. Refresh to see the latest automated publishing tasks.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* --- 💳 PAYMENT MANAGEMENT --- */}
+        {role === "admin" && activeTab === "payment-management-admin" && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6 flex-1 flex flex-col min-h-[500px]">
+            <div className="border-b border-slate-100 pb-4 mb-2">
+              <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5 font-sans">
+                <CreditCard className="w-4 h-4 text-indigo-500" />
+                Payment Management Console
+              </h4>
+              <p className="text-xs text-slate-500 mt-1">
+                Configure Cloudinary integration, add/edit payment wallets, set active status, and link allowed plans.
+              </p>
+            </div>
+            <AdminPaymentSettings />
           </div>
         )}
 
         {/* --- 📝 PERSISTENT AUDIT TRAIL LOGS VIEW --- */}
+        {role === "admin" && activeTab === "orders-admin" && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+              <div className="border-b border-slate-100 pb-4 mb-6">
+                <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-blue-600" />
+                  Manual Payment & Order Verification
+                </h2>
+                <p className="text-xs text-slate-500 font-medium">Manage customer purchase orders, verify payments, and activate premium licenses.</p>
+              </div>
+              <AdminOrderManager />
+            </div>
+          </div>
+        )}
+
+        {role === "admin" && activeTab === "customers-admin" && (
+          <div className="space-y-6 animate-fade-in">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+              <div className="border-b border-slate-100 pb-4 mb-6">
+                <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+                  <Users className="w-5 h-5 text-emerald-600" />
+                  WP NewsMaster Customer Registry
+                </h2>
+                <p className="text-xs text-slate-500 font-medium">View and manage all registered customers, their plans, and license assignments.</p>
+              </div>
+              <AdminCustomerRegistry />
+            </div>
+          </div>
+        )}
+
         {role === "admin" && activeTab === "audit-logs" && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6 flex-1 flex flex-col min-h-[500px]">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-4">
@@ -3522,7 +4156,7 @@ export function DashboardConsole({
                   WP NewsMaster Security Audit Trail
                 </h4>
                 <p className="text-xs text-slate-500 mt-1">
-                  Chronological log of payments, license triggers, domain migrations, and diagnostic events. Built with absolute integrity.
+                  Chronological log of license triggers, domain migrations, and diagnostic events. Built with absolute integrity.
                 </p>
               </div>
               <button
@@ -3621,6 +4255,8 @@ export function DashboardConsole({
             </div>
           </div>
         )}
+
+
       </div>
 
       {/* Right Column: Logging Monitor Console Terminal (5 cols) & Developer Connections Profile */}

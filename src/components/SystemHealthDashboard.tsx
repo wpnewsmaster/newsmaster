@@ -6,6 +6,7 @@ import {
   Check, Star, Award, ChevronRight, Lock, Eye, AlertOctagon, Heart, Server, Sparkles, Plus
 } from "lucide-react";
 import { getApiUrl, safeJson } from "../lib/api-helper";
+import { SimulatorService } from "../lib/simulator-service";
 
 interface HealthMetrics {
   overall_score: number;
@@ -107,15 +108,8 @@ export function SystemHealthDashboard({
     setError("");
 
     try {
-      const roleHeader = localStorage.getItem("sandboxRole") || role;
-      const tokenHeader = localStorage.getItem("sandboxToken") || "";
-      const res = await fetch(getApiUrl("/api/simulator/health-metrics"), {
-        headers: {
-          "x-sandbox-role": roleHeader,
-          "x-sandbox-token": tokenHeader
-        }
-      });
-      const data = await safeJson(res);
+      // Use local simulator service if no backend is available
+      const data = await SimulatorService.getHealthMetrics(settings);
       setMetrics(data);
     } catch (err: any) {
       console.error(err);
@@ -684,7 +678,7 @@ export function SystemHealthDashboard({
               </div>
             </div>
 
-            <div className="bg-slate-50 rounded-2xl p-3 border border-slate-100 grid grid-cols-2 gap-3 text-center text-xs font-bold text-slate-700">
+            <div className="bg-slate-50 rounded-2xl p-3 border border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-center text-xs font-bold text-slate-700">
               <div>
                 <span className="text-[10px] text-slate-400 block font-semibold">PHP Memory Limit</span>
                 <span>512M Limit</span>
@@ -736,9 +730,9 @@ export function SystemHealthDashboard({
                   : `আজ স্ক্যানকৃত ${metrics.publish_success_rate.attempts_today} টির মধ্যে ${metrics.publish_success_rate.success_today} টি খবর প্রকাশিত।`}
               </p>
 
-              <div className="grid grid-cols-2 gap-3 pt-1 text-center">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-center">
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-2.5">
-                  <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wider">{language === "en" ? "7 Days Avg" : "৭ দিনের গড়"}</span>
+                  <span className="text-[9px] text-slate-400 font-bold block uppercase tracking-wider">{language === "en" ? "3 Days Avg" : "৭ দিনের গড়"}</span>
                   <span className="text-xs font-black text-slate-800">{metrics.publish_success_rate.seven_days}%</span>
                 </div>
                 <div className="bg-slate-50 border border-slate-100 rounded-xl p-2.5">
@@ -859,7 +853,7 @@ export function SystemHealthDashboard({
           </div>
           <div className="text-[10px] text-slate-500 leading-relaxed font-semibold">
             <div>Activation: <span className="text-slate-700">2026-06-29</span></div>
-            <div>Expiration: <span className="text-indigo-600">7 Days Remaining</span></div>
+            <div>Expiration: <span className="text-indigo-600">3 Days Remaining</span></div>
           </div>
         </div>
 
@@ -921,7 +915,7 @@ export function SystemHealthDashboard({
             {language === "en" ? "Database Health Integrity" : "ডেটাবেস সততা ও মনিটর"}
           </h4>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <span className="text-[10px] text-slate-400 font-bold block uppercase tracking-wider">Storage Engine</span>
               <span className="text-sm font-black text-slate-800">PostgreSQL Cloud SQL</span>

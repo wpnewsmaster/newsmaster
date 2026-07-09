@@ -73,10 +73,9 @@ export function Footer({ language, onNavigatePage, externalDocId, onSelectDoc }:
       titleBn: "৭ দিনের রিফান্ড পলিসি",
       icon: <Landmark className="w-5 h-5 text-indigo-600" />,
       contentEn: [
-        "1. No-Questions-Asked Guarantee: We are fully confident in our plugin. If you decide that WP NewsMaster does not meet your business needs, you can claim a 100% full refund within 7 days of your purchase.",
+        "1. No-Questions-Asked Guarantee: We are fully confident in our plugin. If you decide that WP NewsMaster does not meet your business needs, you can claim a 100% full refund within 3 days of your purchase.",
         "2. Activation Constraint: Refunds are available only if the purchased license key has never been activated. Once the license has been activated even once, the purchase becomes non-refundable.",
         "3. Easy Refund Request: To initiate a refund request, simply write an email to mdjeehad@gmail.com with your Order ID. No complicated forms or sales pitches.",
-        "4. Instant Processing: Once your request is received, your license will be deactivated and your refund will be processed and returned to your original payment channel within 2-3 business days.",
         "5. Fair Play: Refund policies are designed to protect genuine buyers. Repetitive purchases and refund cycles by the same customer are subject to restriction."
       ],
       contentBn: [
@@ -213,7 +212,7 @@ export function Footer({ language, onNavigatePage, externalDocId, onSelectDoc }:
               <p className="text-[11px] text-slate-400 leading-normal">
                 {language === "bn"
                   ? "আমাদের প্লাগইনে কোনো লুকানো শর্ত নেই। প্রথম ৭ দিনের মধ্যে যেকোনো সময় রিফান্ড দাবি করতে পারবেন, যদি লাইসেন্স কি-টি কোথাও অ্যাক্টিভেট না করে থাকেন।"
-                  : "Try our plugin risk-free for 7 days. Refunds are available only if the purchased license key has never been activated. Once the license has been activated even once, the purchase becomes non-refundable."}
+                  : "Try our plugin risk-free for 3 days. Refunds are available only if the purchased license key has never been activated. Once the license has been activated even once, the purchase becomes non-refundable."}
               </p>
             </div>
           </div>

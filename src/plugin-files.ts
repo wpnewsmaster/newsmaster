@@ -120,6 +120,8 @@ register_activation_hook( __FILE__, function() {
         'cron_interval'    => 'daily',
         'gemini_model'     => 'gemini-3.1-flash-lite',
         'freshness_window_hours' => 24,
+        'target_lang1'     => 'same',
+        'target_lang2'     => 'none',
         'cron_token'       => wp_generate_password( 24, false ),
     ];
 
@@ -601,77 +603,93 @@ class Plugin {
                     }
                 }
 
-                // Rewrite using Gemini AI (Summarize to Bengali with SEO title and strictly map to existing categories)
-                $tone = isset( $settings['rewrite_tone'] ) ? $settings['rewrite_tone'] : 'standard';
-                $rewritten = Gemini_Translator::rewrite_article( $item['title'], $item['description'], $item['content'], $api_key, $tone, $existing_cat_names );
+                // Determine target languages based on settings and license status
+                $target_langs = [];
+                $lang1 = isset( $settings['target_lang1'] ) ? $settings['target_lang1'] : 'same';
+                $lang2 = isset( $settings['target_lang2'] ) ? $settings['target_lang2'] : 'none';
 
-                if ( is_wp_error( $rewritten ) ) {
-                    Logger::log( sprintf( __( 'Gemini API Error for article "%s": %s', 'ai-news-auto-publisher' ), esc_html( $item['title'] ), $rewritten->get_error_message() ), 'error' );
-                    $total_failed++;
-                    continue;
-                }
-
-                $image_url = ! empty( $item['image'] ) ? $item['image'] : '';
-                $has_real_image = ! empty( $image_url );
-                if ( empty( $image_url ) && ( ! isset( $settings['auto_extract_source_image'] ) || $settings['auto_extract_source_image'] === 'yes' ) ) {
-                    Logger::log( sprintf( __( 'Scraping cover image from original source: %s', 'ai-news-auto-publisher' ), esc_url( $item['link'] ) ), 'info' );
-                    $scraped = Rss_Fetcher::scrape_og_image( $item['link'] );
-                    if ( ! empty( $scraped ) ) {
-                        $image_url = $scraped;
-                        $has_real_image = true;
-                        Logger::log( __( 'Successfully auto-scraped and copied cover image from original source.', 'ai-news-auto-publisher' ), 'success' );
+                if ( $is_licensed ) {
+                    $target_langs[] = $lang1;
+                    if ( $lang2 !== 'none' ) {
+                        $target_langs[] = $lang2;
                     }
-                }
-
-                $current_post_status = $post_status;
-                if ( ! $has_real_image && isset( $settings['draft_if_no_image'] ) && $settings['draft_if_no_image'] === 'yes' ) {
-                    $current_post_status = 'draft';
-                    Logger::log( __( 'Failsafe: No real image found in feed or scraped from source. Setting article status to DRAFT as requested.', 'ai-news-auto-publisher' ), 'info' );
-                }
-
-                // If image is still empty, apply dynamic fallback strategy to ensure an image is ALWAYS present
-                if ( empty( $image_url ) ) {
-                    $global_fallback = isset( $settings['global_fallback_image'] ) ? trim( $settings['global_fallback_image'] ) : '';
-                    if ( ! empty( $global_fallback ) ) {
-                        $image_url = $global_fallback;
-                        Logger::log( __( 'Using custom Global Fallback Image configured in settings.', 'ai-news-auto-publisher' ), 'info' );
-                    } else {
-                        $image_url = Rss_Fetcher::get_smart_fallback_image( $item['title'] );
-                        Logger::log( sprintf( __( 'No image found in RSS or source website. Selected smart topic-based news image fallback: %s', 'ai-news-auto-publisher' ), $image_url ), 'info' );
-                    }
-                }
-
-                // Append original RSS link / image if option enabled
-                $post_args = [
-                    'title'            => $rewritten['title'],
-                    'content'          => $rewritten['summary'],
-                    'original_title'   => $item['title'],
-                    'original_url'     => $item['link'],
-                    'guid'             => $item['guid'],
-                    'status'           => $current_post_status,
-                    'author_id'        => $author_id,
-                    'categories'       => $rewritten['categories'],
-                    'tags'             => $rewritten['tags'],
-                    'image_url'        => $image_url,
-                    'seo_title'        => isset($rewritten['seo_title']) ? $rewritten['seo_title'] : '',
-                    'meta_description' => isset($rewritten['meta_description']) ? $rewritten['meta_description'] : '',
-                    'focus_keyword'    => isset($rewritten['focus_keyword']) ? $rewritten['focus_keyword'] : '',
-                    'published_at'     => $published_at,
-                ];
-
-                $post_id = Post_Publisher::publish( $post_args );
-
-                if ( is_wp_error( $post_id ) ) {
-                    Logger::log( sprintf( __( 'Failed to publish post: %s', 'ai-news-auto-publisher' ), $post_id->get_error_message() ), 'error' );
-                    $total_failed++;
                 } else {
-                    Logger::log( sprintf( __( 'Successfully published post ID: %d ("%s")', 'ai-news-auto-publisher' ), $post_id, esc_html( $rewritten['title'] ) ), 'success' );
-                    $total_published++;
+                    $target_langs[] = 'same'; // Default behavior for free tier
+                }
 
-                    if ( ! $is_licensed ) {
-                        $free_published = get_option( 'ainap_free_published_timestamps', [] );
-                        $free_published[] = time();
-                        update_option( 'ainap_free_published_timestamps', $free_published );
+                foreach ( $target_langs as $t_lang ) {
+                    // Rewrite using Gemini AI
+                    $tone = isset( $settings['rewrite_tone'] ) ? $settings['rewrite_tone'] : 'standard';
+                    $rewritten = Gemini_Translator::rewrite_article( $item['title'], $item['description'], $item['content'], $api_key, $tone, $existing_cat_names, $t_lang );
+
+                    if ( is_wp_error( $rewritten ) ) {
+                        Logger::log( sprintf( __( 'Gemini API Error for article "%s" (Target: %s): %s', 'ai-news-auto-publisher' ), esc_html( $item['title'] ), $t_lang, $rewritten->get_error_message() ), 'error' );
+                        $total_failed++;
+                        continue;
+                    }
+
+                    $image_url = ! empty( $item['image'] ) ? $item['image'] : '';
+                    $has_real_image = ! empty( $image_url );
+                    if ( empty( $image_url ) && ( ! isset( $settings['auto_extract_source_image'] ) || $settings['auto_extract_source_image'] === 'yes' ) ) {
+                        Logger::log( sprintf( __( 'Scraping cover image from original source: %s', 'ai-news-auto-publisher' ), esc_url( $item['link'] ) ), 'info' );
+                        $scraped = Rss_Fetcher::scrape_og_image( $item['link'] );
+                        if ( ! empty( $scraped ) ) {
+                            $image_url = $scraped;
+                            $has_real_image = true;
+                            Logger::log( __( 'Successfully auto-scraped and copied cover image from original source.', 'ai-news-auto-publisher' ), 'success' );
+                        }
+                    }
+
+                    $current_post_status = $post_status;
+                    if ( ! $has_real_image && isset( $settings['draft_if_no_image'] ) && $settings['draft_if_no_image'] === 'yes' ) {
+                        $current_post_status = 'draft';
+                        Logger::log( __( 'Failsafe: No real image found in feed or scraped from source. Setting article status to DRAFT as requested.', 'ai-news-auto-publisher' ), 'info' );
+                    }
+
+                    // If image is still empty, apply dynamic fallback strategy to ensure an image is ALWAYS present
+                    if ( empty( $image_url ) ) {
+                        $global_fallback = isset( $settings['global_fallback_image'] ) ? trim( $settings['global_fallback_image'] ) : '';
+                        if ( ! empty( $global_fallback ) ) {
+                            $image_url = $global_fallback;
+                            Logger::log( __( 'Using custom Global Fallback Image configured in settings.', 'ai-news-auto-publisher' ), 'info' );
+                        } else {
+                            $image_url = Rss_Fetcher::get_smart_fallback_image( $item['title'] );
+                            Logger::log( sprintf( __( 'No image found in RSS or source website. Selected smart topic-based news image fallback: %s', 'ai-news-auto-publisher' ), $image_url ), 'info' );
+                        }
+                    }
+
+                    // Append original RSS link / image if option enabled
+                    $post_args = [
+                        'title'            => $rewritten['title'],
+                        'content'          => $rewritten['summary'],
+                        'original_title'   => $item['title'],
+                        'original_url'     => $item['link'],
+                        'guid'             => $item['guid'] . ($t_lang !== 'same' ? '-' . $t_lang : ''), // Unique GUID for translations
+                        'status'           => $current_post_status,
+                        'author_id'        => $author_id,
+                        'categories'       => $rewritten['categories'],
+                        'tags'             => $rewritten['tags'],
+                        'image_url'        => $image_url,
+                        'seo_title'        => isset($rewritten['seo_title']) ? $rewritten['seo_title'] : '',
+                        'meta_description' => isset($rewritten['meta_description']) ? $rewritten['meta_description'] : '',
+                        'focus_keyword'    => isset($rewritten['focus_keyword']) ? $rewritten['focus_keyword'] : '',
+                        'target_lang'      => $t_lang,
+                    ];
+
+                    $post_id = Post_Publisher::publish( $post_args );
+
+                    if ( is_wp_error( $post_id ) ) {
+                        Logger::log( sprintf( __( 'Failed to publish post (%s): %s', 'ai-news-auto-publisher' ), $t_lang, $post_id->get_error_message() ), 'error' );
+                        $total_failed++;
+                    } else {
+                        Logger::log( sprintf( __( 'Successfully published %s post ID: %d ("%s")', 'ai-news-auto-publisher' ), $t_lang, $post_id, esc_html( $rewritten['title'] ) ), 'success' );
+                        $total_published++;
+
+                        if ( ! $is_licensed ) {
+                            $free_published = get_option( 'ainap_free_published_timestamps', [] );
+                            $free_published[] = time();
+                            update_option( 'ainap_free_published_timestamps', $free_published );
+                        }
                     }
                 }
             }
@@ -1322,6 +1340,8 @@ class Admin_Settings {
         
         $output['rewrite_tone']     = isset( $input['rewrite_tone'] ) && in_array( $input['rewrite_tone'], [ 'standard', 'editorial', 'bulletin', 'creative' ] ) ? $input['rewrite_tone'] : 'standard';
         $output['rewrite_format']   = isset( $input['rewrite_format'] ) && in_array( $input['rewrite_format'], [ 'standard', 'takeaways', 'qa_style', 'chronological', 'editorial_quotes' ] ) ? $input['rewrite_format'] : 'standard';
+        $output['target_lang1']     = isset( $input['target_lang1'] ) ? sanitize_text_field( $input['target_lang1'] ) : 'same';
+        $output['target_lang2']     = isset( $input['target_lang2'] ) ? sanitize_text_field( $input['target_lang2'] ) : 'none';
         $output['google_indexing_api'] = isset( $input['google_indexing_api'] ) && $input['google_indexing_api'] === 'yes' ? 'yes' : 'no';
         $output['indexnow_api']     = isset( $input['indexnow_api'] ) && $input['indexnow_api'] === 'yes' ? 'yes' : 'no';
         $output['xml_sitemap']      = isset( $input['xml_sitemap'] ) && $input['xml_sitemap'] === 'yes' ? 'yes' : 'no';
@@ -1341,6 +1361,8 @@ class Admin_Settings {
             $output['gemini_model']     = 'auto';
             $output['rewrite_tone']     = 'standard';
             $output['rewrite_format']   = 'standard';
+            $output['target_lang1']     = 'same';
+            $output['target_lang2']     = 'none';
             $output['google_indexing_api'] = 'no';
             $output['indexnow_api']     = 'no';
             $output['xml_sitemap']      = 'no';
@@ -3427,6 +3449,55 @@ class Admin_Settings {
 
 
 
+                            <!-- Multilingual Support Section -->
+                            <tr style="border-top: 1px solid #ccd0d4;">
+                                <th scope="row" style="padding-top: 20px;"><strong style="font-size: 14px;"><?php esc_html_e( 'Multilingual Support', 'ai-news-auto-publisher' ); ?></strong></th>
+                                <td style="padding-top: 20px;">
+                                    <?php if ( License_Manager::is_activated() ) : ?>
+                                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 50rem;">
+                                            <div>
+                                                <label for="ainap_target_lang1" style="display:block; font-weight:600; margin-bottom:5px;"><?php esc_html_e( 'Target Language 1 (Primary)', 'ai-news-auto-publisher' ); ?></label>
+                                                <select id="ainap_target_lang1" name="ainap_settings[target_lang1]" style="width:100%;">
+                                                    <option value="same" <?php selected( isset( $settings['target_lang1'] ) ? $settings['target_lang1'] : 'same', 'same' ); ?>><?php esc_html_e( 'Auto Detect & Keep Source', 'ai-news-auto-publisher' ); ?></option>
+                                                    <?php 
+                                                    $langs = [
+                                                        'bn' => 'Bengali (বাংলা)', 'en' => 'English', 'hi' => 'Hindi (হিन्दी)', 'ur' => 'Urdu (اردو)', 'ar' => 'Arabic (العربية)',
+                                                        'es' => 'Spanish (Español)', 'fr' => 'French (Français)', 'de' => 'German (Deutsch)', 'it' => 'Italian (Italiano)', 'pt' => 'Portuguese (Português)',
+                                                        'nl' => 'Dutch (Nederlands)', 'ru' => 'Russian (Русский)', 'tr' => 'Turkish (Türkçe)', 'ja' => 'Japanese (日本語)', 'ko' => 'Korean (한국어)',
+                                                        'zh-cn' => 'Chinese Simplified (简体中文)', 'zh-tw' => 'Chinese Traditional (繁體中文)', 'vi' => 'Vietnamese (Tiếng Việt)', 'th' => 'Thai (ไทย)',
+                                                        'id' => 'Indonesian (Bahasa Indonesia)', 'ms' => 'Malay (Bahasa Melayu)', 'pl' => 'Polish (Polski)', 'ro' => 'Romanian (Română)',
+                                                        'el' => 'Greek (Ελληνικά)', 'he' => 'Hebrew (עבריত)', 'fa' => 'Persian (ফারসি)', 'sv' => 'Swedish (Svenska)', 'no' => 'Norwegian (Norsk)',
+                                                        'da' => 'Danish (Dansk)', 'fi' => 'Finnish (Suomi)', 'cs' => 'Czech (Čেština)', 'hu' => 'Hungarian (Magyar)', 'sk' => 'Slovak (Slovenčina)',
+                                                        'sl' => 'Slovenian (Slovenščina)', 'hr' => 'Croatian (Hrvatski)', 'sr' => 'Serbian (Српски)', 'bg' => 'Bulgarian (Български)', 'uk' => 'Ukrainian (Українська)',
+                                                        'lt' => 'Lithuanian (Lietuvių)', 'lv' => 'Latvian (Latviešu)', 'et' => 'Estonian (Eesti)',
+                                                    ];
+                                                    foreach ( $langs as $code => $name ) : ?>
+                                                        <option value="<?php echo esc_attr( $code ); ?>" <?php selected( isset( $settings['target_lang1'] ) ? $settings['target_lang1'] : 'same', $code ); ?>><?php echo esc_html( $name ); ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                                <p class="description"><?php esc_html_e( 'Main target language for rewriting.', 'ai-news-auto-publisher' ); ?></p>
+                                            </div>
+                                            <div>
+                                                <label for="ainap_target_lang2" style="display:block; font-weight:600; margin-bottom:5px;"><?php esc_html_e( 'Target Language 2 (Duplicate)', 'ai-news-auto-publisher' ); ?></label>
+                                                <select id="ainap_target_lang2" name="ainap_settings[target_lang2]" style="width:100%;">
+                                                    <option value="none" <?php selected( isset( $settings['target_lang2'] ) ? $settings['target_lang2'] : 'none', 'none' ); ?>><?php esc_html_e( 'None (Single Language Only)', 'ai-news-auto-publisher' ); ?></option>
+                                                    <?php foreach ( $langs as $code => $name ) : ?>
+                                                        <option value="<?php echo esc_attr( $code ); ?>" <?php selected( isset( $settings['target_lang2'] ) ? $settings['target_lang2'] : 'none', $code ); ?>><?php echo esc_html( $name ); ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                                <p class="description"><?php esc_html_e( 'Publish a duplicate post in a second language.', 'ai-news-auto-publisher' ); ?></p>
+                                            </div>
+                                        </div>
+                                    <?php else : ?>
+                                        <div style="background: #eef2ff; padding: 15px; border-radius: 8px; border-left: 4px solid #6366f1; max-width: 32rem;">
+                                            <strong style="color: #4338ca; display: block; margin-bottom: 5px;"><?php esc_html_e( 'Pro Feature: Multilingual Publishing', 'ai-news-auto-publisher' ); ?></strong>
+                                            <p style="margin: 0; font-size: 13px;"><?php esc_html_e( 'Translate your news automatically into English, Spanish, Arabic, and 40+ other languages. Publish dual-language content simultaneously for a global audience.', 'ai-news-auto-publisher' ); ?></p>
+                                            <p style="margin-top: 10px; font-weight: 600;"><a href="https://jeehad.pro" target="_blank" style="color: #6366f1; text-decoration: none;"><?php esc_html_e( 'Get Pro License Key →', 'ai-news-auto-publisher' ); ?></a></p>
+                                        </div>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+
                             <!-- Google Instant Indexing & Search Engine SEO Setup Section -->
                             <tr style="border-top: 1px solid #ccd0d4;">
                                 <th scope="row" style="padding-top: 20px;"><strong style="font-size: 14px;"><?php esc_html_e( 'Search Engine & Google SEO Setup', 'ai-news-auto-publisher' ); ?></strong></th>
@@ -4248,12 +4319,66 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Gemini_Translator {
     
     /**
-     * Calls Gemini API to rewrite news contents into original Bengali summary and title
+     * Calls Gemini API to rewrite news contents into original language or target translation
      */
-    public static function rewrite_article( $original_title, $original_description, $original_content, $api_key, $tone = 'standard', $existing_categories = [] ) {
+    public static function rewrite_article( $original_title, $original_description, $original_content, $api_key, $tone = 'standard', $existing_categories = [], $target_lang = 'same' ) {
         // Retrieve selected Gemini model and formatting options from settings
         $settings = get_option( 'ainap_settings', [] );
         $format = isset( $settings['rewrite_format'] ) ? $settings['rewrite_format'] : 'standard';
+
+        // Expanded language map for international news processing
+        $lang_map = [
+            'bn' => 'Bengali (বাংলা)',
+            'en' => 'English',
+            'hi' => 'Hindi (हिन्दी)',
+            'ur' => 'Urdu (اردو)',
+            'ar' => 'Arabic (العربية)',
+            'es' => 'Spanish (Español)',
+            'fr' => 'French (Français)',
+            'de' => 'German (Deutsch)',
+            'it' => 'Italian (Italiano)',
+            'pt' => 'Portuguese (Português)',
+            'nl' => 'Dutch (Nederlands)',
+            'ru' => 'Russian (Русский)',
+            'tr' => 'Turkish (Türkçe)',
+            'ja' => 'Japanese (日本語)',
+            'ko' => 'Korean (한국어)',
+            'zh-cn' => 'Chinese Simplified (简体中文)',
+            'zh-tw' => 'Chinese Traditional (繁體中文)',
+            'vi' => 'Vietnamese (Tiếng Việt)',
+            'th' => 'Thai (ไทย)',
+            'id' => 'Indonesian (Bahasa Indonesia)',
+            'ms' => 'Malay (Bahasa Melayu)',
+            'pl' => 'Polish (Polski)',
+            'ro' => 'Romanian (Română)',
+            'el' => 'Greek (Ελληνικά)',
+            'he' => 'Hebrew (עברית)',
+            'fa' => 'Persian (فارসি)',
+            'sv' => 'Swedish (Svenska)',
+            'no' => 'Norwegian (Norsk)',
+            'da' => 'Danish (Dansk)',
+            'fi' => 'Finnish (Suomi)',
+            'cs' => 'Czech (Čeština)',
+            'hu' => 'Hungarian (Magyar)',
+            'sk' => 'Slovak (Slovenčina)',
+            'sl' => 'Slovenian (Slovenščina)',
+            'hr' => 'Croatian (Hrvatski)',
+            'sr' => 'Serbian (Српски)',
+            'bg' => 'Bulgarian (Български)',
+            'uk' => 'Ukrainian (Українська)',
+            'lt' => 'Lithuanian (Lietuvių)',
+            'lv' => 'Latvian (Latviešu)',
+            'et' => 'Estonian (Eesti)',
+        ];
+
+        $target_lang_name = isset($lang_map[$target_lang]) ? $lang_map[$target_lang] : 'Source Language';
+        $translation_instruction = "";
+        
+        if ($target_lang === 'same') {
+            $translation_instruction = "Task: Automatically detect the language of the source text and rewrite/paraphrase it in that SAME language.";
+        } else {
+            $translation_instruction = "Task: Automatically detect the language of the source text and translate/rewrite it into {$target_lang_name}.";
+        }
 
         // Determine the text body to send to AI
         $body_text = ! empty( $original_content ) ? $original_content : $original_description;
@@ -4296,7 +4421,7 @@ class Gemini_Translator {
 
         // Prompt designed for strict translation, non-plagiarism, JSON schema format
         $prompt = <<<EOT
-You are a professional journalist and expert translator. Translate and rewrite the following news article into a complete, comprehensive, and detailed news report in fluent, professional, and elegant Bengali.
+You are a professional journalist and expert translator. {$translation_instruction}
 
 {$tone_instruction}
 
@@ -4304,25 +4429,21 @@ You are a professional journalist and expert translator. Translate and rewrite t
 
 CRITICAL REWRITING RULES:
 1. FULL ARTICLE REWRITE: You MUST rewrite the entire news article fully, comprehensively, and in detail (minimum 400-600 words). If the "Source Text" is very short, brief, or truncated, do NOT write a brief summary. Instead, use your extensive journalistic knowledge, background context, and creativity to elaborate on the topic, explain the causes, context, and potential implications, structured into multiple rich paragraphs.
-2. NO PLAGIARISM: Fully rephrase every single sentence. Do not copy sentence structures or word orders. Write in a natural, native, and engaging Bengali journalistic style.
-3. FACTUAL ACCURACY & CURRENT BD POLITICAL STATUS: You must adhere strictly to factual accuracy. Never output hallucinated or outdated facts, especially concerning the political or government structure of Bangladesh. Specifically, note the current state in Bangladesh:
-   - Bangladesh is currently under an Interim Government led by Chief Adviser Dr. Muhammad Yunus (ড. মুহাম্মদ ইউনূস).
-   - Sheikh Hasina is NOT the Prime Minister (she resigned and fled). Referring to her as the current Prime Minister or current government leader is a critical, dangerous, and unacceptable error.
-   - Do NOT confuse political figures (e.g., Tareq Rahman is a BNP leader, not the current head of the Bangladesh government).
-   - Carefully verify all names, designations, and roles from the source text and current global context before writing. Always write objective, verified, and strictly factual news.
+2. NO PLAGIARISM: Fully rephrase every single sentence. Do not copy sentence structures or word orders. Write in a natural, native, and engaging {$target_lang_name} journalistic style.
+3. FACTUAL ACCURACY: You must adhere strictly to factual accuracy. Never output hallucinated or outdated facts. Carefully verify all names, designations, and roles from the source text and current global context before writing. Always write objective, verified, and strictly factual news.
 
 Source Title: {$original_title}
 Source Text: {$body_text}
 
 Provide the final output EXACTLY in the following structured JSON format:
 {
-  "title": "Write a unique, clickworthy, and SEO-friendly Bengali title here",
-  "summary": "Write the complete, full-length, detailed news article in Bengali (with multiple rich paragraphs, facts, and explanations). Ensure it is a complete, satisfying news story.",
+  "title": "Write a unique, clickworthy, and SEO-friendly title here in {$target_lang_name}",
+  "summary": "Write the complete, full-length, detailed news article in {$target_lang_name} (with multiple rich paragraphs, facts, and explanations). Ensure it is a complete, satisfying news story.",
   "categories": ["{$categories_prompt}"],
-  "tags": ["Provide 3-4 comma-separated relevant keywords in Bengali, e.g. খবর, প্রযুক্তি"],
-  "seo_title": "Write an SEO-optimized meta title under 60 characters in Bengali incorporating the primary focus keyword",
-  "meta_description": "Write an SEO-optimized meta description under 150 characters in Bengali summarizing the article and incorporating the primary focus keyword",
-  "focus_keyword": "Select the single most relevant primary focus keyword/phrase in Bengali for this news article"
+  "tags": ["Provide 3-4 comma-separated relevant keywords in {$target_lang_name}"],
+  "seo_title": "Write an SEO-optimized meta title under 60 characters in {$target_lang_name} incorporating the primary focus keyword",
+  "meta_description": "Write an SEO-optimized meta description under 150 characters in {$target_lang_name} summarizing the article and incorporating the primary focus keyword",
+  "focus_keyword": "Select the single most relevant primary focus keyword/phrase in {$target_lang_name} for this news article"
 }
 
 Do not add any markup, formatting, or comments outside of this JSON block. Return valid and parsable JSON.
@@ -4810,6 +4931,14 @@ class Post_Publisher {
             'post_category' => $category_ids,
         ];
 
+        // Generate language-specific slug to prevent conflicts and improve SEO
+        $target_lang = isset($args['target_lang']) ? $args['target_lang'] : 'same';
+        $slug_base = sanitize_title($args['title']);
+        if ($target_lang !== 'same') {
+            $slug_base .= '-' . $target_lang;
+        }
+        $post_data['post_name'] = wp_unique_post_slug( $slug_base, 0, $args['status'], 'post', 0 );
+
         $post_id = wp_insert_post( $post_data, true );
 
         if ( is_wp_error( $post_id ) ) {
@@ -4819,6 +4948,22 @@ class Post_Publisher {
         // 3. Save reference metadata to block future duplicate parsing
         update_post_meta( $post_id, '_ainap_source_link_hash', md5( $args['original_url'] ) );
         update_post_meta( $post_id, '_ainap_source_link', esc_url_raw( $args['original_url'] ) );
+        
+        // Save Language Metadata for integration with WPML/Polylang/Filters
+        $lang_map = [
+            'bn' => 'Bengali', 'en' => 'English', 'hi' => 'Hindi', 'ur' => 'Urdu', 'ar' => 'Arabic',
+            'es' => 'Spanish', 'fr' => 'French', 'de' => 'German', 'it' => 'Italian', 'pt' => 'Portuguese',
+            'nl' => 'Dutch', 'ru' => 'Russian', 'tr' => 'Turkish', 'ja' => 'Japanese', 'ko' => 'Korean',
+            'zh-cn' => 'Chinese Simplified', 'zh-tw' => 'Chinese Traditional', 'vi' => 'Vietnamese',
+            'th' => 'Thai', 'id' => 'Indonesian', 'ms' => 'Malay', 'pl' => 'Polish', 'ro' => 'Romanian',
+            'el' => 'Greek', 'he' => 'Hebrew', 'fa' => 'Persian', 'sv' => 'Swedish', 'no' => 'Norwegian',
+            'da' => 'Danish', 'fi' => 'Finnish', 'cs' => 'Czech', 'hu' => 'Hungarian', 'sk' => 'Slovak',
+            'sl' => 'Slovenian', 'hr' => 'Croatian', 'sr' => 'Serbian', 'bg' => 'Bulgarian', 'uk' => 'Ukrainian',
+            'lt' => 'Lithuanian', 'lv' => 'Latvian', 'et' => 'Estonian',
+        ];
+        
+        update_post_meta( $post_id, '_ainap_post_language', $target_lang );
+        update_post_meta( $post_id, '_ainap_post_language_name', isset($lang_map[$target_lang]) ? $lang_map[$target_lang] : 'Detected' );
         if ( ! empty( $args['guid'] ) ) {
             update_post_meta( $post_id, '_ainap_source_guid', sanitize_text_field( $args['guid'] ) );
         }

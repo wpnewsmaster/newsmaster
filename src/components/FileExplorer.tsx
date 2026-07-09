@@ -7,6 +7,8 @@ import React, { useState, useEffect } from "react";
 import { wordpressPluginFiles, PluginFile } from "../plugin-files";
 import { FileCode, Copy, Check, Info, FileText, RefreshCw } from "lucide-react";
 import { motion } from "motion/react";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
 import { getApiUrl, safeJson } from "../lib/api-helper";
 
 export function FileExplorer() {
@@ -14,18 +16,17 @@ export function FileExplorer() {
   const [selectedFilePath, setSelectedFilePath] = useState<string>(wordpressPluginFiles[0].path);
   const [loading, setLoading] = useState<boolean>(true);
   const [copied, setCopied] = useState<boolean>(false);
-
   useEffect(() => {
     let active = true;
     const fetchFiles = async () => {
       try {
-        const res = await fetch(getApiUrl("/api/simulator/plugin-files"));
-        const data = await safeJson(res);
-        if (active && data.files && data.files.length > 0) {
-          setFiles(data.files);
+        const docRef = doc(db, "settings", "plugin-files");
+        const docSnap = await getDoc(docRef);
+        if (active && docSnap.exists()) {
+          setFiles(docSnap.data().files);
         }
       } catch (err) {
-        console.error("Failed to load pre-configured plugin files:", err);
+        console.error("Failed to load plugin files from Firestore:", err);
       } finally {
         if (active) setLoading(false);
       }

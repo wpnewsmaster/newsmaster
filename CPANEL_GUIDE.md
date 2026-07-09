@@ -39,7 +39,6 @@ Follow these exact steps to deploy WP NewsMaster on your cPanel hosting.
    - `LICENSE_SECRET`: [Random String]
    - `FRONTEND_URL`: `https://wpnewsmaster.netlify.app`
    - `GEMINI_API_KEY`: [Your Key]
-   - `PIPRAPAY_API_KEY`: [Your Key]
 
 ## 4. Netlify Configuration
 1. Go to **Netlify Dashboard** > Site Settings.

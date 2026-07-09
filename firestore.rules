@@ -1,0 +1,120 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper: is user authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Helper: is admin user
+    function isAdmin() {
+      return isAuthenticated() && (
+        ('role' in request.auth.token && request.auth.token.role == 'admin') || 
+        ('email' in request.auth.token && request.auth.token.email == 'jeehadwp@gmail.com') ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    // Trial Domains collection
+    match /trialDomains/{domain} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Users can create their own profile during registration
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      // Users can only read/update their own profile, admins can read/update all
+      allow read, update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Orders collection
+    match /orders/{orderId} {
+      allow create: if isAuthenticated();
+      // Users can only read their own orders, admins can do all
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Users can only update to submit payment, cannot approve or generate license
+      allow update: if isAdmin() || (
+        isAuthenticated() && 
+        resource.data.userId == request.auth.uid &&
+        // Cannot change licenseKey or approvedAt
+        (!request.resource.data.keys().hasAny(['licenseKey', 'approvedAt']) || 
+         request.resource.data.licenseKey == resource.data.licenseKey) &&
+        // Status can only be changed to under_review by user
+        (request.resource.data.status == resource.data.status || request.resource.data.status == "under_review" || request.resource.data.status == "pending")
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Payment submissions collection
+    match /payment_submissions/{submissionId} {
+      allow create: if isAuthenticated();
+      // Users can only read their own payments, admins can do all
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // Notifications collection
+    match /notifications/{notificationId} {
+      allow create: if isAuthenticated() || isAdmin();
+      // Users can only read/update their own notifications, admins can do all
+      allow read, update: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Settings collection (Admin only)
+    match /settings/{settingId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Payment methods (Public read, Admin write)
+    match /payment-methods/{methodId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Payments collection
+    match /payments/{paymentId} {
+      allow create: if isAuthenticated();
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // Invoices collection
+    match /invoices/{invoiceId} {
+      allow create: if isAuthenticated();
+      // Allow read for invoice generation count query or admin
+      allow read: if isAuthenticated();
+      allow update, delete: if isAdmin();
+    }
+
+    // Plans (Public read, Admin write)
+    match /plans/{planId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // License sites (Admin only)
+    match /license-sites/{siteId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Cron sites (Admin only)
+    match /cron-sites/{siteId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Simulated logs (Admin only)
+    match /simulated-logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Audit logs (Admin only)
+    match /audit-logs/{logId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

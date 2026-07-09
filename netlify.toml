@@ -1,13 +1,17 @@
 [build]
-  publish = "dist"
   command = "npm run build"
+  publish = "dist"
 
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api/:splat" # Placeholder or use VITE_PRODUCTION_API_URL in frontend
-  status = 200
-
+# Single Page Application (SPA) redirect rule.
+# This ensures that all traffic is routed to index.html so React Router
+# can handle the navigation, preventing 404s on page refresh.
 [[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Enable CORS for assets if needed
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
