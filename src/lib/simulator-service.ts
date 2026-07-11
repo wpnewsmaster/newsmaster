@@ -14,10 +14,12 @@ import {
   DocumentSnapshot,
   Query,
   QuerySnapshot,
-  DocumentData
+  DocumentData,
+  runTransaction
 } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { db, auth } from "./firebase";
+import { generateOfficialLicenseKey } from "./license-generator";
 
 // Log wrapper for single document fetch
 const getDoc = async <T = DocumentData>(ref: DocumentReference<T>): Promise<DocumentSnapshot<T>> => {
@@ -392,16 +394,9 @@ export const SimulatorService = {
     
     const orderData = orderSnap.data();
     
-    // Generate license key based on pattern or prefix
-    let licenseKey = "";
-    if (orderData.pattern) {
-      const randomPart = Math.random().toString(36).substring(2, 10)?.toUpperCase();
-      licenseKey = orderData.pattern.replace(/XXXX/g, randomPart);
-    } else {
-      const prefix = orderData.prefix || "WPMS";
-      const randomPart = Math.random().toString(36).substring(2, 12)?.toUpperCase();
-      licenseKey = `${prefix}-${randomPart}`;
-    }
+    // Generate official license key format
+    const prefix = orderData.prefix || "LIFE";
+    const licenseKey = generateOfficialLicenseKey(prefix);
     
     const now = new Date();
     const expiryDate = new Date();
@@ -645,19 +640,28 @@ export const SimulatorService = {
           throw new Error("Invalid domain provided.");
         }
         
-        console.log("STEP 5: Checking for duplicate trial in 'trialDomains' collection");
+        console.log("STEP 5: Checking for duplicate trial in 'trialDomains' collection via Transaction");
         const trialDomainRef = doc(db, "trialDomains", normalizedDomain);
-        const trialDomainSnap = await getDoc(trialDomainRef);
         
-        if (trialDomainSnap.exists() && trialDomainSnap.data().used) {
-          console.error("Domain already used for trial:", normalizedDomain);
-          throw new Error("This domain has already used its free trial.");
-        }
+        await runTransaction(db, async (transaction) => {
+          const trialDoc = await transaction.get(trialDomainRef);
+          if (trialDoc.exists() && trialDoc.data().used) {
+             throw new Error("This domain has already used its free trial.");
+          }
+          // Mark as used immediately to prevent race conditions during the same execution block
+          transaction.set(trialDomainRef, {
+             domain: orderData.domain,
+             normalizedDomain: normalizedDomain,
+             used: true,
+             pendingOrder: true,
+             timestamp: serverTimestamp()
+          });
+        });
         
         // Check if this domain is already in 'orders' as an approved license
         console.log("STEP 5b: Checking for existing approved orders for this domain");
         const existingOrdersQ = query(collection(db, "orders"), where("domain", "==", orderData.domain), where("status", "==", "approved"));
-        const existingOrdersSnap = await getDocs(existingOrdersQ);
+        const existingOrdersSnap = await rawGetDocs(existingOrdersQ);
         if (!existingOrdersSnap.empty) {
           console.error("Domain already has an active license:", orderData.domain);
           throw new Error("This domain already has an active license registered.");
@@ -674,8 +678,7 @@ export const SimulatorService = {
       // Generate license key immediately for trial if status is approved
       if (isTrial && status === "approved") {
         console.log("STEP 6: Generating instant license key for trial");
-        const randomPart = Math.random().toString(36).substring(2, 12)?.toUpperCase();
-        licenseKey = `WPMS-3DAY-TRIAL-${randomPart}`;
+        licenseKey = generateOfficialLicenseKey("3DAY");
         console.log("Generated Trial Key:", licenseKey);
       }
 
@@ -792,7 +795,11 @@ export const SimulatorService = {
   },
 
   generateLicense: async (orderId: string) => {
-    const licenseKey = "WP-NEWS-" + Math.random().toString(36).substring(2, 15)?.toUpperCase();
+    // We need to fetch the order to know the prefix
+    const orderSnap = await getDoc(doc(db, "orders", orderId));
+    const orderData = orderSnap.exists() ? orderSnap.data() : {};
+    const prefix = orderData.prefix || "LIFE";
+    const licenseKey = generateOfficialLicenseKey(prefix);
     await updateDoc(doc(db, "orders", orderId), { licenseKey });
     return { licenseKey };
   },
@@ -805,6 +812,83 @@ export const SimulatorService = {
   getCustomers: async () => {
     const querySnapshot = await getDocs(collection(db, "users"));
     return querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+  },
+
+  getLicenseStats: async (licenseKey: string) => {
+    const usersQ = query(collection(db, "users"), where("licenseKey", "==", licenseKey));
+    const userSnap = await getDocs(usersQ);
+    if (!userSnap.empty) {
+      return userSnap.docs[0].data();
+    }
+    return null;
+  },
+
+  incrementLicenseUsage: async (licenseKey: string) => {
+    const usersQ = query(collection(db, "users"), where("licenseKey", "==", licenseKey));
+    const userSnap = await getDocs(usersQ);
+    
+    if (!userSnap.empty) {
+      const userDoc = userSnap.docs[0];
+      const userData = userDoc.data();
+      const currentCount = userData.published_count || 0;
+      const newCount = currentCount + 1;
+      
+      // Atomic increment simulation in Firestore
+      await updateDoc(doc(db, "users", userDoc.id), {
+        published_count: newCount,
+        updatedAt: serverTimestamp()
+      });
+      
+      // Central Audit Log
+      await addDoc(collection(db, "audit-logs"), {
+        event: "Article Published",
+        licenseKey,
+        email: userData.email,
+        details: `Article successfully published. Global count updated to ${newCount}.`,
+        timestamp: new Date().toISOString(),
+        server_authoritative: true
+      });
+      
+      return newCount;
+    }
+    return null;
+  },
+
+  resetLicense: async (userId: string) => {
+    await ensureAdminAuth();
+    const userRef = doc(db, "users", userId);
+    const userSnap = await getDoc(userRef);
+    
+    if (userSnap.exists()) {
+      const userData = userSnap.data();
+      const isTrial = userData.planId === "trial" || userData.planId === "3day";
+      
+      const resetData: any = {
+        published_count: 0,
+        updatedAt: serverTimestamp()
+      };
+      
+      if (isTrial) {
+        // Reset trial expiry to 3 days from now
+        const newExpiry = new Date();
+        newExpiry.setDate(newExpiry.getDate() + 3);
+        resetData.licenseExpiry = newExpiry.toISOString();
+      }
+
+      await updateDoc(userRef, resetData);
+      
+      // Audit Log
+      await addDoc(collection(db, "audit-logs"), {
+        event: "License Reset",
+        userId,
+        email: userData.email,
+        details: `License usage reset by admin. Count set to 0. Expiry updated if trial.`,
+        timestamp: new Date().toISOString()
+      });
+      
+      return true;
+    }
+    return false;
   },
 
   getHealthMetrics: async (settings: any) => {

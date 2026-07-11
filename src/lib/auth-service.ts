@@ -38,7 +38,7 @@ export class AuthService {
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     const user = userCredential.user;
     
-    const adminEmails = ["jeehadwp@gmail.com", "admin@wpnewsmaster.com", "jeehadjeehan@gmail.com"];
+    const adminEmails = ["jeehadjeehan@gmail.com", "jeehadwp@gmail.com", "admin@wpnewsmaster.com"];
     const role = adminEmails.includes(email) ? "admin" : "customer";
     
     const customerData: CustomerUser = {

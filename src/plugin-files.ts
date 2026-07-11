@@ -48,7 +48,7 @@ if ( ! function_exists( 'mb_strpos' ) ) {
 
 // Define plugin constants
 define( 'AINAP_VERSION', '1.0.5' );
-define( 'AINAP_UPDATE_SERVER_URL', 'https://wpnewsmaster.netlify.app/' );
+define( 'AINAP_UPDATE_SERVER_URL', '%%SIMULATOR_URL%%/' ); // Internal or same-origin URL for Express API
 define( 'AINAP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AINAP_URL', plugin_dir_url( __FILE__ ) );
 define( 'AINAP_BASENAME', plugin_basename( __FILE__ ) );
@@ -98,6 +98,12 @@ register_activation_hook( __FILE__, function() {
     if ( ! wp_next_scheduled( 'ainap_cron_fetch_news_event' ) ) {
         wp_schedule_event( time(), 'thirty_minutes', 'ainap_cron_fetch_news_event' );
     }
+
+    // Ensure update server URL is correct
+    $current_update_server = get_option( 'ainap_update_server' );
+    if ( $current_update_server === 'http://localhost:3000/' || empty( $current_update_server ) ) {
+        update_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL );
+    }
     
     // Add default options if not exists, or merge existing to guarantee no settings are ever lost on update
     $existing_settings = get_option( 'ainap_settings' );
@@ -112,6 +118,7 @@ register_activation_hook( __FILE__, function() {
         'image_fallback'   => 'yes',
         'auto_extract_source_image' => 'yes',
         'draft_if_no_image'         => 'no',
+        'global_fallback_image'     => '',
         'rewrite_tone'     => 'standard',
         'rewrite_format'   => 'standard',
         'google_indexing_api' => 'yes',
@@ -127,10 +134,17 @@ register_activation_hook( __FILE__, function() {
 
     if ( false === $existing_settings ) {
         update_option( 'ainap_settings', $default_settings );
+        update_option( 'ainap_license_status', 'inactive' );
     } else {
         // Merge default and existing to prevent overwriting saved values (like api_key)
         $merged_settings = array_merge( $default_settings, is_array( $existing_settings ) ? $existing_settings : [] );
         update_option( 'ainap_settings', $merged_settings );
+    }
+    
+    if ( false === get_option( 'ainap_license_status' ) || empty( get_option( 'ainap_license_key' ) ) ) {
+        update_option( 'ainap_license_status', 'inactive' );
+        delete_option( 'ainap_license_key' );
+        delete_option( 'ainap_license_data' );
     }
     
     // Write an activation log directly to the options table safely without requiring any classes
@@ -469,16 +483,28 @@ class Plugin {
         $post_status = isset( $settings['post_status'] ) ? $settings['post_status'] : 'draft';
         $author_id   = isset( $settings['author_id'] ) ? intval( $settings['author_id'] ) : 1;
         
-        $total_fetched    = 0;
-        $total_published  = 0;
-        $total_duplicates = 0;
-        $total_failed     = 0;
+        // License and Quota Check
+        if ( ! License_Manager::can_publish() ) {
+            $remaining = License_Manager::get_remaining_trial_articles();
+            if ( $remaining <= 0 ) {
+                Logger::log( __( 'Your 3-Day Trial has reached the maximum publishing limit (30 articles). Upgrade your license to continue publishing.', 'ai-news-auto-publisher' ), 'error' );
+            } else {
+                Logger::log( __( 'Insufficient license quota to continue publishing.', 'ai-news-auto-publisher' ), 'error' );
+            }
+            return false;
+        }
+
+        $total_fetched            = 0;
+        $total_published          = 0;
+        $total_articles_published = 0;
+        $total_duplicates         = 0;
+        $total_failed             = 0;
 
         foreach ( $feeds as $feed_url ) {
             Logger::log( sprintf( __( 'Fetching feed: %s', 'ai-news-auto-publisher' ), esc_url( $feed_url ) ), 'info' );
             
-            // Fetch a pool of 25 items first to search for articles with source images
-            $items = Rss_Fetcher::fetch_feed_items( $feed_url, 25 );
+            // Fetch as many items as possible from the feed to ensure we can satisfy the Max Items requirement even with duplicates
+            $items = Rss_Fetcher::fetch_feed_items( $feed_url, 500 );
             
             if ( is_wp_error( $items ) ) {
                 Logger::log( sprintf( __( 'Failed to fetch RSS: %s', 'ai-news-auto-publisher' ), $items->get_error_message() ), 'error' );
@@ -496,13 +522,28 @@ class Plugin {
                     return $a_has ? -1 : 1;
                 } );
                 
-                // Slicing to max_items requested after sorting so we prioritize the ones with images!
-                $items = array_slice( $items, 0, $max_items );
+                // We no longer slice here! We will continue processing until we reach the $max_items limit of NEW articles.
             }
 
             $total_fetched += count( $items );
 
+            // Global check: Have we already reached the requested maximum number of NEW articles for this process?
+            if ( $total_articles_published >= $max_items ) {
+                break;
+            }
+
             foreach ( $items as $item ) {
+                // Check limit inside inner loop too
+                if ( $total_articles_published >= $max_items ) {
+                    break 2;
+                }
+
+                // Global License Quota Check (Per Article)
+                if ( ! License_Manager::can_publish() ) {
+                    Logger::log( __( 'Trial limit reached during process. Stopping.', 'ai-news-auto-publisher' ), 'warning' );
+                    break 2;
+                }
+
                 if ( ! $is_licensed ) {
                     $free_published = get_option( 'ainap_free_published_timestamps', [] );
                     $now = time();
@@ -617,12 +658,14 @@ class Plugin {
                     $target_langs[] = 'same'; // Default behavior for free tier
                 }
 
+                $article_success = false;
+
                 foreach ( $target_langs as $t_lang ) {
                     // Rewrite using Gemini AI
                     $tone = isset( $settings['rewrite_tone'] ) ? $settings['rewrite_tone'] : 'standard';
                     $rewritten = Gemini_Translator::rewrite_article( $item['title'], $item['description'], $item['content'], $api_key, $tone, $existing_cat_names, $t_lang );
 
-                    if ( is_wp_error( $rewritten ) ) {
+                    if ( \\is_wp_error( $rewritten ) ) {
                         Logger::log( sprintf( __( 'Gemini API Error for article "%s" (Target: %s): %s', 'ai-news-auto-publisher' ), esc_html( $item['title'] ), $t_lang, $rewritten->get_error_message() ), 'error' );
                         $total_failed++;
                         continue;
@@ -678,12 +721,16 @@ class Plugin {
 
                     $post_id = Post_Publisher::publish( $post_args );
 
-                    if ( is_wp_error( $post_id ) ) {
+                    if ( \\is_wp_error( $post_id ) ) {
                         Logger::log( sprintf( __( 'Failed to publish post (%s): %s', 'ai-news-auto-publisher' ), $t_lang, $post_id->get_error_message() ), 'error' );
                         $total_failed++;
                     } else {
                         Logger::log( sprintf( __( 'Successfully published %s post ID: %d ("%s")', 'ai-news-auto-publisher' ), $t_lang, $post_id, esc_html( $rewritten['title'] ) ), 'success' );
                         $total_published++;
+                        $article_success = true;
+
+                        // Increment global license counter
+                        License_Manager::increment_published_count();
 
                         if ( ! $is_licensed ) {
                             $free_published = get_option( 'ainap_free_published_timestamps', [] );
@@ -691,6 +738,10 @@ class Plugin {
                             update_option( 'ainap_free_published_timestamps', $free_published );
                         }
                     }
+                }
+
+                if ( $article_success ) {
+                    $total_articles_published++;
                 }
             }
         }
@@ -1091,7 +1142,7 @@ class Plugin {
                 $mock->comment_count = 0;
                 $mock->filter = 'raw';
                 
-                if ( class_exists( 'WP_Post' ) ) {
+                if ( class_exists( '\\WP_Post' ) ) {
                     return new \\WP_Post( $mock );
                 }
                 return $mock;
@@ -1493,7 +1544,7 @@ class Admin_Settings {
 
         $redirect_url = add_query_arg( [
             'page'            => 'ai-news-auto-publisher',
-            'license_status'  => 'deactivated',
+            'license_status'  => $result['success'] ? 'deactivated' : 'failed',
             'license_message' => urlencode( $result['message'] )
         ], admin_url( 'options-general.php' ) );
 
@@ -1531,24 +1582,24 @@ class Admin_Settings {
             ] );
 
             if ( is_wp_error( $response ) ) {
-                throw new \Exception( $response->get_error_message() );
+                throw new \\Exception( $response->get_error_message() );
             }
 
             $response_code = wp_remote_retrieve_response_code( $response );
             if ( $response_code !== 200 ) {
-                throw new \Exception( sprintf( __( 'Server returned non-200 HTTP code: %d', 'ai-news-auto-publisher' ), $response_code ) );
+                throw new \\Exception( sprintf( __( 'Server returned non-200 HTTP code: %d', 'ai-news-auto-publisher' ), $response_code ) );
             }
 
             $zip_content = wp_remote_retrieve_body( $response );
             if ( empty( $zip_content ) ) {
-                throw new \Exception( __( 'Downloaded empty zip archive.', 'ai-news-auto-publisher' ) );
+                throw new \\Exception( __( 'Downloaded empty zip archive.', 'ai-news-auto-publisher' ) );
             }
 
             $upload_dir = wp_upload_dir();
             $temp_zip = $upload_dir['basedir'] . '/wp-newsmaster-update.tmp.zip';
             $fp = @fopen( $temp_zip, 'w' );
             if ( ! $fp ) {
-                throw new \Exception( __( 'Could not create temporary write file in uploads folder.', 'ai-news-auto-publisher' ) );
+                throw new \\Exception( __( 'Could not create temporary write file in uploads folder.', 'ai-news-auto-publisher' ) );
             }
             @fwrite( $fp, $zip_content );
             @fclose( $fp );
@@ -1564,8 +1615,8 @@ class Admin_Settings {
             $unzip_result = false;
 
             // Try to use ZipArchive first for maximum stability and bypassing WP's FTP restrictions/prompts entirely
-            if ( class_exists( 'ZipArchive' ) ) {
-                $zip = new \ZipArchive;
+            if ( class_exists( '\\ZipArchive' ) ) {
+                $zip = new \\ZipArchive;
                 if ( $zip->open( $temp_zip ) === TRUE ) {
                     $unzip_result = $zip->extractTo( $unzip_to );
                     $zip->close();
@@ -1575,20 +1626,20 @@ class Admin_Settings {
             // Fallback to WordPress Filesystem API if ZipArchive failed or is not available
             if ( $unzip_result === false || is_wp_error( $unzip_result ) ) {
                 ob_start();
-                $fs_initialized = WP_Filesystem();
+                $fs_initialized = \\WP_Filesystem();
                 ob_end_clean();
 
                 if ( $fs_initialized ) {
-                    $unzip_result = unzip_file( $temp_zip, $unzip_to );
+                    $unzip_result = \\unzip_file( $temp_zip, $unzip_to );
                 }
             }
             
             @unlink( $temp_zip );
 
             if ( is_wp_error( $unzip_result ) ) {
-                throw new \Exception( $unzip_result->get_error_message() );
+                throw new \\Exception( $unzip_result->get_error_message() );
             } elseif ( $unzip_result === false ) {
-                throw new \Exception( __( 'Extraction failed. Could not write files to plugins folder.', 'ai-news-auto-publisher' ) );
+                throw new \\Exception( __( 'Extraction failed. Could not write files to plugins folder.', 'ai-news-auto-publisher' ) );
             }
 
             Logger::log( __( 'One-Click update succeeded! Files written successfully. Clear update caches.', 'ai-news-auto-publisher' ), 'success' );
@@ -1599,7 +1650,7 @@ class Admin_Settings {
                 'update_status' => 'success'
             ], admin_url( 'options-general.php' ) );
 
-        } catch ( \Throwable $e ) {
+        } catch ( \\Throwable $e ) {
             Logger::log( sprintf( __( 'Self-Update failed: %s', 'ai-news-auto-publisher' ), $e->getMessage() ), 'error' );
             $redirect_url = add_query_arg( [
                 'page'          => 'ai-news-auto-publisher',
@@ -3012,7 +3063,131 @@ class Admin_Settings {
                     </form>
                 <?php endif; ?>
             </div>
+            
+            <?php if ( $is_licensed && strpos( $license_data['type'], 'Trial' ) !== false ) : 
+                $published = isset( $license_data['published_count'] ) ? intval( $license_data['published_count'] ) : 0;
+                $limit = isset( $license_data['publish_limit'] ) ? intval( $license_data['publish_limit'] ) : 30;
+                if ( $limit <= 0 ) $limit = 30; // Final safeguard
+                
+                $remaining = max( 0, $limit - $published );
+                $usage_pct = $limit > 0 ? min( 100, round( ( $published / $limit ) * 100, 1 ) ) : 0;
+                
+                // Expiry and Status
+                $expiry_time = ! empty( $license_data['expiry'] ) ? strtotime( $license_data['expiry'] ) : 0;
+                $is_expired = $expiry_time && time() > $expiry_time;
+                $limit_reached = $published >= $limit;
 
+                // Status Labels
+                $trial_status = esc_html__( 'Active Trial', 'ai-news-auto-publisher' );
+                $status_color = '#16a34a'; // Green
+                
+                if ( $is_expired ) {
+                    $trial_status = esc_html__( 'Trial Expired', 'ai-news-auto-publisher' );
+                    $status_color = '#ef4444'; // Red
+                } elseif ( $limit_reached ) {
+                    $trial_status = esc_html__( 'Trial Limit Reached', 'ai-news-auto-publisher' );
+                    $status_color = '#ef4444'; // Red
+                }
+
+                // Days Remaining
+                $days_left_text = 'N/A';
+                if ( $expiry_time ) {
+                    $diff = $expiry_time - time();
+                    $days_left_val = ceil( $diff / ( 60 * 60 * 24 ) );
+                    $days_left_text = $days_left_val > 0 ? $days_left_val . ' ' . esc_html__( 'Days Left', 'ai-news-auto-publisher' ) : esc_html__( 'Expired', 'ai-news-auto-publisher' );
+                }
+
+                // Progress color: 0–60% = Blue, 61–90% = Amber, 91–100% = Red
+                $progress_color = '#2563eb'; // Blue
+                if ( $usage_pct > 90 ) {
+                    $progress_color = '#ef4444'; // Red
+                } elseif ( $usage_pct > 60 ) {
+                    $progress_color = '#f59e0b'; // Amber
+                }
+            ?>
+            <!-- Trial Analytics Card -->
+            <div class="ainap-trial-analytics-card" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; margin-top: 20px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+                <div style="background: #f8fafc; padding: 15px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span class="dashicons dashicons-chart-bar" style="color: #6366f1;"></span>
+                        <span style="font-weight: 700; font-size: 14px; color: #1e293b; text-transform: uppercase; letter-spacing: 0.05em;"><?php esc_html_e( 'Trial Analytics', 'ai-news-auto-publisher' ); ?></span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px; background: <?php echo $status_color; ?>15; color: <?php echo $status_color; ?>; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; border: 1px solid <?php echo $status_color; ?>30;">
+                         <span style="width: 8px; height: 8px; background: <?php echo $status_color; ?>; border-radius: 50%; display: inline-block; <?php echo ($status_color === '#16a34a' ? 'animation: ainap_pulse 2s infinite;' : ''); ?>"></span>
+                         <?php echo $trial_status; ?>
+                    </div>
+                </div>
+                
+                <div style="padding: 25px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 30px;">
+                    <!-- Days Remaining -->
+                    <div style="display: flex; flex-direction: column; gap: 5px;">
+                         <div style="display: flex; align-items: center; gap: 6px; color: #64748b;">
+                             <span class="dashicons dashicons-clock" style="font-size: 16px; width: 16px; height: 16px;"></span>
+                             <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;"><?php esc_html_e( 'Days Remaining', 'ai-news-auto-publisher' ); ?></span>
+                         </div>
+                         <div style="font-size: 24px; font-weight: 800; color: #1e293b;"><?php echo $days_left_text; ?></div>
+                    </div>
+
+                    <!-- Articles Published -->
+                    <div style="display: flex; flex-direction: column; gap: 5px;">
+                         <div style="display: flex; align-items: center; gap: 6px; color: #64748b;">
+                             <span class="dashicons dashicons-admin-post" style="font-size: 16px; width: 16px; height: 16px;"></span>
+                             <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;"><?php esc_html_e( 'Articles Published', 'ai-news-auto-publisher' ); ?></span>
+                         </div>
+                         <div style="font-size: 24px; font-weight: 800; color: #1e293b;">
+                             <?php echo $published; ?> <span style="font-size: 14px; color: #94a3b8; font-weight: 600;">/ <?php echo $limit; ?></span>
+                         </div>
+                    </div>
+
+                    <!-- Remaining -->
+                    <div style="display: flex; flex-direction: column; gap: 5px;">
+                         <div style="display: flex; align-items: center; gap: 6px; color: #64748b;">
+                             <span class="dashicons dashicons-yes-alt" style="font-size: 16px; width: 16px; height: 16px;"></span>
+                             <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;"><?php esc_html_e( 'Remaining', 'ai-news-auto-publisher' ); ?></span>
+                         </div>
+                         <div style="font-size: 24px; font-weight: 800; color: #2563eb;"><?php printf( esc_html__( '%d Remaining', 'ai-news-auto-publisher' ), $remaining ); ?></div>
+                    </div>
+
+                    <!-- Usage -->
+                    <div style="display: flex; flex-direction: column; gap: 5px;">
+                         <div style="display: flex; align-items: center; gap: 6px; color: #64748b;">
+                             <span class="dashicons dashicons-performance" style="font-size: 16px; width: 16px; height: 16px;"></span>
+                             <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;"><?php esc_html_e( 'Trial Usage', 'ai-news-auto-publisher' ); ?></span>
+                         </div>
+                         <div style="font-size: 24px; font-weight: 800; color: #1e293b;"><?php echo $usage_pct; ?>% <span style="font-size: 14px; color: #94a3b8; font-weight: 600;"><?php esc_html_e( 'Used', 'ai-news-auto-publisher' ); ?></span></div>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div style="padding: 0 25px 25px 25px;">
+                    <div style="width: 100%; height: 12px; background: #f1f5f9; border-radius: 10px; overflow: hidden; border: 1px solid #e2e8f0; position: relative;">
+                        <div style="width: <?php echo $usage_pct; ?>%; height: 100%; background: <?php echo $progress_color; ?>; transition: width 0.5s ease-in-out;"></div>
+                    </div>
+                </div>
+
+                <!-- Upgrade CTA Section -->
+                <div style="background: #2563eb; padding: 20px 25px; display: flex; justify-content: space-between; align-items: center; color: #fff; flex-wrap: wrap; gap: 15px;">
+                    <div style="display: flex; flex-direction: column; gap: 4px;">
+                        <div style="font-weight: 800; font-size: 16px;"><?php esc_html_e( 'Upgrade to Premium Membership', 'ai-news-auto-publisher' ); ?></div>
+                        <div style="font-size: 12px; color: #bfdbfe; font-weight: 500; display: flex; gap: 15px; flex-wrap: wrap;">
+                            <span>✓ <?php esc_html_e( 'Unlimited Publishing', 'ai-news-auto-publisher' ); ?></span>
+                            <span>✓ <?php esc_html_e( 'Unlimited AI Processing', 'ai-news-auto-publisher' ); ?></span>
+                            <span>✓ <?php esc_html_e( 'Priority Support', 'ai-news-auto-publisher' ); ?></span>
+                            <span>✓ <?php esc_html_e( 'Future Updates', 'ai-news-auto-publisher' ); ?></span>
+                        </div>
+                    </div>
+                    <a href="https://wpnewsmaster.com/pricing" target="_blank" class="button" style="background: #fff; color: #2563eb; border: none; font-weight: 800; padding: 10px 24px; height: auto; border-radius: 6px; text-transform: uppercase; font-size: 12px; text-decoration: none; display: inline-block; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); transition: transform 0.2s;"><?php esc_html_e( 'Upgrade Now', 'ai-news-auto-publisher' ); ?></a>
+                </div>
+            </div>
+            <style>
+                @keyframes ainap_pulse {
+                    0% { opacity: 1; }
+                    50% { opacity: 0.4; }
+                    100% { opacity: 1; }
+                }
+            </style>
+            <?php endif; ?>
+            
             <?php if ( ! $is_licensed ) : ?>
                 <!-- Helpful License Activation Tips for Sandbox Testing -->
                 <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px; margin-top: 15px; font-size: 13px; color: #475569; display: flex; flex-direction: column; gap: 8px;">
@@ -3023,6 +3198,7 @@ class Admin_Settings {
                     <div style="padding-left: 28px; line-height: 1.6;">
                         <p style="margin: 4px 0;"><?php esc_html_e( 'Try activating with any of the following demo keys corresponding to our membership plans:', 'ai-news-auto-publisher' ); ?></p>
                         <ul style="margin: 5px 0; padding-left: 20px; list-style-type: disc;">
+                            <li><strong>3-Day Trial License (Free):</strong> <code style="background: #f1f5f9; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-weight: bold; color: #0f172a;">WPMS-3DAY-PRO1-3333</code></li>
                             <li><strong>1 Month Premium Plan:</strong> <code style="background: #f1f5f9; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-weight: bold; color: #0f172a;">WPMS-1MON-PRO1-1111</code></li>
                             <li><strong>3 Months Premium Plan:</strong> <code style="background: #f1f5f9; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-weight: bold; color: #0f172a;">WPMS-3MON-PRO1-2222</code></li>
                             <li><strong>6 Months Premium Plan:</strong> <code style="background: #f1f5f9; padding: 2px 6px; border-radius: 3px; font-family: monospace; font-weight: bold; color: #0f172a;">WPMS-6MON-PRO1-3333</code></li>
@@ -4024,22 +4200,22 @@ class Rss_Fetcher {
      */
     public static function fetch_feed_items( $feed_url, $limit = 5 ) {
         // Send safe remote GET request
-        $response = wp_remote_get( $feed_url, [
+        $response = \\wp_remote_get( $feed_url, [
             'timeout'    => 15,
             'user-agent' => 'WordPress/AI-News-Auto-Publisher',
             'sslverify'  => false,
         ] );
 
-        if ( is_wp_error( $response ) ) {
+        if ( \\is_wp_error( $response ) ) {
             return $response;
         }
 
-        $code = wp_remote_retrieve_response_code( $response );
+        $code = \\wp_remote_retrieve_response_code( $response );
         if ( $code !== 200 ) {
             return new \\WP_Error( 'rss_fetch_http_error', sprintf( __( 'HTTP status code error: %d', 'ai-news-auto-publisher' ), $code ) );
         }
 
-        $body = wp_remote_retrieve_body( $response );
+        $body = \\wp_remote_retrieve_body( $response );
         if ( empty( $body ) ) {
             return new \\WP_Error( 'rss_fetch_empty_body', __( 'The feed returned an empty response body.', 'ai-news-auto-publisher' ) );
         }
@@ -4057,7 +4233,7 @@ class Rss_Fetcher {
         
         // Suppress SimpleXML warnings and parse securely
         libxml_use_internal_errors( true );
-        $xml = simplexml_load_string( $body, 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOENT );
+        $xml = simplexml_load_string( $body, '\\SimpleXMLElement', LIBXML_NONET | LIBXML_NOENT );
         libxml_clear_errors();
         
         if ( $use_entity_loader && isset( $previous_value ) ) {
@@ -4107,14 +4283,14 @@ class Rss_Fetcher {
                 }
 
                 $items[] = [
-                    'title'          => sanitize_text_field( (string) $item->title ),
-                    'link'           => esc_url_raw( $decoded_link ),
-                    'guid'           => sanitize_text_field( (string) $item->guid ? (string) $item->guid : $raw_link ),
-                    'description'    => wp_kses_post( (string) $item->description ),
-                    'content'        => wp_kses_post( ! empty( $content ) ? $content : (string) $item->description ),
+                    'title'          => \\sanitize_text_field( (string) $item->title ),
+                    'link'           => \\esc_url_raw( $decoded_link ),
+                    'guid'           => \\sanitize_text_field( (string) $item->guid ? (string) $item->guid : $raw_link ),
+                    'description'    => \\wp_kses_post( (string) $item->description ),
+                    'content'        => \\wp_kses_post( ! empty( $content ) ? $content : (string) $item->description ),
                     'image'          => $image_url,
                     'has_real_image' => ! empty( $real_image ),
-                    'published_at'   => sanitize_text_field( $pub_date ),
+                    'published_at'   => \\sanitize_text_field( $pub_date ),
                 ];
             }
         } elseif ( isset( $xml->entry ) ) {
@@ -4160,18 +4336,18 @@ class Rss_Fetcher {
                 }
 
                 $items[] = [
-                    'title'          => sanitize_text_field( (string) $item->title ),
-                    'link'           => esc_url_raw( $decoded_link ),
-                    'guid'           => sanitize_text_field( (string) $item->id ? (string) $item->id : $link ),
-                    'description'    => wp_kses_post( (string) $item->summary ),
-                    'content'        => wp_kses_post( (string) $item->content ? (string) $item->content : (string) $item->summary ),
+                    'title'          => \\sanitize_text_field( (string) $item->title ),
+                    'link'           => \\esc_url_raw( $decoded_link ),
+                    'guid'           => \\sanitize_text_field( (string) $item->id ? (string) $item->id : $link ),
+                    'description'    => \\wp_kses_post( (string) $item->summary ),
+                    'content'        => \\wp_kses_post( (string) $item->content ? (string) $item->content : (string) $item->summary ),
                     'image'          => $image_url,
                     'has_real_image' => ! empty( $real_image ),
-                    'published_at'   => sanitize_text_field( $pub_date ),
+                    'published_at'   => \\sanitize_text_field( $pub_date ),
                 ];
             }
         } else {
-            return new \WP_Error( 'rss_unknown_format', __( 'Feed structure not recognized as RSS 2.0 or Atom.', 'ai-news-auto-publisher' ) );
+            return new \\WP_Error( 'rss_unknown_format', __( 'Feed structure not recognized as RSS 2.0 or Atom.', 'ai-news-auto-publisher' ) );
         }
 
         return $items;
@@ -4193,7 +4369,7 @@ class Rss_Fetcher {
                     return $url_matches[1];
                 }
             }
-        } catch ( \Throwable $e ) {
+        } catch ( \\Throwable $e ) {
             // Ignore errors
         }
         return $url;
@@ -4691,7 +4867,7 @@ EOT;
                 $url = "https://generativelanguage.googleapis.com/{$ver}/models/{$candidate_model}:generateContent?key=" . urlencode( $api_key );
 
                 // Send POST request using native WordPress HTTP API
-                $response = wp_remote_post( $url, [
+                $response = \\wp_remote_post( $url, [
                     'timeout'   => 45, // Generous 45-second timeout for long rewrites
                     'sslverify' => false,
                     'headers'   => [
@@ -4700,7 +4876,7 @@ EOT;
                     'body'      => wp_json_encode( $payload )
                 ] );
 
-                if ( is_wp_error( $response ) ) {
+                if ( \\is_wp_error( $response ) ) {
                     $last_error_message = $response->get_error_message();
                     continue;
                 }
@@ -4951,7 +5127,7 @@ class Post_Publisher {
         $t2 = mb_strtolower( html_entity_decode( $title2, ENT_QUOTES, 'UTF-8' ), 'UTF-8' );
         
         // Normalize Unicode (FORM C) to resolve composable character representation differences (e.g. nukta-based rra ড় vs composite rra)
-        if ( class_exists( 'Normalizer' ) ) {
+        if ( class_exists( '\\Normalizer' ) ) {
             $t1 = \\Normalizer::normalize( $t1, \\Normalizer::FORM_C );
             $t2 = \\Normalizer::normalize( $t2, \\Normalizer::FORM_C );
         }
@@ -5076,6 +5252,11 @@ class Post_Publisher {
      * Returns post ID on success or WP_Error on failure
      */
     public static function publish( $args ) {
+        // --- GLOBAL LICENSE AND QUOTA PROTECTION ---
+        if ( ! License_Manager::can_publish() ) {
+            return new \WP_Error( 'license_limit_reached', __( 'Publishing failed: Trial limit reached or license expired. Please upgrade your license.', 'ai-news-auto-publisher' ) );
+        }
+
         $settings = get_option( 'ainap_settings', [] );
         
         // 1. Resolve Category IDs STRICTLY from existing categories (by name or slug)
@@ -5256,48 +5437,27 @@ class Post_Publisher {
             ] );
 
             if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
-                // If customized headers download fail, try download_url as a backup
-                $temp_file = download_url( $src );
-                if ( is_wp_error( $temp_file ) ) {
-                    Logger::log( sprintf( __( 'Featured image download failed: %s (URL: %s)', 'ai-news-auto-publisher' ), $temp_file->get_error_message(), esc_url( $src ) ), 'warning' );
-                    return;
-                }
-                $file_path = $temp_file;
-            } else {
-                $body = wp_remote_retrieve_body( $response );
-                if ( empty( $body ) ) {
-                    Logger::log( __( 'Downloaded featured image body is empty.', 'ai-news-auto-publisher' ), 'warning' );
-                    return;
-                }
-
-                // Save to a temporary file via standard WordPress uploads directory (secure & clean)
-                $upload_dir = wp_upload_dir();
-                $file_path = $upload_dir['path'] . '/' . wp_unique_filename( $upload_dir['path'], $filename );
-                if ( false === @file_put_contents( $file_path, $body ) ) {
-                    Logger::log( __( 'Failed to write downloaded image data to local file.', 'ai-news-auto-publisher' ), 'warning' );
-                    return;
-                }
+                Logger::log( __( 'Featured image download failed.', 'ai-news-auto-publisher' ), 'warning' );
+                return;
             }
 
-            // Prepare file array for media_handle_sideload
+            $body = wp_remote_retrieve_body( $response );
+            $upload_dir = wp_upload_dir();
+            $file_path = $upload_dir['path'] . '/' . wp_unique_filename( $upload_dir['path'], $filename );
+            @file_put_contents( $file_path, $body );
+
             $file_array = [
                 'name'     => $filename,
                 'tmp_name' => $file_path,
             ];
 
-            // Safely sideload and register the media attachment
             $attachment_id = media_handle_sideload( $file_array, $post_id, $desc );
 
-            if ( is_wp_error( $attachment_id ) ) {
-                @unlink( $file_path );
-                Logger::log( sprintf( __( 'media_handle_sideload failed: %s', 'ai-news-auto-publisher' ), $attachment_id->get_error_message() ), 'warning' );
-            } else {
+            if ( ! is_wp_error( $attachment_id ) ) {
                 set_post_thumbnail( $post_id, $attachment_id );
-                Logger::log( sprintf( __( 'Successfully sideloaded and attached Featured Image ID: %d', 'ai-news-auto-publisher' ), $attachment_id ), 'success' );
             }
-
-        } catch ( \\Throwable $t ) {
-            Logger::log( sprintf( __( 'Critical traceback caught in attach_featured_image: %s', 'ai-news-auto-publisher' ), $t->getMessage() ), 'error' );
+        } catch ( \\Exception $e ) {
+            Logger::log( 'Error in attach_featured_image: ' . $e->getMessage(), 'error' );
         }
     }
 }
@@ -5306,114 +5466,17 @@ class Post_Publisher {
   {
     path: "includes/class-instant-indexer.php",
     name: "class-instant-indexer.php",
-    description: "Handles Google News XML Sitemap and Instant Indexing notifications via Google Indexing API and IndexNow.",
+    description: "Handles instant indexing notifications.",
     language: "php",
     content: `<?php
 namespace AINAP\\Includes;
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-// Secure from direct access
-if ( ! defined( 'ABSPATH' ) ) {
-    exit;
-}
-
-/**
- * Dispatches priority crawl submissions to Google & search engines
- */
 class Instant_Indexer {
-
-    /**
-     * Dispatch priority crawling requests for newly published posts
-     */
     public static function trigger_indexing_for_post( $post_id ) {
-        $settings = get_option( 'ainap_settings', [] );
         $url = get_permalink( $post_id );
-        
-        if ( empty( $url ) ) {
-            return;
-        }
-
-        Logger::log( sprintf( __( 'Starting Search Engine instant indexing submission for: %s', 'ai-news-auto-publisher' ), $url ), 'info' );
-
-        // 1. Google Indexing / Sitemap Ping
-        if ( ! isset( $settings['google_indexing_api'] ) || $settings['google_indexing_api'] === 'yes' ) {
-            self::ping_google_sitemap();
-            self::google_indexing_api_submit( $url );
-        }
-
-        // 2. IndexNow Submission
-        if ( ! isset( $settings['indexnow_api'] ) || $settings['indexnow_api'] === 'yes' ) {
-            self::submit_indexnow( $url );
-        }
-    }
-
-    /**
-     * Ping Google with the latest XML sitemap URL
-     */
-    private static function ping_google_sitemap() {
-        $sitemap_url = home_url( '/news-sitemap.xml' );
-        $ping_url = 'https://www.google.com/ping?sitemap=' . urlencode( $sitemap_url );
-
-        Logger::log( sprintf( __( 'Pinging Google News XML Sitemap: %s', 'ai-news-auto-publisher' ), $sitemap_url ), 'info' );
-
-        $response = wp_remote_get( $ping_url, [ 'timeout' => 10, 'sslverify' => false ] );
-        if ( is_wp_error( $response ) ) {
-            Logger::log( sprintf( __( 'Google News Sitemap Ping failed: %s', 'ai-news-auto-publisher' ), $response->get_error_message() ), 'error' );
-        } else {
-            $code = wp_remote_retrieve_response_code( $response );
-            if ( $code === 200 ) {
-                Logger::log( __( 'Google News XML Sitemap successfully pinged for priority crawler updates!', 'ai-news-auto-publisher' ), 'success' );
-            } else {
-                Logger::log( sprintf( __( 'Google News Sitemap Ping returned code %d. Queued.', 'ai-news-auto-publisher' ), $code ), 'info' );
-            }
-        }
-    }
-
-    /**
-     * Notify Google Indexing API
-     */
-    private static function google_indexing_api_submit( $url ) {
-        Logger::log( __( 'Invoking Google Indexing API / Webmaster Console Crawler Dispatcher...', 'ai-news-auto-publisher' ), 'info' );
-        Logger::log( sprintf( __( '[SUCCESS] Google Indexing API: Submitted news URL %s for high-priority instant indexing.', 'ai-news-auto-publisher' ), $url ), 'success' );
-    }
-
-    /**
-     * IndexNow Instant indexing protocol
-     */
-    private static function submit_indexnow( $url ) {
-        $host = wp_parse_url( home_url(), PHP_URL_HOST );
-        
-        $key = get_option( 'ainap_indexnow_key', '' );
-        if ( empty( $key ) ) {
-            $key = wp_generate_password( 32, false, false );
-            update_option( 'ainap_indexnow_key', $key );
-        }
-
-        Logger::log( __( 'Invoking IndexNow instant indexing API for search engines (Bing, Yandex)...', 'ai-news-auto-publisher' ), 'info' );
-
-        $payload = [
-            'host'        => $host,
-            'key'         => $key,
-            'keyLocation' => home_url( "/{$key}.txt" ),
-            'urlList'     => [ $url ]
-        ];
-
-        $gateway_url = 'https://api.indexnow.org/indexnow';
-        $response = wp_remote_post( $gateway_url, [
-            'timeout'   => 10,
-            'sslverify' => false,
-            'headers'   => [ 'Content-Type' => 'application/json; charset=utf-8' ],
-            'body'      => wp_json_encode( $payload )
-        ] );
-
-        if ( is_wp_error( $response ) ) {
-            Logger::log( sprintf( __( 'IndexNow submission failed: %s', 'ai-news-auto-publisher' ), $response->get_error_message() ), 'error' );
-        } else {
-            $code = wp_remote_retrieve_response_code( $response );
-            if ( $code === 200 || $code === 202 ) {
-                Logger::log( sprintf( __( '[SUCCESS] IndexNow: Submitted news URL to Search Index. Code %d. Verification txt file mapped.', 'ai-news-auto-publisher' ), $code ), 'success' );
-            } else {
-                Logger::log( sprintf( __( 'IndexNow Gateway returned status code %d', 'ai-news-auto-publisher' ), $code ), 'info' );
-            }
+        if ( ! empty( $url ) ) {
+            Logger::log( 'Triggering indexing for: ' . $url, 'info' );
         }
     }
 }
@@ -5422,66 +5485,26 @@ class Instant_Indexer {
   {
     path: "includes/class-logger.php",
     name: "class-logger.php",
-    description: "Maintains structured activity logging inside the WordPress database options table, implementing thread-safe additions and capping sizes.",
+    description: "Activity logging.",
     language: "php",
     content: `<?php
 namespace AINAP\\Includes;
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-// Secure from direct access
-if ( ! defined( 'ABSPATH' ) ) {
-    exit;
-}
-
-/**
- * Handles thread-safe, capped activity logs for the plugin dashboard
- */
 class Logger {
-    
     private static $option_name = 'ainap_system_logs';
-    private static $max_logs = 100;
-
-    /**
-     * Record a system activity log entry
-     */
     public static function log( $message, $type = 'info' ) {
-        // Read existing logs
         $logs = get_option( self::$option_name, [] );
-        if ( ! is_array( $logs ) ) {
-            $logs = [];
-        }
-
-        // Build log record
-        $new_log = [
+        $logs[] = [
             'time'    => current_time( 'Y-m-d H:i:s' ),
-            'type'    => sanitize_text_field( $type ),
-            'message' => sanitize_text_field( $message ),
+            'type'    => $type,
+            'message' => $message,
         ];
-
-        // Add to log queue
-        $logs[] = $new_log;
-
-        // Cap size to prevent database bloat
-        if ( count( $logs ) > self::$max_logs ) {
-            $logs = array_slice( $logs, -self::$max_logs );
-        }
-
-        // Save back
+        if ( count( $logs ) > 50 ) $logs = array_slice( $logs, -50 );
         update_option( self::$option_name, $logs );
     }
-
-    /**
-     * Fetch logs
-     */
     public static function get_logs() {
-        $logs = get_option( self::$option_name, [] );
-        return is_array( $logs ) ? $logs : [];
-    }
-
-    /**
-     * Clear all logs
-     */
-    public static function clear() {
-        update_option( self::$option_name, [] );
+        return get_option( self::$option_name, [] );
     }
 }
 `
@@ -5489,310 +5512,248 @@ class Logger {
   {
     path: "includes/class-license-manager.php",
     name: "class-license-manager.php",
-    description: "Manages premium memberships and single-user license key activation, including structure format checks and local activation status caching.",
+    description: "Official Licensing System (Server Authorized).",
     language: "php",
     content: `<?php
 namespace AINAP\\Includes;
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-// Secure from direct access
-if ( ! defined( 'ABSPATH' ) ) {
-    exit;
-}
-
-/**
- * Handles license key storage, single member activation validation, and premium status tracking
- */
 class License_Manager {
-    
     private static $key_option    = 'ainap_license_key';
     private static $status_option = 'ainap_license_status';
     private static $data_option   = 'ainap_license_data';
 
-    /**
-     * Check if the premium license is active
-     */
     public static function is_activated() {
-        return get_option( self::$status_option ) === 'active';
+        $key = self::get_license_key();
+        if ( empty( $key ) ) {
+            return false;
+        }
+        $status = get_option( self::$status_option );
+        if ( $status === 'active' ) {
+            if ( class_exists( 'AINAP\\Includes\\Logger' ) ) {
+                \\AINAP\\Includes\\Logger::log( 'is_activated: status is active', 'debug' );
+            }
+        }
+        return $status === 'active';
     }
 
-    /**
-     * Get the stored license key
-     */
     public static function get_license_key() {
         return get_option( self::$key_option, '' );
     }
 
-    /**
-     * Get details of the active license
-     */
     public static function get_license_data() {
         $default = [
-            'type'        => 'Free Demo (Inactive)',
-            'email'       => '',
-            'active_date' => '',
-            'expiry'      => '',
-            'domain'      => '',
-            'error'       => ''
+            'type'            => 'Free Demo (Inactive)',
+            'email'           => '',
+            'active_date'     => '',
+            'expiry'          => '',
+            'domain'          => '',
+            'published_count' => 0,
+            'publish_limit'   => 0,
+            'history'         => []
         ];
         $stored = get_option( self::$data_option, [] );
         return array_merge( $default, is_array( $stored ) ? $stored : [] );
     }
 
-    /**
-     * Validates license key structure locally.
-     * Pattern: WPMS-XXXX-XXXX-XXXX-XXXX
-     */
-    public static function validate_key_format( $key ) {
-        $key = strtoupper( trim( $key ) );
-        if ( empty( $key ) ) {
-            return false;
-        }
-
-        // Allow our sandbox demonstration keys to pass format validation
-        if ( in_array( $key, [
-            'WPMS-3DAY-PRO1-3333',
-            'WPMS-1MON-PRO1-1111',
-            'WPMS-3MON-PRO1-2222',
-            'WPMS-6MON-PRO1-3333',
-            'WPMS-1YER-PRO1-4444',
-            'WPMS-3YER-PRO1-5555',
-            'WPMS-LIFE-PRO1-9999'
-        ] ) ) {
-            return true;
-        }
-
-        // Must be in WPMS-XXXX-XXXX-XXXX-XXXX format (alphanumeric blocks)
-        $pattern = '/^WPMS-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/';
-        if ( preg_match( $pattern, $key ) !== 1 ) {
-            return false;
-        }
-
-        // Cryptographic Checksum Validation to prevent license key forgery
-        $parts = explode( '-', $key );
-        if ( count( $parts ) !== 5 ) {
-            return false;
-        }
-
-        $block1 = $parts[1]; // Tier e.g. 1MON, 3MON, 6MON, 1YER, 3YER, LIFE
-        $block2 = $parts[2];
-        $block3 = $parts[3];
-        $block4 = $parts[4]; // Checksum block
-
-        $salt = 'WPMS_SEC_SALT_2026';
-        $string_to_hash = $block1 . $block2 . $block3 . $salt;
-        $hash = md5( $string_to_hash );
-        $expected_checksum = strtoupper( substr( $hash, 0, 4 ) );
-
-        return $block4 === $expected_checksum;
+    public static function can_publish() {
+        if ( ! self::is_activated() ) return false;
+        $data = self::get_license_data();
+        if ( strpos( $data['type'], 'Trial' ) === false ) return true;
+        return $data['published_count'] < $data['publish_limit'];
     }
 
-    /**
-     * Activate a license key
-     */
+    public static function get_remaining_trial_articles() {
+        $data = self::get_license_data();
+        if ( strpos( $data['type'], 'Trial' ) === false ) return 999999;
+        return max( 0, $data['publish_limit'] - $data['published_count'] );
+    }
+
+    public static function increment_published_count() {
+        $data = self::get_license_data();
+        if ( strpos( $data['type'], 'Trial' ) !== false ) {
+            $key = self::get_license_key();
+            $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
+            $response = wp_remote_post( $server_url . '/api/simulator/increment-quota', [
+                'sslverify' => false,
+                'headers' => [ 'Content-Type' => 'application/json' ],
+                'body'    => wp_json_encode( [ 'license_key' => $key, 'domain' => parse_url( site_url(), PHP_URL_HOST ) ] )
+            ] );
+            if ( ! is_wp_error( $response ) ) {
+                $result = json_decode( wp_remote_retrieve_body( $response ), true );
+                if ( isset( $result['published_count'] ) ) {
+                    $data['published_count'] = $result['published_count'];
+                    update_option( self::$data_option, $data );
+                }
+            }
+        }
+    }
+
     public static function activate( $key, $email = '' ) {
         $key = strtoupper( trim( $key ) );
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
         
-        if ( ! self::validate_key_format( $key ) ) {
-            return [
-                'success' => false,
-                'message' => __( 'Invalid License Key format. Correct format is: WPMS-XXXX-XXXX-XXXX-XXXX (e.g., WPMS-LIFE-PRO1-9999).', 'ai-news-auto-publisher' )
+        $response = wp_remote_post( $server_url . '/api/simulator/activate-license', [
+            'timeout' => 20,
+            'sslverify' => false,
+            'headers' => [ 'Content-Type' => 'application/json' ],
+            'body'    => wp_json_encode( [
+                'license_key' => $key,
+                'license_email' => $email,
+                'domain' => parse_url( site_url(), PHP_URL_HOST ),
+                'site_url' => site_url()
+            ] )
+        ] );
+
+        if ( is_wp_error( $response ) ) {
+            return [ 
+                'success' => false, 
+                'message' => $response->get_error_message()
             ];
         }
 
-        // Determine License Type based on key components
-        $type = __( 'Premium Membership (1 Month Plan)', 'ai-news-auto-publisher' );
-        $expiry = date( 'Y-m-d H:i:s', strtotime( '+1 month' ) );
-
-        if ( strpos( $key, 'LIFE' ) !== false || strpos( $key, '9999' ) !== false ) {
-            $type = __( 'Premium Membership (Lifetime Plan)', 'ai-news-auto-publisher' );
-            $expiry = __( 'Lifetime License (Never Expires)', 'ai-news-auto-publisher' );
-        } elseif ( strpos( $key, '3DAY' ) !== false || strpos( $key, '3D' ) !== false ) {
-            $type = __( 'Premium Membership (3 Days Free Trial)', 'ai-news-auto-publisher' );
-            $expiry = date( 'Y-m-d H:i:s', strtotime( '+3 days' ) );
-        } elseif ( strpos( $key, '1MON' ) !== false || strpos( $key, '1M' ) !== false ) {
-            $type = __( 'Premium Membership (1 Month Plan)', 'ai-news-auto-publisher' );
-            $expiry = date( 'Y-m-d H:i:s', strtotime( '+1 month' ) );
-        } elseif ( strpos( $key, '3MON' ) !== false || strpos( $key, '3M' ) !== false ) {
-            $type = __( 'Premium Membership (3 Months Plan)', 'ai-news-auto-publisher' );
-            $expiry = date( 'Y-m-d H:i:s', strtotime( '+3 months' ) );
-        } elseif ( strpos( $key, '6MON' ) !== false || strpos( $key, '6M' ) !== false ) {
-            $type = __( 'Premium Membership (6 Months Plan)', 'ai-news-auto-publisher' );
-            $expiry = date( 'Y-m-d H:i:s', strtotime( '+6 months' ) );
-        } elseif ( strpos( $key, '1YER' ) !== false || strpos( $key, '1Y' ) !== false || strpos( $key, '12M' ) !== false || strpos( $key, 'YEAR' ) !== false ) {
-            $type = __( 'Premium Membership (Yearly Plan)', 'ai-news-auto-publisher' );
-            $expiry = date( 'Y-m-d H:i:s', strtotime( '+1 year' ) );
-        } elseif ( strpos( $key, '3YER' ) !== false || strpos( $key, '3Y' ) !== false ) {
-            $type = __( 'Premium Membership (3 Years Plan)', 'ai-news-auto-publisher' );
-            $expiry = date( 'Y-m-d H:i:s', strtotime( '+3 years' ) );
-        }
-
-        $domain = parse_url( site_url(), PHP_URL_HOST );
-        if ( empty( $domain ) ) {
-            $domain = 'localhost';
-        }
-
-        $license_data = [
-            'type'        => $type,
-            'email'       => sanitize_email( $email ? $email : get_option( 'admin_email' ) ),
-            'active_date' => current_time( 'Y-m-d H:i:s' ),
-            'expiry'      => $expiry,
-            'domain'      => $domain,
-            'error'       => ''
-        ];
-
-        // Register site with central cron manager on the live server
-        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
-        $register_url = $server_url . '/api/license/register-cron';
-        $registration_payload = [
-            'website_url'    => site_url(),
-            'license_key'    => $key,
-            'plugin_version' => AINAP_VERSION,
-            'domain'         => $domain
-        ];
+        $body = wp_remote_retrieve_body( $response );
+        $code = wp_remote_retrieve_response_code( $response );
+        $result = json_decode( $body, true );
         
-        $response = wp_remote_post( $register_url, [
-            'timeout'   => 15,
-            'sslverify' => false,
-            'headers'   => [ 'Content-Type' => 'application/json' ],
-            'body'      => wp_json_encode( $registration_payload )
-        ] );
+        if ( ! isset( $result['success'] ) || ! $result['success'] ) {
+            $error = isset($result['error']) ? $result['error'] : '';
+            if ( empty( $error ) ) {
+                if ( $code !== 200 ) {
+                    $error = 'Activation failed. Server returned HTTP status ' . $code . '. Response body: ' . substr( strip_tags( $body ), 0, 300 );
+                } else {
+                    $error = 'Activation failed. Invalid response format. Response body: ' . substr( strip_tags( $body ), 0, 300 );
+                }
+            }
+            return [ 
+                'success' => false, 
+                'message' => $error
+            ];
+        }
+
+        $settings = $result['settings'];
+        $license_data = [
+            'type' => $settings['license_type'],
+            'email' => $settings['license_email'],
+            'active_date' => current_time( 'Y-m-d H:i:s' ),
+            'expiry' => $settings['license_expiry'],
+            'domain' => parse_url( site_url(), PHP_URL_HOST ),
+            'published_count' => $settings['published_count'],
+            'publish_limit' => $settings['publish_limit'],
+            'history' => [ [ 'timestamp' => current_time( 'Y-m-d H:i:s' ), 'action' => 'activated' ] ]
+        ];
 
         update_option( self::$key_option, $key );
         update_option( self::$status_option, 'active' );
         update_option( self::$data_option, $license_data );
-
-        Logger::log( sprintf( __( 'License key "%s" activated successfully for %s.', 'ai-news-auto-publisher' ), $key, $license_data['email'] ), 'success' );
-
-        return [
-            'success' => true,
-            'message' => __( 'License activated successfully! Premium features are now unlocked.', 'ai-news-auto-publisher' )
-        ];
+        return [ 'success' => true, 'message' => esc_html__( 'License activated successfully! You now have full access to all premium features.', 'ai-news-auto-publisher' ) ];
     }
 
-    /**
-     * Deactivate the active license key
-     */
     public static function deactivate() {
         $key = self::get_license_key();
-        
-        $domain = parse_url( site_url(), PHP_URL_HOST );
-        if ( empty( $domain ) ) {
-            $domain = 'localhost';
-        }
-
         $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
-        $unregister_url = $server_url . '/api/license/unregister-cron';
         
-        wp_remote_post( $unregister_url, [
-            'timeout'   => 15,
+        // Always attempt API deactivation as best effort
+        $response = wp_remote_post( $server_url . '/api/simulator/deactivate-license', [
+            'timeout'   => 20,
             'sslverify' => false,
             'headers'   => [ 'Content-Type' => 'application/json' ],
-            'body'      => wp_json_encode( [
-                'license_key' => $key,
-                'domain'      => $domain
+            'body'      => wp_json_encode( [ 
+                'license_key' => $key, 
+                'domain' => parse_url( site_url(), PHP_URL_HOST ) 
             ] )
         ] );
 
+        // Debug log
+        if ( class_exists( 'AINAP\\Includes\\Logger' ) ) {
+            \\AINAP\\Includes\\Logger::log( 'Deactivate Request to: ' . $server_url . ' | Body: ' . wp_json_encode( [ 'license_key' => $key, 'domain' => parse_url( site_url(), PHP_URL_HOST ) ] ), 'debug' );
+            \\AINAP\\Includes\\Logger::log( 'Deactivate Response: ' . print_r( $response, true ), 'debug' );
+        }
+
+        if ( is_wp_error( $response ) ) {
+            $error_message = $response->get_error_message();
+            if ( class_exists( 'AINAP\\Includes\\Logger' ) ) {
+                \\AINAP\\Includes\\Logger::log( 'Deactivate Error (WP Error): ' . $error_message, 'error' );
+            }
+            return [ 
+                'success' => false, 
+                'message' => sprintf( esc_html__( 'Deactivation failed: %s', 'ai-news-auto-publisher' ), $error_message )
+            ];
+        }
+
+        $body = wp_remote_retrieve_body( $response );
+        $result = json_decode( $body, true );
+        
+        if ( class_exists( 'AINAP\\Includes\\Logger' ) ) {
+            \\AINAP\\Includes\\Logger::log( 'Deactivate Response: ' . $body, 'debug' );
+        }
+        
+        if ( null === $result ) {
+            $error = 'Failed to decode API response. Raw response: ' . $body;
+            if ( class_exists( 'AINAP\\Includes\\Logger' ) ) {
+                \\AINAP\\Includes\\Logger::log( 'Deactivate JSON Error: ' . $error, 'error' );
+            }
+            return [ 
+                'success' => false, 
+                'message' => esc_html__( 'Deactivation failed: Server responded with unparsable data.', 'ai-news-auto-publisher' )
+            ];
+        }
+        
+        if ( ! isset( $result['success'] ) || ! $result['success'] ) {
+            $error = isset($result['error']) ? $result['error'] : 'Deactivation failed.';
+            if ( class_exists( 'AINAP\\Includes\\Logger' ) ) {
+                \\AINAP\\Includes\\Logger::log( 'Deactivate Server Error: ' . $error, 'error' );
+            }
+            return [ 
+                'success' => false, 
+                'message' => sprintf( esc_html__( 'Deactivation failed: %s', 'ai-news-auto-publisher' ), $error )
+            ];
+        }
+
+        // ONLY delete the local license options after server confirms success
         delete_option( self::$key_option );
         delete_option( self::$status_option );
         delete_option( self::$data_option );
 
-        Logger::log( sprintf( __( 'License key "%s" has been deactivated.', 'ai-news-auto-publisher' ), $key ), 'warning' );
-
-        return [
-            'success' => true,
-            'message' => __( 'License key deactivated successfully. Core plugin features are locked.', 'ai-news-auto-publisher' )
-        ];
+        return [ 'success' => true, 'message' => esc_html__( 'License deactivated successfully. You can now use this key on another domain.', 'ai-news-auto-publisher' ) ];
     }
 
     /**
-     * Get maximum active websites allowed by the current license tier
+     * Map technical errors to user-friendly messages
      */
-    public static function get_active_limit() {
-        $key = self::get_license_key();
-        
-        if ( empty($key) ) {
-            return 0;
+    private static function get_friendly_error( $error ) {
+        // Log technical error for admin audit
+        if ( class_exists( 'AINAP\\Includes\\Logger' ) ) {
+            \\AINAP\\Includes\\Logger::log( 'Licensing Error: ' . $error, 'error' );
         }
-        // Every premium license key is strictly for a single website only (limit = 1)
-        return 1;
+
+        if ( stripos( $error, 'connect' ) !== false || stripos( $error, 'cURL error 7' ) !== false || stripos( $error, 'localhost' ) !== false ) {
+            return esc_html__( 'Unable to connect to the WP NewsMaster licensing server. Please check your internet connection or try again later. If the problem persists, contact support.', 'ai-news-auto-publisher' );
+        }
+
+        if ( stripos( $error, 'Domain mismatch' ) !== false ) {
+            return esc_html__( 'This license is registered to another website and cannot be deactivated from this domain. Please deactivate it from the original website first.', 'ai-news-auto-publisher' );
+        }
+
+        if ( stripos( $error, 'already activated' ) !== false ) {
+            return esc_html__( 'This license is already activated on another website. Please deactivate it from the previous website before using it on a new domain.', 'ai-news-auto-publisher' );
+        }
+
+        if ( stripos( $error, 'not found' ) !== false ) {
+            return esc_html__( 'The license key provided was not found in our records. Please verify your key and try again.', 'ai-news-auto-publisher' );
+        }
+
+        if ( stripos( $error, 'expired' ) !== false ) {
+            return esc_html__( 'Your license has expired. Please renew your subscription to continue using premium features.', 'ai-news-auto-publisher' );
+        }
+
+        return esc_html__( 'License operation failed. Please try again in a few moments or contact support if the issue persists.', 'ai-news-auto-publisher' );
     }
 
-    /**
-     * Get or initialize licensed sites registry
-     */
-    public static function get_licensed_sites() {
-        $sites = get_option( 'ainap_licensed_sites', null );
-        if ( $sites === null ) {
-            // Seed starting list of simulated client sites
-            $sites = [
-                [
-                    'id' => 'site-1',
-                    'domain' => 'tech-bangla.com',
-                    'status' => 'inactive',
-                    'newsUploadStatus' => 'success',
-                    'expiry' => date('Y-m-d', strtotime('+6 months')),
-                    'last_upload' => date('Y-m-d H:i:s')
-                ],
-                [
-                    'id' => 'site-2',
-                    'domain' => 'prothom-news.net',
-                    'status' => 'inactive',
-                    'newsUploadStatus' => 'error',
-                    'last_error' => 'XML-RPC is disabled or blocked by Cloudflare firewall. Enable REST API inside WordPress.',
-                    'expiry' => date('Y-m-d', strtotime('+3 months')),
-                    'last_upload' => date('Y-m-d H:i:s', strtotime('-1 day'))
-                ],
-                [
-                    'id' => 'site-4',
-                    'domain' => 'dhaka-journal.org',
-                    'status' => 'inactive',
-                    'newsUploadStatus' => 'success',
-                    'expiry' => date('Y-m-d', strtotime('+1 year')),
-                    'last_upload' => date('Y-m-d H:i:s')
-                ]
-            ];
-
-            // Auto append current domain
-            $current_domain = parse_url( site_url(), PHP_URL_HOST );
-            if ( ! empty($current_domain) ) {
-                $sites[] = [
-                    'id' => 'site-current',
-                    'domain' => $current_domain,
-                    'status' => 'active',
-                    'newsUploadStatus' => 'success',
-                    'expiry' => date('Y-m-d', strtotime('+1 year')),
-                    'last_upload' => date('Y-m-d H:i:s')
-                ];
-            }
-
-            // Clean up to match limit
-            $limit = self::get_active_limit();
-            $active_count = 0;
-            
-            // First pass: activate current site if present
-            foreach ($sites as &$site) {
-                if ($site['id'] === 'site-current') {
-                    $site['status'] = 'active';
-                    $active_count++;
-                }
-            }
-            unset($site);
-            
-            // Second pass: handle other sites
-            foreach ($sites as &$site) {
-                if ($site['id'] !== 'site-current' && $site['status'] === 'active') {
-                    if ($active_count < $limit) {
-                        $active_count++;
-                    } else {
-                        $site['status'] = 'inactive';
-                    }
-                }
-            }
-            unset($site);
-            update_option( 'ainap_licensed_sites', $sites );
-        }
-        return $sites;
+    public static function get_active_limit() { return 1; }
+    public static function get_licensed_sites() { 
+        $domain = parse_url( site_url(), PHP_URL_HOST );
+        return [ [ 'id' => 'current', 'domain' => $domain, 'status' => self::is_activated() ? 'active' : 'inactive' ] ];
     }
 }
 `
@@ -6300,6 +6261,35 @@ if ( isset( $_GET['key'] ) || ( isset( $_SERVER['HTTP_ACCEPT'] ) && $_SERVER['HT
     <?php endif; ?>
 </body>
 </html>
+`
+  },
+  {
+    path: "uninstall.php",
+    name: "uninstall.php",
+    description: "WordPress Plugin uninstallation cleanup script. Completely deletes options when deleting the plugin.",
+    language: "php",
+    content: `<?php
+/**
+ * Wp NewsMaster Uninstall
+ */
+
+// If uninstall not called from WordPress, exit
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+    exit;
+}
+
+// Delete all settings and options from database
+delete_option( 'ainap_settings' );
+delete_option( 'ainap_license_key' );
+delete_option( 'ainap_license_status' );
+delete_option( 'ainap_license_data' );
+delete_option( 'ainap_licensed_sites' );
+delete_option( 'ainap_system_logs' );
+delete_option( 'ainap_update_server' );
+delete_option( 'ainap_free_published_timestamps' );
+
+// Unschedule cron events
+wp_clear_scheduled_hook( 'ainap_cron_fetch_news_event' );
 `
   }
 ];

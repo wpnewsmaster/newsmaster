@@ -18,10 +18,12 @@ import { CustomerDashboardPortal } from "./components/CustomerDashboardPortal";
 import { AuthService, CustomerUser } from "./lib/auth-service";
 import { auth, db, getMissingFirebaseEnvVars } from "./lib/firebase";
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
+import { SimulatorService } from "./lib/simulator-service";
 import { doc, setDoc } from "firebase/firestore";
 import { wordpressPluginFiles } from "./plugin-files";
 import JSZip from "jszip";
 import { getApiUrl, safeJson } from "./lib/api-helper";
+import { generateOfficialLicenseKey } from "./lib/license-generator";
 import { 
   Languages, FileCode, Sliders, Database, Download, Sparkles, 
   CheckCircle, ShieldAlert, KeyRound, ArrowUpRight, HelpCircle,
@@ -70,6 +72,8 @@ interface SimulatedSettings {
   latest_version?: string;
   changelog?: string;
   openai_key?: string;
+  published_count?: number;
+  publish_limit?: number;
 }
 
 interface SimulatedPost {
@@ -421,6 +425,8 @@ export default function App() {
         license_type: "3-Day Trial License",
         license_email: "",
         license_expiry: "",
+        published_count: 0,
+        publish_limit: 30,
         plugin_version: "1.0.4",
         update_available: true,
         latest_version: "1.0.5",
@@ -742,7 +748,28 @@ export default function App() {
 
   const handleProcessArticle = async (item: FeedItem): Promise<boolean> => {
     setIsProcessing(true);
-    if (isClientOnlyMode) {
+    if (isClientOnlyMode && settings) {
+      // Trial Limit and Expiry Check
+      const isTrial = settings.license_key?.startsWith("WPMS-3DAY");
+      const publishedCount = settings.published_count || 0;
+      const publishLimit = settings.publish_limit || 0;
+
+      // Check Expiry
+      if (isTrial && settings.license_expiry) {
+        const expiryDate = new Date(settings.license_expiry);
+        if (new Date() > expiryDate) {
+          addSimulatedLogClient("Trial Expired: Your 3-Day Trial has expired. Please upgrade to a Premium plan to continue publishing.", "error");
+          setIsProcessing(false);
+          return false;
+        }
+      }
+
+      if (isTrial && publishedCount >= publishLimit) {
+        addSimulatedLogClient("Trial Limit Reached: Your 3-Day Trial has reached the maximum publishing limit (30 articles). Please upgrade your license to continue publishing.", "error");
+        setIsProcessing(false);
+        return false;
+      }
+
       addSimulatedLogClient(`Processing article: "${item.title}"...`, "info");
       
       const targetLanguages = [];
@@ -849,6 +876,19 @@ export default function App() {
         addSimulatedLogClient("API Ping sent to Bing & Yandex IndexNow API gateways.", "success");
       }
 
+      if (successCount > 0) {
+        // Increment via Central Authoritative Service (Firebase simulator)
+        // This ensures the counter survives local resets and is globally unique
+        const newCount = await SimulatorService.incrementLicenseUsage(settings.license_key);
+        
+        const updatedSettings: SimulatedSettings = {
+          ...settings,
+          published_count: typeof newCount === 'number' ? newCount : (settings.published_count || 0) + 1
+        };
+        setSettings(updatedSettings);
+        localStorage.setItem("simulationSettings", JSON.stringify(updatedSettings));
+      }
+
       setIsProcessing(false);
       return successCount > 0;
     }
@@ -949,7 +989,7 @@ export default function App() {
         isGuest: true
       };
       setCustomerUser(mockUser);
-      await handleActivateLicense("WPMS-3DAY-PRO1-3333", "guest-test@newsauto.com");
+      await handleActivateLicense(generateOfficialLicenseKey("3DAY"), "guest-test@newsauto.com");
     }
   };
 
@@ -963,18 +1003,17 @@ export default function App() {
     if (generatedLicense) {
       setLicensePresetKey(generatedLicense);
     } else if (planPreset) {
-      let key = "";
-      if (planPreset === "3day") key = "WPMS-3DAY-PRO1-3333";
-      else if (planPreset === "1mon") key = "WPMS-1MON-PRO1-1111";
-      else if (planPreset === "3mon") key = "WPMS-3MON-PRO1-2222";
-      else if (planPreset === "6mon") key = "WPMS-6MON-PRO1-3333";
-      else if (planPreset === "1yer") key = "WPMS-1YER-PRO1-4444";
-      else if (planPreset === "3yer") key = "WPMS-3YER-PRO1-5555";
-      else if (planPreset === "lifetime") key = "WPMS-LIFE-PRO1-9999";
+      let prefix = "LIFE";
+      if (planPreset === "3day") prefix = "3DAY";
+      else if (planPreset === "1mon") prefix = "1MON";
+      else if (planPreset === "3mon") prefix = "3MON";
+      else if (planPreset === "6mon") prefix = "6MON";
+      else if (planPreset === "1yer") prefix = "1YER";
+      else if (planPreset === "3yer") prefix = "3YER";
+      else if (planPreset === "lifetime") prefix = "LIFE";
       
-      if (key) {
-        setLicensePresetKey(key);
-      }
+      const key = generateOfficialLicenseKey(prefix);
+      setLicensePresetKey(key);
     }
     setActivePage("workspace");
     setActiveTab("simulator");
@@ -982,7 +1021,7 @@ export default function App() {
 
   const handleActivateLicense = async (licenseKey: string, licenseEmail: string): Promise<{ success: boolean; error?: string }> => {
     if (isClientOnlyMode && settings) {
-      const isTrial = licenseKey?.toUpperCase() === "WPMS-3DAY-PRO1-3333";
+      const isTrial = licenseKey?.toUpperCase().startsWith("WPMS-3DAY");
       const type = isTrial ? "3 Days Premium Trial" : "Lifetime Elite Agency (Premium Membership)";
       const expiry = isTrial ? "3 Days Remaining" : "Lifetime License (Never Expires)";
       const updated: SimulatedSettings = {
@@ -992,6 +1031,8 @@ export default function App() {
         license_type: type,
         license_email: licenseEmail,
         license_expiry: expiry,
+        publish_limit: isTrial ? 30 : 999999,
+        published_count: settings.published_count || 0
       };
       setSettings(updated);
       localStorage.setItem("simulationSettings", JSON.stringify(updated));
@@ -1000,10 +1041,16 @@ export default function App() {
     }
 
     try {
+      const currentDomain = window.location.hostname;
       const response = await workspaceFetch("/api/simulator/activate-license", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ license_key: licenseKey, license_email: licenseEmail }),
+        body: JSON.stringify({ 
+          license_key: licenseKey, 
+          license_email: licenseEmail,
+          domain: currentDomain,
+          site_url: window.location.origin
+        }),
       });
       const data = await safeJson(response);
       if (data.success) {
@@ -1036,13 +1083,22 @@ export default function App() {
     }
 
     try {
+      const currentDomain = window.location.hostname;
       const response = await workspaceFetch("/api/simulator/deactivate-license", {
-        method: "POST"
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          license_key: settings?.license_key,
+          domain: currentDomain
+        })
       });
       const data = await safeJson(response);
-      setSettings(data.settings);
-      await loadSimulatorStatus();
-      return true;
+      if (data && data.success) {
+        await loadSimulatorStatus();
+        return true;
+      } else {
+        console.error("Server deactivation failed:", data ? data.error : "No response");
+      }
     } catch (err) {
       console.error("Failed to deactivate license:", err);
     }
@@ -1144,31 +1200,6 @@ export default function App() {
             fileContent = fileContent.replace(
               "'cron_token'       => wp_generate_password( 24, false ),",
               `'cron_token'       => wp_generate_password( 24, false ),\n            'avoid_categories' => ${avoidedCatsPhp},`
-            );
-          }
-
-          if (settings?.license_status === "active" && settings?.license_key) {
-            const licenseKey = settings.license_key;
-            const licenseType = settings.license_type || "Premium Membership (Lifetime Plan)";
-            const licenseEmail = settings.license_email || "member@example.com";
-            const licenseExpiry = settings.license_expiry || "Lifetime License (Never Expires)";
-
-            const licenseActivationPhp = `
-    // Pre-activate license dynamically from Simulator Workspace Settings
-    update_option( 'ainap_license_key', '${licenseKey}' );
-    update_option( 'ainap_license_status', 'active' );
-    update_option( 'ainap_license_data', [
-        'type'        => '${licenseType.replace(/'/g, "\\'")}',
-        'email'       => '${licenseEmail.replace(/'/g, "\\'")}',
-        'active_date' => current_time( 'Y-m-d H:i:s' ),
-        'expiry'      => '${licenseExpiry.replace(/'/g, "\\'")}',
-        'domain'      => parse_url( site_url(), PHP_URL_HOST ) ?: 'localhost',
-        'error'       => ''
-    ] );
-`;
-            fileContent = fileContent.replace(
-              "// Write an activation log directly to the options table safely",
-              `${licenseActivationPhp}\n    // Write an activation log directly to the options table safely`
             );
           }
         }

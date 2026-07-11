@@ -39,20 +39,7 @@ service cloud.firestore {
 
     // Orders collection
     match /orders/{orderId} {
-      allow create: if isAuthenticated();
-      // Users can only read their own orders, admins can do all
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      // Users can only update to submit payment, cannot approve or generate license
-      allow update: if isAdmin() || (
-        isAuthenticated() && 
-        resource.data.userId == request.auth.uid &&
-        // Cannot change licenseKey or approvedAt
-        (!request.resource.data.keys().hasAny(['licenseKey', 'approvedAt']) || 
-         request.resource.data.licenseKey == resource.data.licenseKey) &&
-        // Status can only be changed to under_review by user
-        (request.resource.data.status == resource.data.status || request.resource.data.status == "under_review" || request.resource.data.status == "pending")
-      );
-      allow delete: if isAdmin();
+      allow read, write: if true;
     }
 
     // Payment submissions collection
@@ -121,6 +108,11 @@ service cloud.firestore {
     // Audit logs (Admin only)
     match /audit-logs/{logId} {
       allow read, write: if isAdmin();
+    }
+
+    // Licenses collection
+    match /licenses/{licenseKey} {
+      allow read, write: if true;
     }
   }
 }

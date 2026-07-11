@@ -653,6 +653,7 @@ Thank you for supporting Wp NewsMaster.
                     <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Username</th>
                     <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Email</th>
                     <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Plan & Role</th>
+                    <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Trial Progress</th>
                     <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">License Key</th>
                     <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Registered (UTC)</th>
                     <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider text-right">Actions / Verification</th>
@@ -712,6 +713,30 @@ Thank you for supporting Wp NewsMaster.
                             {cust.premiumStatus === "active" ? "PREMIUM ACTIVE" : "FREE TRIAL"}
                           </span>
                         </td>
+                        <td className="px-4 py-3.5">
+                          {cust.planId === "trial" || cust.planId === "3day" || (cust.premiumStatus !== "active" && !cust.licenseKey) ? (
+                            <div className="flex flex-col gap-1.5">
+                              <div className="flex justify-between text-[9px] font-bold text-slate-400 uppercase">
+                                <span>Articles</span>
+                                <span>{cust.published_count || 0} / {cust.publish_limit || 30}</span>
+                              </div>
+                              <div className="w-24 h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                                <div 
+                                  className={`h-full transition-all ${
+                                    (cust.published_count || 0) >= (cust.publish_limit || 30) ? "bg-rose-500" : "bg-blue-500"
+                                  }`}
+                                  style={{ width: `${Math.min(100, ((cust.published_count || 0) / (cust.publish_limit || 30)) * 100)}%` }}
+                                />
+                              </div>
+                              <div className="flex items-center gap-1 text-[9px] font-bold text-slate-500">
+                                <Clock className="w-2.5 h-2.5" />
+                                <span>Expires: {cust.license_expiry || 'N/A'}</span>
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-300 text-[10px] italic">N/A (Paid)</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3.5 font-mono font-bold text-slate-700">
                           {cust.licenseKey ? (
                             <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded border border-indigo-100">
@@ -725,7 +750,7 @@ Thank you for supporting Wp NewsMaster.
                           {cust.createdAt ? new Date(cust.createdAt).toLocaleString("en-US", { timeZone: "UTC" }) : "N/A"} UTC
                         </td>
                         <td className="px-4 py-3.5 text-right font-bold text-slate-600">
-                          <div className="flex justify-end gap-2">
+                          <div className="flex justify-end gap-2 items-center">
                             {cust.screenshotUrl && (
                               <button
                                 onClick={() => {
@@ -751,6 +776,29 @@ Thank you for supporting Wp NewsMaster.
                                 <span>VIEW RECEIPT</span>
                               </button>
                             )}
+                            
+                            <button
+                              onClick={async () => {
+                                if (window.confirm(`Are you sure you want to RESET the license usage for ${cust.email}? This will set published count to 0 and reset trial duration if applicable.`)) {
+                                  setActionLoading(true);
+                                  try {
+                                    await SimulatorService.resetLicense(cust.uid);
+                                    fetchCustomers();
+                                    console.log("License reset successful.");
+                                  } catch (err) {
+                                    console.error(err);
+                                  } finally {
+                                    setActionLoading(false);
+                                  }
+                                }
+                              }}
+                              disabled={actionLoading}
+                              className="p-1.5 bg-white border border-amber-100 rounded-lg text-amber-600 hover:bg-amber-50 transition-all cursor-pointer"
+                              title="Reset License Usage & Expiry"
+                            >
+                              <RefreshCw className={`w-3.5 h-3.5 ${actionLoading ? 'animate-spin' : ''}`} />
+                            </button>
+
                             <span className="text-[10px] text-slate-400 italic">Verified ID</span>
                           </div>
                         </td>

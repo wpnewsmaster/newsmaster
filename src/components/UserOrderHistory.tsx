@@ -159,8 +159,13 @@ export const UserOrderHistory: React.FC<UserOrderHistoryProps> = ({ userId }) =>
       }
 
       // Populate file structures
+      const simulatorUrl = window.location.origin;
       wordpressPluginFiles.forEach((file) => {
         let finalContent = file.content;
+
+        // Replace simulator URL placeholder
+        finalContent = finalContent.replace(/%%SIMULATOR_URL%%/g, simulatorUrl);
+
         // Check for license variables or version variables to insert
         if (file.path === "wp-newsmaster.php") {
           finalContent = file.content

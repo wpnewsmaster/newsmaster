@@ -7,7 +7,7 @@ import React, { useState, useEffect } from "react";
 import { 
   Play, RefreshCw, Terminal, Plus, Trash2, ArrowRight, Sparkles, 
   Settings, HelpCircle, CheckCircle2, AlertTriangle, ShieldAlert,
-  KeyRound, ArrowUpRight, Facebook, MessageCircle, Mail,
+  KeyRound, ArrowUpRight, Facebook, MessageCircle, Mail, Zap,
   Globe, Activity, Check, X, XCircle, AlertCircle, Calendar, Wifi, WifiOff,
   Lock, Database, Coins, ChevronUp, ChevronDown, Sliders, Power, Edit2, Clock, FileText, User, LogOut, Loader2, ShieldCheck, CreditCard, Users
 } from "lucide-react";
@@ -16,6 +16,7 @@ import { SeedService } from "../lib/seed-service";
 import jeehadAvatar from "../assets/images/jeehad_avatar_1782592292327.jpg";
 import { getApiUrl, safeJson, getAdminHeaders } from "../lib/api-helper";
 import { SimulatorService } from "../lib/simulator-service";
+import { generateOfficialLicenseKey } from "../lib/license-generator";
 import { SystemHealthDashboard } from "./SystemHealthDashboard";
 import { AdminOrderManager } from "./AdminOrderManager";
 import { AdminPaymentSettings } from "./AdminPaymentSettings";
@@ -171,6 +172,8 @@ interface SimulatedSettings {
   latest_version?: string;
   changelog?: string;
   openai_key?: string;
+  published_count?: number;
+  publish_limit?: number;
 }
 
 interface FeedItem {
@@ -581,37 +584,37 @@ export function DashboardConsole({
     const presets: Record<string, any> = {
       "3days": { 
         id: "3day", name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "3 days", 
-        prefix: "3DAY", pattern: "WPMS-3DAY-XXXX", key: "WPMS-3DAY-PRO1-3333", badge: "Trial", color: "slate",
+        prefix: "3DAY", badge: "Trial", color: "slate",
         durationDays: 3, downloadLimit: 5, aiQuota: 50
       },
       "1month": { 
         id: "1mon", name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 30, duration: "1 month", 
-        prefix: "1MON", pattern: "WPMS-1MON-XXXX", key: "WPMS-1MON-PRO1-1111", badge: "Starter", color: "blue",
+        prefix: "1MON", badge: "Starter", color: "blue",
         durationDays: 30, downloadLimit: 100, aiQuota: 500
       },
       "3months": { 
         id: "3mon", name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, duration: "3 months", 
-        prefix: "3MON", pattern: "WPMS-3MON-XXXX", key: "WPMS-3MON-PRO1-2222", badge: "Popular", color: "blue",
+        prefix: "3MON", badge: "Popular", color: "blue",
         durationDays: 90, downloadLimit: 350, aiQuota: 2000
       },
       "6months": { 
         id: "6mon", name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, duration: "6 months", 
-        prefix: "6MON", pattern: "WPMS-6MON-XXXX", key: "WPMS-6MON-PRO1-3333", badge: "Best Value", color: "rose",
+        prefix: "6MON", badge: "Best Value", color: "rose",
         durationDays: 180, downloadLimit: 800, aiQuota: 5000
       },
       "1year": { 
         id: "1yer", name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, duration: "1 year", 
-        prefix: "1YEAR", pattern: "WPMS-1YEAR-XXXX", key: "WPMS-1YER-PRO1-4444", badge: "Yearly Save", color: "amber",
+        prefix: "1YEAR", badge: "Yearly Save", color: "amber",
         durationDays: 365, downloadLimit: 2000, aiQuota: 12000
       },
       "3years": { 
         id: "3yer", name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, duration: "3 years", 
-        prefix: "3YEAR", pattern: "WPMS-3YEAR-XXXX", key: "WPMS-3YER-PRO1-5555", badge: "Super Save", color: "emerald",
+        prefix: "3YEAR", badge: "Super Save", color: "emerald",
         durationDays: 1095, downloadLimit: 6000, aiQuota: 40000
       },
       "lifetime": { 
         id: "lifetime", name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, duration: "lifetime", 
-        prefix: "LIFE", pattern: "WPMS-LIFE-XXXX", key: "WPMS-LIFE-PRO1-9999", badge: "Agency", color: "purple",
+        prefix: "LIFE", badge: "Agency", color: "purple",
         durationDays: 9999, downloadLimit: 99999, aiQuota: 999999
       }
     };
@@ -1022,14 +1025,7 @@ export function DashboardConsole({
     else if (tier === "1yer") prefix = "1YER";
     else if (tier === "3yer") prefix = "3YER";
     
-    const randPart1 = (Math.random().toString(36).substring(2, 6) + "ABCD").substring(0, 4)?.toUpperCase();
-    const randPart2 = (Math.random().toString(36).substring(2, 6) + "EFGH").substring(0, 4)?.toUpperCase();
-    
-    const salt = "WPMS_SEC_SALT_2026";
-    const stringToHash = prefix + randPart1 + randPart2 + salt;
-    const checksum = md5(stringToHash).substring(0, 4)?.toUpperCase();
-    
-    const key = `WPMS-${prefix}-${randPart1}-${randPart2}-${checksum}`;
+    const key = generateOfficialLicenseKey(prefix);
     setActivationKey(key);
     setActivationEmail("test-client@newsauto.com");
     setActivationError("");
@@ -1515,6 +1511,127 @@ export function DashboardConsole({
                       </span>
                     </div>
                   </div>
+
+                  {/* PREMIUM TRIAL STATUS CARD (FEATURE 3) */}
+                  {settings.license_type?.includes("Trial") && (
+                    <div className="mt-6 bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                      <div className="bg-slate-50 px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <div className="bg-amber-100 p-1.5 rounded-lg">
+                            <Sparkles className="w-4 h-4 text-amber-600" />
+                          </div>
+                          <span className="text-sm font-bold text-slate-800 tracking-tight">Trial Status</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-full text-[10px] font-bold border border-emerald-100">
+                          <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
+                          Active Trial
+                        </div>
+                      </div>
+                      
+                      <div className="p-5">
+                        <div className="grid grid-cols-2 gap-6">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-slate-500">
+                              <Calendar className="w-3.5 h-3.5" />
+                              <span className="text-[10px] uppercase font-bold tracking-widest">Days Remaining</span>
+                            </div>
+                            <span className="text-xl font-black text-slate-900 block">
+                              {(() => {
+                                if (!settings.license_expiry) return "N/A";
+                                const diff = new Date(settings.license_expiry).getTime() - Date.now();
+                                const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+                                return days > 0 ? `${days} Days Left` : "Expired";
+                              })()}
+                            </span>
+                          </div>
+                          
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-slate-500">
+                              <FileText className="w-3.5 h-3.5" />
+                              <span className="text-[10px] uppercase font-bold tracking-widest">Articles Published</span>
+                            </div>
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-xl font-black text-slate-900">{settings.published_count || 0}</span>
+                              <span className="text-xs font-bold text-slate-400">/ {settings.publish_limit || 30}</span>
+                            </div>
+                          </div>
+                          
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-slate-500">
+                              <Zap className="w-3.5 h-3.5" />
+                              <span className="text-[10px] uppercase font-bold tracking-widest">Remaining</span>
+                            </div>
+                            <span className="text-lg font-bold text-blue-600 block">
+                              {Math.max(0, (settings.publish_limit || 30) - (settings.published_count || 0))} Articles
+                            </span>
+                          </div>
+                          
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 text-slate-500">
+                              <Clock className="w-3.5 h-3.5" />
+                              <span className="text-[10px] uppercase font-bold tracking-widest">Trial Expiry</span>
+                            </div>
+                            <span className="text-xs font-bold text-slate-600 block">
+                              {settings.license_expiry ? new Date(settings.license_expiry).toLocaleDateString("en-US", { day: 'numeric', month: 'short', year: 'numeric' }) : "N/A"}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* PROGRESS BAR */}
+                        <div className="mt-6 space-y-2">
+                          <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            <span>Usage Progress</span>
+                            <span>{Math.round(((settings.published_count || 0) / (settings.publish_limit || 30)) * 100)}%</span>
+                          </div>
+                          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                            <div 
+                              className={`h-full transition-all duration-1000 ease-out rounded-full ${
+                                ((settings.published_count || 0) / (settings.publish_limit || 30)) > 0.8 ? 'bg-amber-500' : 'bg-blue-600'
+                              }`}
+                              style={{ width: `${Math.min(100, ((settings.published_count || 0) / (settings.publish_limit || 30)) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Upgrade CTA (FEATURE 3) */}
+                      <div className="bg-blue-600 p-5 group cursor-pointer relative overflow-hidden"
+                        onClick={() => {
+                          if (onNavigatePage) onNavigatePage("home");
+                          setTimeout(() => {
+                            const el = document.getElementById("pricing-plans-section");
+                            if (el) el.scrollIntoView({ behavior: "smooth" });
+                          }, 300);
+                        }}
+                      >
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl group-hover:bg-white/20 transition-all" />
+                        <div className="relative flex items-center justify-between">
+                          <div className="space-y-0.5">
+                            <span className="text-white font-black text-sm block">Upgrade to Premium</span>
+                            <span className="text-blue-100 text-[10px] font-medium block">Unlock unlimited publishing & priority AI</span>
+                          </div>
+                          <div className="bg-white/20 p-2 rounded-xl group-hover:bg-white/30 transition-all">
+                            <ArrowRight className="w-4 h-4 text-white" />
+                          </div>
+                        </div>
+                        <div className="mt-4 pt-4 border-t border-white/10 grid grid-cols-2 gap-2">
+                          {[
+                            "Unlimited Publishing",
+                            "Priority AI Models",
+                            "Advanced Translation",
+                            "24/7 Support"
+                          ].map((f) => (
+                            <div key={f} className="flex items-center gap-1.5">
+                              <div className="bg-white/20 rounded-full p-0.5">
+                                <Check className="w-2.5 h-2.5 text-white" />
+                              </div>
+                              <span className="text-[9px] text-blue-50 font-bold">{f}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="border-t border-slate-100 pt-3 flex justify-between items-center">
                     <span className="text-[10px] text-slate-400">

@@ -12,7 +12,7 @@ interface WorkspaceLoginProps {
 
 export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
   const [username, setUsername] = useState("guest");
-  const [password, setPassword] = useState("admin123");
+  const [password, setPassword] = useState("guest123");
   const [error, setError] = useState("");
   const [isSuccess, setIsSuccess] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -24,7 +24,7 @@ export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
 
     try {
       // Mock Bypass for Guest Demo account as requested by user
-      if (username === "guest" && password === "admin123") {
+      if (username === "guest" && password === "guest123") {
         setIsSuccess(true);
         setTimeout(() => {
           onUnlock("guest", "mock-guest-token-12345");
@@ -32,11 +32,15 @@ export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
         return;
       }
 
-      const loginEmail = username === "guest" ? "guest@demo.com" : (username.includes("@") ? username : `${username}@wpnewsmaster.com`);
+            let loginEmail = username;
+      if (username === "guest") loginEmail = "guest@demo.com";
+      else if (username === "jeehad") loginEmail = "jeehadjeehan@gmail.com";
+      else if (!username.includes("@")) loginEmail = `${username}@wpnewsmaster.com`;
       const userCredential = await signInWithEmailAndPassword(auth, loginEmail, password);
       
       const token = await userCredential.user.getIdToken();
-      const role = (username === "admin" || loginEmail === "jeehadwp@gmail.com") ? "admin" : "guest";
+      const adminEmails = ["jeehadjeehan@gmail.com", "jeehadwp@gmail.com", "admin@wpnewsmaster.com"];
+      const role = (username === "jeehad" || adminEmails.includes(loginEmail)) ? "admin" : "guest";
 
       setIsSuccess(true);
       setTimeout(() => {
@@ -162,7 +166,7 @@ export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
 
           <div className="pt-4 border-t border-slate-100">
             <p className="text-[10px] text-slate-400 text-center font-medium leading-relaxed">
-              <span className="font-bold text-slate-500 uppercase">Pro Tip:</span> Use guest credentials <span className="font-mono text-blue-600 font-bold bg-blue-50 px-1 rounded select-all">guest</span> / <span className="font-mono text-blue-600 font-bold bg-blue-50 px-1 rounded select-all">admin123</span> to bypass authentication and access the Admin Dashboard immediately.
+              <span className="font-bold text-slate-500 uppercase">Pro Tip:</span> Use guest credentials <span className="font-mono text-blue-600 font-bold bg-blue-50 px-1 rounded select-all">guest</span> / <span className="font-mono text-blue-600 font-bold bg-blue-50 px-1 rounded select-all">guest123</span> to bypass authentication and access the Admin Dashboard immediately.
             </p>
           </div>
         </form>
@@ -170,8 +174,8 @@ export function WorkspaceLogin({ language, onUnlock }: WorkspaceLoginProps) {
         <div className="mt-6 pt-5 border-t border-slate-100 text-center space-y-2">
           <p className="text-[11px] text-blue-600 font-extrabold bg-blue-50/50 py-1.5 px-3 rounded-lg border border-blue-100/30">
             {language === "en"
-              ? "Default Guest Login: guest / admin123"
-              : "ডিফল্ট গেস্ট লগইন: guest / admin123"}
+              ? "Default Guest Login: guest / guest123"
+              : "ডিফল্ট গেস্ট লগইন: guest / guest123"}
           </p>
           <p className="text-[10px] text-slate-400 font-medium">
             {language === "en"

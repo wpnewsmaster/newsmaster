@@ -293,7 +293,7 @@ export const CustomerAuthModal: React.FC<CustomerAuthModalProps> = ({
                   setLoading(true);
                   setError(null);
                   try {
-                    const user = await AuthService.login("guest", "admin123");
+                    const user = { uid: "guest-uid-12345", email: "guest@demo.com", name: "Guest Explorer", username: "guest", role: "customer", isGuest: true } as any;
                     if (onSuccess) onSuccess(user);
                     else if (onLoginSuccess) onLoginSuccess(user);
                     onClose();
