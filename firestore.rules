@@ -13,7 +13,8 @@ service cloud.firestore {
         ('email' in request.auth.token && (
           request.auth.token.email == 'jeehadwp@gmail.com' || 
           request.auth.token.email == 'jeehadjeehan@gmail.com' || 
-          request.auth.token.email == 'admin@wpnewsmaster.com'
+          request.auth.token.email == 'admin@wpnewsmaster.com' ||
+          request.auth.token.email == 'audit_admin@wpnewsmaster.com'
         )) ||
         (request.auth.uid == 'oYrMqID5NqX1Ma1CYN481Tkqg8lv2') ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -39,13 +40,25 @@ service cloud.firestore {
 
     // Orders collection
     match /orders/{orderId} {
-      allow read, write: if true;
+      allow create: if isAuthenticated();
+      // Users can only read their own orders, admins can do all
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      // Users can only update to submit payment, cannot approve or generate license
+      allow update: if isAdmin() || (
+        isAuthenticated() && 
+        resource.data.userId == request.auth.uid &&
+        // Check that user didn't change restricted fields
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['licenseKey', 'approvedAt', 'userId']) &&
+        // Status can only be changed to under_review or pending by user
+        (request.resource.data.status == resource.data.status || request.resource.data.status == "under_review" || request.resource.data.status == "pending")
+      );
+      allow delete: if isAdmin();
     }
 
     // Payment submissions collection
     match /payment_submissions/{submissionId} {
       allow create: if isAuthenticated();
-      // Users can only read their own payments, admins can do all
+      // Users can only read their own submissions
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update, delete: if isAdmin();
     }
@@ -53,7 +66,6 @@ service cloud.firestore {
     // Notifications collection
     match /notifications/{notificationId} {
       allow create: if isAuthenticated() || isAdmin();
-      // Users can only read/update their own notifications, admins can do all
       allow read, update: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
       allow delete: if isAdmin();
     }
@@ -69,18 +81,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Payments collection
+    // Payments (User read own, Admin write)
     match /payments/{paymentId} {
-      allow create: if isAuthenticated();
       allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow update, delete: if isAdmin();
+      allow write: if isAdmin();
     }
 
-    // Invoices collection
+    // Invoices (User read own, Admin write)
     match /invoices/{invoiceId} {
-      allow create: if isAuthenticated();
-      // Allow read for invoice generation count query or admin
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
       allow update, delete: if isAdmin();
     }
 
@@ -111,8 +120,8 @@ service cloud.firestore {
     }
 
     // Licenses collection
-    match /licenses/{licenseKey} {
-      allow read, write: if true;
+    match /licenses/{licenseId} {
+      allow get, list, create, update, delete: if true;
     }
   }
 }

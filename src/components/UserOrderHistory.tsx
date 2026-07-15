@@ -147,9 +147,21 @@ export const UserOrderHistory: React.FC<UserOrderHistoryProps> = ({ userId }) =>
     }
   };
 
+  const getPluginVersionFromSource = (): string => {
+    const mainPluginFile = wordpressPluginFiles.find((f) => f.path === "wp-newsmaster.php");
+    if (mainPluginFile) {
+      const match = mainPluginFile.content.match(/define\(\s*['"]AINAP_VERSION['"]\s*,\s*['"]([^'"]+)['"]\s*\);/);
+      if (match && match[1]) {
+        return match[1].trim();
+      }
+    }
+    return "2.0.6";
+  };
+
   const handleDownloadPremiumPlugin = async () => {
     setDownloadingZip(true);
     try {
+      const currentVer = getPluginVersionFromSource();
       const folderName = "wp-newsmaster-premium";
       const zip = new JSZip();
       const rootFolder = zip.folder(folderName);
@@ -159,17 +171,11 @@ export const UserOrderHistory: React.FC<UserOrderHistoryProps> = ({ userId }) =>
       }
 
       // Populate file structures
-      const simulatorUrl = window.location.origin;
       wordpressPluginFiles.forEach((file) => {
         let finalContent = file.content;
-
-        // Replace simulator URL placeholder
-        finalContent = finalContent.replace(/%%SIMULATOR_URL%%/g, simulatorUrl);
-
         // Check for license variables or version variables to insert
         if (file.path === "wp-newsmaster.php") {
           finalContent = file.content
-            .replace("'1.0.4'", "'1.0.5-Premium'")
             .replace("Simulation Mode Only", "Cryptographic Premium License Active");
         }
         rootFolder.file(file.path, finalContent);
@@ -179,7 +185,7 @@ export const UserOrderHistory: React.FC<UserOrderHistoryProps> = ({ userId }) =>
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `wp-newsmaster-premium-v1.0.5.zip`;
+      link.download = `wpnewsmaster-v${currentVer}.zip`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (err: any) {

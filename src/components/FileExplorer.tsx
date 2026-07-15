@@ -23,7 +23,10 @@ export function FileExplorer() {
         const docRef = doc(db, "settings", "plugin-files");
         const docSnap = await getDoc(docRef);
         if (active && docSnap.exists()) {
-          setFiles(docSnap.data().files);
+          const data = docSnap.data();
+          if (data && Array.isArray(data.files)) {
+            setFiles(data.files);
+          }
         }
       } catch (err) {
         console.error("Failed to load plugin files from Firestore:", err);

@@ -15,13 +15,13 @@ import { motion } from "motion/react";
 import { SeedService } from "../lib/seed-service";
 import jeehadAvatar from "../assets/images/jeehad_avatar_1782592292327.jpg";
 import { getApiUrl, safeJson, getAdminHeaders } from "../lib/api-helper";
-import { SimulatorService } from "../lib/simulator-service";
-import { generateOfficialLicenseKey } from "../lib/license-generator";
+import { SimulatorService, generateOfficialWPMSLicense } from "../lib/simulator-service";
 import { SystemHealthDashboard } from "./SystemHealthDashboard";
 import { AdminOrderManager } from "./AdminOrderManager";
 import { AdminPaymentSettings } from "./AdminPaymentSettings";
 import { AdminCustomerRegistry } from "./AdminCustomerRegistry";
 import { AdminSeoSettings } from "./AdminSeoSettings";
+import { AdminPluginSettings } from "./AdminPluginSettings";
 import { UserOrderHistory } from "./UserOrderHistory";
 import { CustomerDashboardPortal } from "./CustomerDashboardPortal";
 import { CustomerUser } from "../lib/auth-service";
@@ -332,6 +332,8 @@ export function DashboardConsole({
   const [isAuditLogsLoading, setIsAuditLogsLoading] = useState<boolean>(false);
   const [auditLogsFilter, setAuditLogsFilter] = useState<string>("all");
 
+  const [pluginSettings, setPluginSettings] = useState<any>(null);
+
   useEffect(() => {
     const adminOnlyTabs = [
       "health",
@@ -426,6 +428,8 @@ export function DashboardConsole({
       loadCronSites();
     } else if (activeTab === "audit-logs" && role === "admin") {
       loadAuditLogs();
+    } else if (activeTab === "control" && role === "admin") {
+      SimulatorService.getPluginVersionSettings().then(setPluginSettings);
     }
   }, [role, activeTab]);
 
@@ -584,37 +588,37 @@ export function DashboardConsole({
     const presets: Record<string, any> = {
       "3days": { 
         id: "3day", name: "3 Days Premium Trial", nameBn: "৩ দিন প্রিমিয়াম ট্রায়াল", price: 0, duration: "3 days", 
-        prefix: "3DAY", badge: "Trial", color: "slate",
+        prefix: "3DAY", pattern: "WPMS-3DAY-XXXX", key: "WPMS-3DAY-PRO1-3333", badge: "Trial", color: "slate",
         durationDays: 3, downloadLimit: 5, aiQuota: 50
       },
       "1month": { 
         id: "1mon", name: "1-Month Premium Plan", nameBn: "১-মাস প্রিমিয়াম প্ল্যান", price: 30, duration: "1 month", 
-        prefix: "1MON", badge: "Starter", color: "blue",
+        prefix: "1MON", pattern: "WPMS-1MON-XXXX", key: "WPMS-1MON-PRO1-1111", badge: "Starter", color: "blue",
         durationDays: 30, downloadLimit: 100, aiQuota: 500
       },
       "3months": { 
         id: "3mon", name: "3-Month Premium Plan", nameBn: "৩-মাস প্রিমিয়াম প্ল্যান", price: 49, duration: "3 months", 
-        prefix: "3MON", badge: "Popular", color: "blue",
+        prefix: "3MON", pattern: "WPMS-3MON-XXXX", key: "WPMS-3MON-PRO1-2222", badge: "Popular", color: "blue",
         durationDays: 90, downloadLimit: 350, aiQuota: 2000
       },
       "6months": { 
         id: "6mon", name: "6-Month Premium Plan", nameBn: "৬-মাস প্রিমিয়াম প্ল্যান", price: 79, duration: "6 months", 
-        prefix: "6MON", badge: "Best Value", color: "rose",
+        prefix: "6MON", pattern: "WPMS-6MON-XXXX", key: "WPMS-6MON-PRO1-3333", badge: "Best Value", color: "rose",
         durationDays: 180, downloadLimit: 800, aiQuota: 5000
       },
       "1year": { 
         id: "1yer", name: "1 Year Premium Plan", nameBn: "১ বছর প্রিমিয়াম প্ল্যান", price: 120, duration: "1 year", 
-        prefix: "1YEAR", badge: "Yearly Save", color: "amber",
+        prefix: "1YEAR", pattern: "WPMS-1YEAR-XXXX", key: "WPMS-1YER-PRO1-4444", badge: "Yearly Save", color: "amber",
         durationDays: 365, downloadLimit: 2000, aiQuota: 12000
       },
       "3years": { 
         id: "3yer", name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, duration: "3 years", 
-        prefix: "3YEAR", badge: "Super Save", color: "emerald",
+        prefix: "3YEAR", pattern: "WPMS-3YEAR-XXXX", key: "WPMS-3YER-PRO1-5555", badge: "Super Save", color: "emerald",
         durationDays: 1095, downloadLimit: 6000, aiQuota: 40000
       },
       "lifetime": { 
         id: "lifetime", name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, duration: "lifetime", 
-        prefix: "LIFE", badge: "Agency", color: "purple",
+        prefix: "LIFE", pattern: "WPMS-LIFE-XXXX", key: "WPMS-LIFE-PRO1-9999", badge: "Agency", color: "purple",
         durationDays: 9999, downloadLimit: 99999, aiQuota: 999999
       }
     };
@@ -953,6 +957,32 @@ export function DashboardConsole({
     }
   };
 
+  const handleUnbindSite = async (domain: string) => {
+    if (!window.confirm(`Are you sure you want to FORCE UNBIND ${domain}? This will deactivate the plugin on that site and allow the license to be reused.`)) return;
+    
+    try {
+      const { query, collection, where, getDocs } = await import("firebase/firestore");
+      const { db } = await import("../lib/firebase");
+      const ordersQ = query(collection(db, "orders"), where("boundDomain", "==", domain), where("status", "==", "approved"));
+      const snap = await getDocs(ordersQ);
+      
+      if (!snap.empty) {
+        await SimulatorService.resetLicenseBinding(snap.docs[0].id);
+        setSiteSuccessMsg(`Domain ${domain} unbound successfully. License is now floating.`);
+        // Refresh site registry
+        const updatedSites = await SimulatorService.getLicenseSites();
+        setSites(updatedSites);
+      } else {
+        setSiteSuccessMsg(`Site record ${domain} detached.`);
+        // Just delete from simulated list if no order found
+        const updatedSites = sites.filter(s => s.domain !== domain);
+        setSites(updatedSites);
+      }
+    } catch (e: any) {
+      setSiteErrorMsg(e.message);
+    }
+  };
+
   const handleTestSiteUpload = async (id: string, targetStatus: "success" | "error", customError?: string) => {
     setTestingSiteId(id);
     setSiteSuccessMsg("");
@@ -1015,47 +1045,61 @@ export function DashboardConsole({
     setIsUpdatingPlugin(false);
   };
 
-  const handleGenerateLicense = (tier: string) => {
-    let prefix = "1MON";
-    if (tier === "lifetime") prefix = "LIFE";
-    else if (tier === "3day") prefix = "3DAY";
-    else if (tier === "1mon") prefix = "1MON";
-    else if (tier === "3mon") prefix = "3MON";
-    else if (tier === "6mon") prefix = "6MON";
-    else if (tier === "1yer") prefix = "1YER";
-    else if (tier === "3yer") prefix = "3YER";
-    
-    const key = generateOfficialLicenseKey(prefix);
+  const handleGenerateLicense = async (tier: string) => {
+    const key = generateOfficialWPMSLicense(tier);
     setActivationKey(key);
-    setActivationEmail("test-client@newsauto.com");
+    const email = "test-client@newsauto.com";
+    setActivationEmail(email);
     setActivationError("");
 
     setGeneratedLicense({
       key,
       tier,
-      email: "test-client@newsauto.com",
+      email,
       saved: false,
       activated: false,
       validated: false,
       validationMessage: "",
     });
+
+    try {
+      const res = await localWorkspaceFetch("/api/simulator/free-license", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          tier,
+          license_key: key,
+        }),
+      });
+      const data = await safeJson(res);
+      if (data.key) {
+        setGeneratedLicense(prev => prev ? { ...prev, saved: true } : null);
+        setGeneratorFeedback({ text: "✓ License saved to server DB successfully!", type: "success" });
+      }
+    } catch (e: any) {
+      setGeneratorFeedback({ text: `Failed to auto-save key: ${e.message}`, type: "error" });
+    }
   };
 
   const handleAddFeed = (url: string) => {
     if (!url || !url.startsWith("http")) return;
-    if (settings.rss_feeds.includes(url)) return;
-    onUpdateSettings({ rss_feeds: [...settings.rss_feeds, url] });
+    const currentFeeds = settings.rss_feeds || [];
+    if (currentFeeds.includes(url)) return;
+    onUpdateSettings({ rss_feeds: [...currentFeeds, url] });
     setNewFeedUrl("");
   };
 
   const handleRemoveFeed = (idx: number) => {
-    const updated = settings.rss_feeds.filter((_, i) => i !== idx);
+    const currentFeeds = settings.rss_feeds || [];
+    const updated = currentFeeds.filter((_, i) => i !== idx);
     onUpdateSettings({ rss_feeds: updated });
   };
 
   const handleLoadPreset = (url: string) => {
-    if (settings.rss_feeds.includes(url)) return;
-    onUpdateSettings({ rss_feeds: [...settings.rss_feeds, url] });
+    const currentFeeds = settings.rss_feeds || [];
+    if (currentFeeds.includes(url)) return;
+    onUpdateSettings({ rss_feeds: [...currentFeeds, url] });
   };
 
   const handleFetchClick = async () => {
@@ -1276,7 +1320,7 @@ export function DashboardConsole({
                 Smart AI & Model Status
                 {smartAiState?.retry_queue?.length > 0 && (
                   <span className="ml-2 bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full animate-pulse">
-                    {smartAiState.retry_queue.length}
+                    {smartAiState?.retry_queue?.length}
                   </span>
                 )}
               </button>
@@ -1341,6 +1385,18 @@ export function DashboardConsole({
                 SEO Settings
               </button>
               <button
+                onClick={() => setActiveTab("plugin-versions-admin")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
+                  activeTab === "plugin-versions-admin"
+                    ? "border-blue-600 text-blue-600"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-plugin-versions-admin"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
+                Plugin Versions
+              </button>
+              <button
                 onClick={() => setActiveTab("cron-manager")}
                 className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "cron-manager"
@@ -1402,6 +1458,60 @@ export function DashboardConsole({
         {role === "admin" && activeTab === "control" && (
           /* Controls view */
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6" id="simulator-settings-panel">
+            {/* NEW: Plugin Version & Licensing Control Section */}
+            <div className="p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-4">
+               <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
+                 <h4 className="text-xs font-black text-indigo-950 flex items-center gap-2 uppercase tracking-wider">
+                   <ShieldCheck className="w-4 h-4 text-indigo-600" />
+                   Plugin Version & Grace Period
+                 </h4>
+                 <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-slate-500">v{pluginSettings?.latestVersion || '2.0.7'}</span>
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                 </div>
+               </div>
+
+               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-bold text-slate-500 uppercase">Min Supported Version</label>
+                    <input 
+                      type="text"
+                      className="w-full text-xs font-bold px-2 py-1.5 bg-white border border-indigo-100 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                      value={pluginSettings?.minSupportedVersion || ''}
+                      onChange={(e) => setPluginSettings({...pluginSettings, minSupportedVersion: e.target.value})}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[9px] font-bold text-slate-500 uppercase">Grace Period Days</label>
+                    <select 
+                      className="w-full text-xs font-bold px-2 py-1.5 bg-white border border-indigo-100 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+                      value={pluginSettings?.gracePeriodDays || 30}
+                      onChange={(e) => setPluginSettings({...pluginSettings, gracePeriodDays: parseInt(e.target.value)})}
+                    >
+                      <option value={15}>15 Days</option>
+                      <option value={30}>30 Days</option>
+                      <option value={60}>60 Days</option>
+                      <option value={90}>90 Days</option>
+                    </select>
+                  </div>
+                  <div className="flex items-end">
+                    <button 
+                      onClick={async () => {
+                        try {
+                          await SimulatorService.updatePluginVersionSettings(pluginSettings);
+                          alert("Version settings updated!");
+                        } catch (e: any) {
+                          alert(e.message);
+                        }
+                      }}
+                      className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all"
+                    >
+                      Apply Enforcement
+                    </button>
+                  </div>
+               </div>
+            </div>
+
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div className="space-y-0.5">
                 <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
@@ -1412,7 +1522,7 @@ export function DashboardConsole({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono font-black bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md border border-slate-200 shadow-2xs">
-                  VERSION: v{settings.plugin_version || "1.0.1"}
+                  VERSION: v{settings.plugin_version || "2.0.7"}
                 </span>
                 {onUpdatePlugin && (
                   <button
@@ -1421,7 +1531,7 @@ export function DashboardConsole({
                     className={`px-3 py-1.5 rounded-md text-[11px] font-bold text-white shadow-xs flex items-center gap-1.5 transition-all cursor-pointer ${
                       isUpdatingPlugin 
                         ? "bg-slate-400 cursor-not-allowed" 
-                        : settings.plugin_version === "1.0.2"
+                        : settings.plugin_version === "2.0.7"
                         ? "bg-emerald-600 hover:bg-emerald-700"
                         : "bg-blue-600 hover:bg-blue-700"
                     }`}
@@ -1434,7 +1544,7 @@ export function DashboardConsole({
                         </svg>
                         Updating...
                       </>
-                    ) : settings.plugin_version === "1.0.2" ? (
+                    ) : settings.plugin_version === "2.0.7" ? (
                       "Re-install Plugin"
                     ) : (
                       "Update Plugin"
@@ -2052,7 +2162,7 @@ Instructions:
                     key={preset.name}
                     onClick={() => handleLoadPreset(preset.url)}
                     className="text-[11px] bg-slate-100 hover:bg-blue-50 hover:text-blue-600 px-2 py-1 rounded text-slate-600 border border-slate-200 transition-all font-medium"
-                    disabled={settings.rss_feeds.includes(preset.url)}
+                    disabled={(settings.rss_feeds || []).includes(preset.url)}
                   >
                     + {preset.name}
                   </button>
@@ -2061,11 +2171,11 @@ Instructions:
 
               {/* Feed items list */}
               <div className="border border-slate-150 rounded-lg overflow-hidden bg-slate-25 max-h-40 overflow-y-auto">
-                {settings.rss_feeds.length === 0 ? (
+                {(!settings.rss_feeds || settings.rss_feeds.length === 0) ? (
                   <p className="p-4 text-xs text-slate-400 text-center italic">No RSS feeds defined. Add one above.</p>
                 ) : (
                   <div className="divide-y divide-slate-150">
-                    {settings.rss_feeds.map((feed, idx) => (
+                    {(settings.rss_feeds || []).map((feed, idx) => (
                       <div key={idx} className="flex items-center justify-between px-3 py-2 text-xs">
                         <span className="text-slate-600 truncate max-w-sm font-mono text-[11px]" title={feed}>
                           {feed}
@@ -2598,7 +2708,7 @@ Instructions:
             <div className="border-t border-slate-100 pt-5 flex flex-col sm:flex-row gap-3">
               <button
                 onClick={handleFetchClick}
-                disabled={isFetchingFeeds || isProcessing || settings.rss_feeds.length === 0}
+                disabled={isFetchingFeeds || isProcessing || !settings.rss_feeds || settings.rss_feeds.length === 0}
                 className="flex-1 bg-white hover:bg-slate-50 border border-slate-200 disabled:opacity-50 py-2.5 px-4 rounded-xl text-xs font-semibold text-slate-700 flex items-center justify-center gap-2 transition-all cursor-pointer"
                 id="fetch-now-trigger-btn"
               >
@@ -2615,7 +2725,7 @@ Instructions:
 
               <button
                 onClick={onTriggerCron}
-                disabled={isProcessing || isFetchingFeeds || settings.rss_feeds.length === 0}
+                disabled={isProcessing || isFetchingFeeds || !settings.rss_feeds || settings.rss_feeds.length === 0}
                 className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-2.5 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
                 id="cron-dispatch-trigger-btn"
               >
@@ -3054,6 +3164,14 @@ Instructions:
                                     Suspended
                                   </span>
                                 )}
+                                <button 
+                                  onClick={() => handleUnbindSite(site.domain)}
+                                  className="ml-auto text-[9px] font-black text-rose-600 hover:text-rose-700 uppercase flex items-center gap-1"
+                                  title="Unbind Domain / Transfer License"
+                                >
+                                  <Lock className="w-2.5 h-2.5" />
+                                  Unbind & Transfer
+                                </button>
                               </div>
                               
                               <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-500">
@@ -3322,7 +3440,7 @@ Instructions:
                     </div>
                   );
                 })}
-                {(!smartAiState?.api_keys || smartAiState.api_keys.length === 0) && (
+                {(!smartAiState?.api_keys || smartAiState?.api_keys?.length === 0) && (
                   <p className="text-[10px] text-slate-400 italic text-center py-2">
                     No custom keys added yet. Using system default credentials or System default engine.
                   </p>
@@ -3434,7 +3552,7 @@ Instructions:
                     </div>
                   </div>
                 ))}
-                {(!smartAiState?.retry_queue || smartAiState.retry_queue.length === 0) && (
+                {(!smartAiState?.retry_queue || smartAiState?.retry_queue?.length === 0) && (
                   <p className="text-[10px] text-slate-400 italic text-center py-4">
                     The background retry queue is empty. Failures will automatically stream here!
                   </p>
@@ -3931,6 +4049,12 @@ Instructions:
         {role === "admin" && activeTab === "seo-admin" && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
             <AdminSeoSettings />
+          </div>
+        )}
+
+        {role === "admin" && activeTab === "plugin-versions-admin" && (
+          <div className="mb-6">
+            <AdminPluginSettings />
           </div>
         )}
 

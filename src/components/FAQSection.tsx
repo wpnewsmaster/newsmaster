@@ -107,8 +107,8 @@ const FAQSection: React.FC<FAQSectionProps> = ({ language = 'en' }) => {
   };
 
   const filteredFaqs = currentFaqs.filter(faq => 
-    faq.question.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    faq.answer.toLowerCase().includes(searchQuery.toLowerCase())
+    (faq.question || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (faq.answer || "").toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const schemaData = {

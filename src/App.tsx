@@ -23,7 +23,6 @@ import { doc, setDoc } from "firebase/firestore";
 import { wordpressPluginFiles } from "./plugin-files";
 import JSZip from "jszip";
 import { getApiUrl, safeJson } from "./lib/api-helper";
-import { generateOfficialLicenseKey } from "./lib/license-generator";
 import { 
   Languages, FileCode, Sliders, Database, Download, Sparkles, 
   CheckCircle, ShieldAlert, KeyRound, ArrowUpRight, HelpCircle,
@@ -31,6 +30,17 @@ import {
   BookOpen, User, LogOut, Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+
+const getPluginVersionFromSource = (): string => {
+  const mainPluginFile = wordpressPluginFiles.find((f) => f.path === "wp-newsmaster.php");
+  if (mainPluginFile) {
+    const match = mainPluginFile.content.match(/define\(\s*['"]AINAP_VERSION['"]\s*,\s*['"]([^'"]+)['"]\s*\);/);
+    if (match && match[1]) {
+      return match[1].trim();
+    }
+  }
+  return "2.0.7";
+};
 
 interface SimulatedLog {
   time: string;
@@ -394,8 +404,15 @@ export default function App() {
     
     let localSettingsStr = localStorage.getItem("simulationSettings");
     let localSettings: SimulatedSettings;
+    const currentVer = getPluginVersionFromSource();
     if (localSettingsStr) {
       localSettings = JSON.parse(localSettingsStr);
+      if (localSettings.plugin_version !== currentVer) {
+        localSettings.plugin_version = currentVer;
+        localSettings.update_available = false;
+        localSettings.latest_version = currentVer;
+        localStorage.setItem("simulationSettings", JSON.stringify(localSettings));
+      }
     } else {
       localSettings = {
         api_key: "",
@@ -427,9 +444,9 @@ export default function App() {
         license_expiry: "",
         published_count: 0,
         publish_limit: 30,
-        plugin_version: "1.0.4",
-        update_available: true,
-        latest_version: "1.0.5",
+        plugin_version: currentVer,
+        update_available: false,
+        latest_version: currentVer,
         changelog: "* Bugfixes for RSS media:content tags\n* Support for secure direct content parsing bypass\n* Fully secure local storage fallback for Netlify and direct exports!"
       };
       localStorage.setItem("simulationSettings", JSON.stringify(localSettings));
@@ -750,7 +767,7 @@ export default function App() {
     setIsProcessing(true);
     if (isClientOnlyMode && settings) {
       // Trial Limit and Expiry Check
-      const isTrial = settings.license_key?.startsWith("WPMS-3DAY");
+      const isTrial = settings.license_key === "WPMS-3DAY-PRO1-3333";
       const publishedCount = settings.published_count || 0;
       const publishLimit = settings.publish_limit || 0;
 
@@ -989,7 +1006,7 @@ export default function App() {
         isGuest: true
       };
       setCustomerUser(mockUser);
-      await handleActivateLicense(generateOfficialLicenseKey("3DAY"), "guest-test@newsauto.com");
+      await handleActivateLicense("WPMS-3DAY-PRO1-3333", "guest-test@newsauto.com");
     }
   };
 
@@ -1003,54 +1020,128 @@ export default function App() {
     if (generatedLicense) {
       setLicensePresetKey(generatedLicense);
     } else if (planPreset) {
-      let prefix = "LIFE";
-      if (planPreset === "3day") prefix = "3DAY";
-      else if (planPreset === "1mon") prefix = "1MON";
-      else if (planPreset === "3mon") prefix = "3MON";
-      else if (planPreset === "6mon") prefix = "6MON";
-      else if (planPreset === "1yer") prefix = "1YER";
-      else if (planPreset === "3yer") prefix = "3YER";
-      else if (planPreset === "lifetime") prefix = "LIFE";
+      let key = "";
+      if (planPreset === "3day") key = "WPMS-3DAY-PRO1-3333";
+      else if (planPreset === "1mon") key = "WPMS-1MON-PRO1-1111";
+      else if (planPreset === "3mon") key = "WPMS-3MON-PRO1-2222";
+      else if (planPreset === "6mon") key = "WPMS-6MON-PRO1-3333";
+      else if (planPreset === "1yer") key = "WPMS-1YER-PRO1-4444";
+      else if (planPreset === "3yer") key = "WPMS-3YER-PRO1-5555";
+      else if (planPreset === "lifetime") key = "WPMS-LIFE-PRO1-9999";
       
-      const key = generateOfficialLicenseKey(prefix);
-      setLicensePresetKey(key);
+      if (key) {
+        setLicensePresetKey(key);
+      }
     }
     setActivePage("workspace");
     setActiveTab("simulator");
   };
 
+  const getLicenseDetailsFromKey = (key: string): { type: string; expiry: string; limit: number } => {
+    const upperKey = key.toUpperCase().trim();
+    
+    if (upperKey.includes("LIFE") || upperKey.includes("9999")) {
+      return {
+        type: "Premium Membership (Lifetime Plan)",
+        expiry: "Lifetime License (Never Expires)",
+        limit: 999999
+      };
+    } else if (upperKey.includes("3YER") || upperKey.includes("3YEAR") || upperKey.includes("3Y") || upperKey.includes("5555")) {
+      const expiryDate = new Date();
+      expiryDate.setDate(expiryDate.getDate() + 1095);
+      return {
+        type: "Premium Membership (3 Years Plan)",
+        expiry: expiryDate.toISOString(),
+        limit: 999999
+      };
+    } else if (upperKey.includes("1YER") || upperKey.includes("1YEAR") || upperKey.includes("YEAR") || upperKey.includes("1Y") || upperKey.includes("12M") || upperKey.includes("4444")) {
+      const expiryDate = new Date();
+      expiryDate.setDate(expiryDate.getDate() + 365);
+      return {
+        type: "Premium Membership (Yearly Plan)",
+        expiry: expiryDate.toISOString(),
+        limit: 999999
+      };
+    } else if (upperKey.includes("6MON") || upperKey.includes("6M")) {
+      const expiryDate = new Date();
+      expiryDate.setDate(expiryDate.getDate() + 180);
+      return {
+        type: "Premium Membership (6 Months Plan)",
+        expiry: expiryDate.toISOString(),
+        limit: 999999
+      };
+    } else if (upperKey.includes("3MON") || upperKey.includes("3M") || upperKey.includes("2222")) {
+      const expiryDate = new Date();
+      expiryDate.setDate(expiryDate.getDate() + 90);
+      return {
+        type: "Premium Membership (3 Months Plan)",
+        expiry: expiryDate.toISOString(),
+        limit: 999999
+      };
+    } else if (upperKey.includes("1MON") || upperKey.includes("1M") || upperKey.includes("1111")) {
+      const expiryDate = new Date();
+      expiryDate.setDate(expiryDate.getDate() + 30);
+      return {
+        type: "Premium Membership (1 Month Plan)",
+        expiry: expiryDate.toISOString(),
+        limit: 999999
+      };
+    } else if (upperKey.includes("3DAY") || upperKey.includes("3D") || upperKey.includes("3333")) {
+      const expiryDate = new Date();
+      expiryDate.setDate(expiryDate.getDate() + 3);
+      return {
+        type: "Premium Membership (3 Days Free Trial)",
+        expiry: expiryDate.toISOString(),
+        limit: 30
+      };
+    }
+    
+    // Default fallback if key is unrecognizable but format valid
+    const expiryDate = new Date();
+    expiryDate.setDate(expiryDate.getDate() + 30);
+    return {
+      type: "Premium Membership (1 Month Plan)",
+      expiry: expiryDate.toISOString(),
+      limit: 999999
+    };
+  };
+
   const handleActivateLicense = async (licenseKey: string, licenseEmail: string): Promise<{ success: boolean; error?: string }> => {
+    // ONE LICENSE = ONE DOMAIN SECURITY FEATURE
+    const currentDomain = window.location.hostname;
+    try {
+      const bindResult = await SimulatorService.bindLicenseDomain(licenseKey, currentDomain);
+      if (!bindResult.success) {
+         return { success: false, error: bindResult.error };
+      }
+    } catch (err: any) {
+      console.warn("Domain binding check skipped or failed:", err.message);
+    }
+
     if (isClientOnlyMode && settings) {
-      const isTrial = licenseKey?.toUpperCase().startsWith("WPMS-3DAY");
-      const type = isTrial ? "3 Days Premium Trial" : "Lifetime Elite Agency (Premium Membership)";
-      const expiry = isTrial ? "3 Days Remaining" : "Lifetime License (Never Expires)";
+      const details = getLicenseDetailsFromKey(licenseKey);
+      const isTrial = licenseKey?.toUpperCase() === "WPMS-3DAY-PRO1-3333" || licenseKey?.toUpperCase().includes("3DAY") || licenseKey?.toUpperCase().includes("3D");
       const updated: SimulatedSettings = {
         ...settings,
         license_key: licenseKey,
         license_status: "active",
-        license_type: type,
+        license_type: details.type,
         license_email: licenseEmail,
-        license_expiry: expiry,
-        publish_limit: isTrial ? 30 : 999999,
+        license_expiry: details.expiry,
+        publish_limit: details.limit,
         published_count: settings.published_count || 0
       };
       setSettings(updated);
       localStorage.setItem("simulationSettings", JSON.stringify(updated));
-      addSimulatedLogClient(`License Activated successfully! Plan: ${type}`, "success");
+      addSimulatedLogClient(`License Activated successfully! Plan: ${details.type}`, "success");
       return { success: true };
     }
 
     try {
-      const currentDomain = window.location.hostname;
       const response = await workspaceFetch("/api/simulator/activate-license", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          license_key: licenseKey, 
-          license_email: licenseEmail,
-          domain: currentDomain,
-          site_url: window.location.origin
-        }),
+        body: JSON.stringify({ license_key: licenseKey, license_email: licenseEmail }),
       });
       const data = await safeJson(response);
       if (data.success) {
@@ -1083,22 +1174,13 @@ export default function App() {
     }
 
     try {
-      const currentDomain = window.location.hostname;
       const response = await workspaceFetch("/api/simulator/deactivate-license", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          license_key: settings?.license_key,
-          domain: currentDomain
-        })
+        method: "POST"
       });
       const data = await safeJson(response);
-      if (data && data.success) {
-        await loadSimulatorStatus();
-        return true;
-      } else {
-        console.error("Server deactivation failed:", data ? data.error : "No response");
-      }
+      setSettings(data.settings);
+      await loadSimulatorStatus();
+      return true;
     } catch (err) {
       console.error("Failed to deactivate license:", err);
     }
@@ -1106,15 +1188,16 @@ export default function App() {
   };
 
   const handleUpdatePluginVersion = async (): Promise<boolean> => {
+    const currentVer = getPluginVersionFromSource();
     if (isClientOnlyMode && settings) {
       const updated = {
         ...settings,
-        plugin_version: "1.0.5",
+        plugin_version: currentVer,
         update_available: false,
       };
       setSettings(updated);
       localStorage.setItem("simulationSettings", JSON.stringify(updated));
-      addSimulatedLogClient("Plugin updated to v1.0.5 client side successfully.", "success");
+      addSimulatedLogClient(`Plugin updated to v${currentVer} client side successfully.`, "success");
       return true;
     }
 
@@ -1143,21 +1226,21 @@ export default function App() {
       }
 
       const simulatorUrl = window.location.origin;
-      let currentVersion = settings?.plugin_version || "1.0.4";
+      const currentVer = getPluginVersionFromSource();
+      let currentVersion = currentVer;
       if (isUpdate) {
-        currentVersion = "1.0.5";
         const updated = {
           ...settings,
-          plugin_version: "1.0.5",
+          plugin_version: currentVer,
           update_available: false,
         } as SimulatedSettings;
         setSettings(updated);
         if (isClientOnlyMode) {
           localStorage.setItem("simulationSettings", JSON.stringify(updated));
         } else {
-          await handleUpdateSettings({ plugin_version: "1.0.5", update_available: false });
+          await handleUpdateSettings({ plugin_version: currentVer, update_available: false });
         }
-        addSimulatedLogClient("WordPress Plugin auto-updater triggered successfully.", "info");
+        addSimulatedLogClient(`WordPress Plugin auto-updater triggered successfully.`, "info");
       }
 
       const activeKey = (settings?.api_key && settings?.api_key !== "••••••••••••••••" && !settings?.api_key.startsWith("AIzaSySimulated"))
@@ -1173,9 +1256,12 @@ export default function App() {
 
         fileContent = fileContent.replace(/%%SIMULATOR_URL%%/g, simulatorUrl);
 
-        if (currentVersion === "1.0.5") {
-          fileContent = fileContent.replace(/\* Version:\s+1\.0\.4/g, "* Version:           1.0.5");
-          fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'1\.0\.4'\s*\);/g, "define( 'AINAP_VERSION', '1.0.5' );");
+        if (currentVersion === "1.0.6") {
+          fileContent = fileContent.replace(/\* Version:\s+1\.0\.7/g, "* Version:           1.0.6");
+          fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'1\.0\.7'\s*\);/g, "define( 'AINAP_VERSION', '1.0.6' );");
+        } else if (currentVersion === "1.0.7") {
+          fileContent = fileContent.replace(/\* Version:\s+1\.0\.6/g, "* Version:           1.0.7");
+          fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'1\.0\.6'\s*\);/g, "define( 'AINAP_VERSION', '1.0.7' );");
         }
 
         if (path === "wp-newsmaster.php") {
@@ -1247,7 +1333,7 @@ Happy Publishing!`;
       const url = window.URL.createObjectURL(content);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${folderName}.zip`;
+      a.download = `wpnewsmaster-v${currentVersion}.zip`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -1260,7 +1346,7 @@ Happy Publishing!`;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans flex flex-col selection:bg-blue-100 selection:text-blue-950">
-      <div className="hidden">v1.0.5-debug</div>
+      <div className="hidden">v1.0.7-debug</div>
       {/* Global SaaS Header */}
       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

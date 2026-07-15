@@ -6,6 +6,7 @@ import {
   addDoc, 
   updateDoc, 
   deleteDoc,
+  runTransaction,
   query, 
   where,
   serverTimestamp,
@@ -14,12 +15,10 @@ import {
   DocumentSnapshot,
   Query,
   QuerySnapshot,
-  DocumentData,
-  runTransaction
+  DocumentData
 } from "firebase/firestore";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 import { db, auth } from "./firebase";
-import { generateOfficialLicenseKey } from "./license-generator";
 
 // Log wrapper for single document fetch
 const getDoc = async <T = DocumentData>(ref: DocumentReference<T>): Promise<DocumentSnapshot<T>> => {
@@ -146,7 +145,148 @@ const ensureAdminAuth = async () => {
   return user;
 };
 
+export function md5(string: string): string {
+  function rotateLeft(lValue: number, iShiftBits: number) {
+    return (lValue << iShiftBits) | (lValue >>> (32 - iShiftBits));
+  }
+  function addUnsigned(lX: number, lY: number) {
+    const lX8 = lX & 0x80000000;
+    const lY8 = lY & 0x80000000;
+    const lX4 = lX & 0x40000000;
+    const lY4 = lY & 0x40000000;
+    const lResult = (lX & 0x3FFFFFFF) + (lY & 0x3FFFFFFF);
+    if (lX4 & lY4) return lResult ^ 0x80000000 ^ lX8 ^ lY8;
+    if (lX4 | lY4) {
+      if (lResult & 0x40000000) return lResult ^ 0xC0000000 ^ lX8 ^ lY8;
+      else return lResult ^ 0x40000000 ^ lX8 ^ lY8;
+    } else return lResult ^ lX8 ^ lY8;
+  }
+  function F(x: number, y: number, z: number) { return (x & y) | (~x & z); }
+  function G(x: number, y: number, z: number) { return (x & z) | (y & ~z); }
+  function H(x: number, y: number, z: number) { return x ^ y ^ z; }
+  function I(x: number, y: number, z: number) { return y ^ (x | ~z); }
+  function FF(a: number, b: number, c: number, d: number, x: number, s: number, ac: number) {
+    a = addUnsigned(a, addUnsigned(addUnsigned(F(b, c, d), x), ac));
+    return addUnsigned(rotateLeft(a, s), b);
+  }
+  function GG(a: number, b: number, c: number, d: number, x: number, s: number, ac: number) {
+    a = addUnsigned(a, addUnsigned(addUnsigned(G(b, c, d), x), ac));
+    return addUnsigned(rotateLeft(a, s), b);
+  }
+  function HH(a: number, b: number, c: number, d: number, x: number, s: number, ac: number) {
+    a = addUnsigned(a, addUnsigned(addUnsigned(H(b, c, d), x), ac));
+    return addUnsigned(rotateLeft(a, s), b);
+  }
+  function II(a: number, b: number, c: number, d: number, x: number, s: number, ac: number) {
+    a = addUnsigned(a, addUnsigned(addUnsigned(I(b, c, d), x), ac));
+    return addUnsigned(rotateLeft(a, s), b);
+  }
+  function convertToWordArray(str: string) {
+    const lMessageLength = str.length;
+    const lNumberOfWords_temp1 = lMessageLength + 8;
+    const lNumberOfWords_temp2 = (lNumberOfWords_temp1 - (lNumberOfWords_temp1 % 64)) / 64;
+    const lNumberOfWords = (lNumberOfWords_temp2 + 1) * 16;
+    const lWordArray = Array(lNumberOfWords).fill(0);
+    let lByteCount = 0;
+    while (lByteCount < lMessageLength) {
+      const lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+      const lBytePosition = (lByteCount % 4) * 8;
+      lWordArray[lWordCount] = lWordArray[lWordCount] | (str.charCodeAt(lByteCount) << lBytePosition);
+      lByteCount++;
+    }
+    const lWordCount = (lByteCount - (lByteCount % 4)) / 4;
+    const lBytePosition = (lByteCount % 4) * 8;
+    lWordArray[lWordCount] = lWordArray[lWordCount] | (0x80 << lBytePosition);
+    lWordArray[lNumberOfWords - 2] = lMessageLength << 3;
+    lWordArray[lNumberOfWords - 1] = lMessageLength >>> 29;
+    return lWordArray;
+  }
+  function wordToHex(lValue: number) {
+    let WordToHexValue = "";
+    for (let lCount = 0; lCount <= 3; lCount++) {
+      const lByte = (lValue >>> (lCount * 8)) & 255;
+      const WordToHexValue_temp = "0" + lByte.toString(16);
+      WordToHexValue = WordToHexValue + WordToHexValue_temp.substring(WordToHexValue_temp.length - 2);
+    }
+    return WordToHexValue;
+  }
+  let x = convertToWordArray(string);
+  let a = 0x67452301; let b = 0xEFCDAB89; let c = 0x98BADCFE; let d = 0x10325476;
+  const S11 = 7, S12 = 12, S13 = 17, S14 = 22;
+  const S21 = 5, S22 = 9, S23 = 14, S24 = 20;
+  const S31 = 4, S32 = 11, S33 = 16, S34 = 23;
+  const S41 = 6, S42 = 10, S43 = 15, S44 = 21;
+  for (let k = 0; k < x.length; k += 16) {
+    const AA = a; const BB = b; const CC = c; const DD = d;
+    a = FF(a, b, c, d, x[k + 0], S11, 0xD76AA478); d = FF(d, a, b, c, x[k + 1], S12, 0xE8C7B756); c = FF(c, d, a, b, x[k + 2], S13, 0x242070DB); b = FF(b, c, d, a, x[k + 3], S14, 0xC1BDCEEE);
+    a = FF(a, b, c, d, x[k + 4], S11, 0xF57C0FAF); d = FF(d, a, b, c, x[k + 5], S12, 0x4787C62A); c = FF(c, d, a, b, x[k + 6], S13, 0xA8304613); b = FF(b, c, d, a, x[k + 7], S14, 0xFD469501);
+    a = FF(a, b, c, d, x[k + 8], S11, 0x698098D8); d = FF(d, a, b, c, x[k + 9], S12, 0x8B44F7AF); c = FF(c, d, a, b, x[k + 10], S13, 0xFFFF5BB1); b = FF(b, c, d, a, x[k + 11], S14, 0x895CD7BE);
+    a = FF(a, b, c, d, x[k + 12], S11, 0x6B901122); d = FF(d, a, b, c, x[k + 13], S12, 0xFD987193); c = FF(c, d, a, b, x[k + 14], S13, 0xA679438E); b = FF(b, c, d, a, x[k + 15], S14, 0x49B40821);
+    a = GG(a, b, c, d, x[k + 1], S21, 0xF61E2562); d = GG(d, a, b, c, x[k + 6], S22, 0xC040B340); c = GG(c, d, a, b, x[k + 11], S23, 0x265E5A51); b = GG(b, c, d, a, x[k + 0], S24, 0xE9B6C7AA);
+    a = GG(a, b, c, d, x[k + 5], S21, 0xD62F105D); d = GG(d, a, b, c, x[k + 10], S22, 0x2441453); c = GG(c, d, a, b, x[k + 15], S23, 0xD8A1E681); b = GG(b, c, d, a, x[k + 4], S24, 0xE7D3FBC8);
+    a = GG(a, b, c, d, x[k + 9], S21, 0x21E1CDE6); d = GG(d, a, b, c, x[k + 14], S22, 0xC33707D6); c = GG(c, d, a, b, x[k + 3], S23, 0xF4D50D87); b = GG(b, c, d, a, x[k + 8], S24, 0x455A14ED);
+    a = GG(a, b, c, d, x[k + 13], S21, 0xA9E3E905); d = GG(d, a, b, c, x[k + 2], S22, 0xFCEFA3F8); c = GG(c, d, a, b, x[k + 7], S23, 0x676F02D9); b = GG(b, c, d, a, x[k + 12], S24, 0x8D2A4C8A);
+    a = HH(a, b, c, d, x[k + 5], S31, 0xFFFA3942); d = HH(d, a, b, c, x[k + 8], S32, 0x8771F681); c = HH(c, d, a, b, x[k + 11], S33, 0x6D9D6122); b = HH(b, c, d, a, x[k + 14], S34, 0xFDE5380C);
+    a = HH(a, b, c, d, x[k + 1], S31, 0xA4BEEA44); d = HH(d, a, b, c, x[k + 4], S32, 0x4BDECFA9); c = HH(c, d, a, b, x[k + 7], S33, 0xF6BB4B60); b = HH(b, c, d, a, x[k + 10], S34, 0xBEBFBC70);
+    a = HH(a, b, c, d, x[k + 13], S31, 0x289B7EC6); d = HH(d, a, b, c, x[k + 0], S32, 0xEAA127FA); c = HH(c, d, a, b, x[k + 3], S33, 0xD4EF3085); b = HH(b, c, d, a, x[k + 6], S34, 0x4881D05);
+    a = HH(a, b, c, d, x[k + 9], S31, 0xD9D4D039); d = HH(d, a, b, c, x[k + 12], S32, 0xE6DB99E5); c = HH(c, d, a, b, x[k + 15], S33, 0x1FA27CF8); b = HH(b, c, d, a, x[k + 2], S34, 0xC4AC5665);
+    a = II(a, b, c, d, x[k + 0], S41, 0xF4292244); d = II(d, a, b, c, x[k + 7], S42, 0x432AFF97); c = II(c, d, a, b, x[k + 14], S43, 0xAB9423A7); b = II(b, c, d, a, x[k + 5], S44, 0xFC93A039);
+    a = II(a, b, c, d, x[k + 12], S41, 0x655B59C3); d = II(d, a, b, c, x[k + 3], S42, 0x8F0CCC92); c = II(c, d, a, b, x[k + 10], S43, 0xFFEFF47D); b = II(b, c, d, a, x[k + 1], S44, 0x85845DD1);
+    a = II(a, b, c, d, x[k + 8], S41, 0x6FA87E4F); d = II(d, a, b, c, x[k + 15], S42, 0xFE2CE6E0); c = II(c, d, a, b, x[k + 6], S43, 0xA3014314); b = II(b, c, d, a, x[k + 13], S44, 0x4E0811A1);
+    a = II(a, b, c, d, x[k + 4], S41, 0xF7537E82); d = II(d, a, b, c, x[k + 11], S42, 0xBD3AF235); c = II(c, d, a, b, x[k + 2], S43, 0x2AD7D2BB); b = II(b, c, d, a, x[k + 9], S44, 0xEB86D391);
+    a = addUnsigned(a, AA); b = addUnsigned(b, BB); c = addUnsigned(c, CC); d = addUnsigned(d, DD);
+  }
+  const temp = wordToHex(a) + wordToHex(b) + wordToHex(c) + wordToHex(d);
+  return temp.toLowerCase();
+}
+
+export function generateOfficialWPMSLicense(planId: string): string {
+  let prefix = "1MON";
+  const p = planId ? planId.toLowerCase() : "1mon";
+  if (p === "lifetime" || p === "life") prefix = "LIFE";
+  else if (p === "3day" || p === "trial") prefix = "3DAY";
+  else if (p === "1mon") prefix = "1MON";
+  else if (p === "3mon") prefix = "3MON";
+  else if (p === "6mon") prefix = "6MON";
+  else if (p === "1yer" || p === "1year" || p === "yearly") prefix = "1YER";
+  else if (p === "3yer" || p === "3year") prefix = "3YER";
+  
+  const randPart1 = (Math.random().toString(36).substring(2, 6) + "ABCD").substring(0, 4).toUpperCase();
+  const randPart2 = (Math.random().toString(36).substring(2, 6) + "EFGH").substring(0, 4).toUpperCase();
+  
+  const salt = "WPMS_SEC_SALT_2026";
+  const stringToHash = prefix + randPart1 + randPart2 + salt;
+  const checksum = md5(stringToHash).substring(0, 4).toUpperCase();
+  
+  return `WPMS-${prefix}-${randPart1}-${randPart2}-${checksum}`;
+}
+
 export const SimulatorService = {
+  getPluginVersionSettings: async () => {
+    const docRef = doc(db, "settings", "pluginVersions");
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return docSnap.data();
+    }
+    // Defaults
+    return {
+      gracePeriodEnabled: true,
+      gracePeriodDays: 30,
+      gracePeriodExpiresAt: "",
+      minSupportedVersion: "1.0.0",
+      latestVersion: "1.0.0"
+    };
+  },
+
+  updatePluginVersionSettings: async (settings: any) => {
+    await ensureAdminAuth();
+    const docRef = doc(db, "settings", "pluginVersions");
+    await setDoc(docRef, {
+      ...settings,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+  },
+
   getPlans: async (includeDeleted: boolean = false) => {
     try {
       const querySnapshot = await getDocs(collection(db, "plans"));
@@ -394,9 +534,8 @@ export const SimulatorService = {
     
     const orderData = orderSnap.data();
     
-    // Generate official license key format
-    const prefix = orderData.prefix || "LIFE";
-    const licenseKey = generateOfficialLicenseKey(prefix);
+    // Generate license key based on the official WPMS format
+    const licenseKey = generateOfficialWPMSLicense(orderData.planId || "1mon");
     
     const now = new Date();
     const expiryDate = new Date();
@@ -449,6 +588,26 @@ export const SimulatorService = {
     // 4. Update user profile (Customer record)
     if (orderData.userId) {
       const userRef = doc(db, "users", orderData.userId);
+      
+      // Calculate news quota based on plan
+      let includedNews = 0;
+      let bonusNews = 0;
+      
+      if (orderData.planId === "3day") {
+        includedNews = 30;
+      } else if (orderData.planId === "1mon") {
+        includedNews = 400;
+        bonusNews = 50;
+      } else if (orderData.planId === "3mon") {
+        includedNews = 1100;
+        bonusNews = 100;
+      } else if (orderData.planId === "6mon") {
+        includedNews = 5000;
+        bonusNews = 200;
+      } else {
+        includedNews = orderData.aiQuota || 500;
+      }
+
       await updateDoc(userRef, {
         premiumStatus: "active",
         licenseKey: licenseKey,
@@ -457,6 +616,11 @@ export const SimulatorService = {
         licenseExpiry: expiryDate.toISOString(),
         downloadLimit: orderData.downloadLimit || 100,
         aiQuota: orderData.aiQuota || 500,
+        includedNews,
+        bonusNews,
+        totalNewsQuota: includedNews + bonusNews,
+        usedNews: 0,
+        remainingNews: includedNews + bonusNews,
         updatedAt: serverTimestamp()
       });
 
@@ -678,7 +842,7 @@ export const SimulatorService = {
       // Generate license key immediately for trial if status is approved
       if (isTrial && status === "approved") {
         console.log("STEP 6: Generating instant license key for trial");
-        licenseKey = generateOfficialLicenseKey("3DAY");
+        licenseKey = generateOfficialWPMSLicense("3day");
         console.log("Generated Trial Key:", licenseKey);
       }
 
@@ -795,12 +959,14 @@ export const SimulatorService = {
   },
 
   generateLicense: async (orderId: string) => {
-    // We need to fetch the order to know the prefix
-    const orderSnap = await getDoc(doc(db, "orders", orderId));
-    const orderData = orderSnap.exists() ? orderSnap.data() : {};
-    const prefix = orderData.prefix || "LIFE";
-    const licenseKey = generateOfficialLicenseKey(prefix);
-    await updateDoc(doc(db, "orders", orderId), { licenseKey });
+    const orderRef = doc(db, "orders", orderId);
+    const orderSnap = await getDoc(orderRef);
+    if (!orderSnap.exists()) {
+      throw new Error("Order not found");
+    }
+    const orderData = orderSnap.data();
+    const licenseKey = generateOfficialWPMSLicense(orderData.planId || "1mon");
+    await updateDoc(orderRef, { licenseKey });
     return { licenseKey };
   },
 
@@ -814,27 +980,275 @@ export const SimulatorService = {
     return querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
   },
 
+  normalizeDomain: (domain: string): string => {
+    if (!domain) return "";
+    let d = domain.toLowerCase().trim();
+    d = d.replace(/^https?:\/\//, "");
+    d = d.replace(/^www\./, "");
+    d = d.split('/')[0];
+    return d;
+  },
+
+  calculateExpiry: (planId: string, activatedAtDate: Date): Date | null => {
+    const expiresAt = new Date(activatedAtDate);
+    const p = planId.toLowerCase();
+    if (p.includes("3day") || p.includes("trial")) expiresAt.setDate(expiresAt.getDate() + 3);
+    else if (p.includes("1mon")) expiresAt.setMonth(expiresAt.getMonth() + 1);
+    else if (p.includes("3mon")) expiresAt.setMonth(expiresAt.getMonth() + 3);
+    else if (p.includes("6mon")) expiresAt.setMonth(expiresAt.getMonth() + 6);
+    else if (p.includes("1yer") || p.includes("yearly")) expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+    else if (p.includes("3yer")) expiresAt.setFullYear(expiresAt.getFullYear() + 3);
+    else if (p.includes("life")) return null; // never expires
+    else expiresAt.setMonth(expiresAt.getMonth() + 1); // default 1 month
+    return expiresAt;
+  },
+
+  compareVersions: (v1: string, v2: string): number => {
+    if (!v1 || !v2) return 0;
+    const parts1 = v1.split('.').map(Number);
+    const parts2 = v2.split('.').map(Number);
+    const len = Math.max(parts1.length, parts2.length);
+    for (let i = 0; i < len; i++) {
+      const p1 = parts1[i] || 0;
+      const p2 = parts2[i] || 0;
+      if (p1 > p2) return 1;
+      if (p1 < p2) return -1;
+    }
+    return 0;
+  },
+
+  checkPluginVersion: async (pluginVersion: string): Promise<{ allowed: boolean, updateRequired: boolean, warningMessage?: string }> => {
+    // If not provided, we might allow it or fail. Let's allow but warn.
+    if (!pluginVersion || pluginVersion === 'legacy' || pluginVersion === 'unknown') {
+      pluginVersion = "0.0.0";
+    }
+
+    const settings = await SimulatorService.getPluginVersionSettings();
+    if (!settings) return { allowed: true, updateRequired: false };
+
+    const minVersion = settings.minSupportedVersion || "1.0.0";
+    const gracePeriodEnabled = settings.gracePeriodEnabled !== false;
+    const graceExpiresAt = settings.gracePeriodExpiresAt ? new Date(settings.gracePeriodExpiresAt) : null;
+    const latestVersion = settings.latestVersion || minVersion;
+
+    const isBelowMin = SimulatorService.compareVersions(pluginVersion, minVersion) < 0;
+
+    if (isBelowMin) {
+      if (gracePeriodEnabled && graceExpiresAt && graceExpiresAt > new Date()) {
+        return {
+          allowed: true,
+          updateRequired: false,
+          warningMessage: `You are using an outdated version of WP NewsMaster (v${pluginVersion}). Please update to v${latestVersion} before ${graceExpiresAt.toLocaleDateString()} to avoid service interruption.`
+        };
+      } else {
+        return {
+          allowed: false,
+          updateRequired: true,
+          warningMessage: `UPDATE_REQUIRED: Your WP NewsMaster plugin (v${pluginVersion}) is no longer supported. Please update to v${latestVersion} to continue using the service.`
+        };
+      }
+    }
+
+    return { allowed: true, updateRequired: false };
+  },
+
+  logFailedActivation: async (orderDoc: any, domain: string, ip: string, reason: string, pluginVersion: string) => {
+    const history = orderDoc.data().failedAttemptsLog || [];
+    history.unshift({
+      timestamp: new Date().toISOString(),
+      domain,
+      ip,
+      reason,
+      pluginVersion
+    });
+    await updateDoc(doc(db, "orders", orderDoc.id), {
+      failedAttemptsLog: history.slice(0, 50)
+    });
+  },
+
+  bindLicenseDomain: async (licenseKey: string, domain: string) => {
+    // Wrapper for App.tsx compatibility
+    return await SimulatorService.activateLicense(licenseKey, domain, "2.0.7", "127.0.0.1");
+  },
+
+  activateLicense: async (licenseKey: string, domain: string, pluginVersion: string, ip: string): Promise<{ success: boolean; data?: any; error?: string, warning?: string }> => {
+    try {
+      const ordersQ = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+      const orderSnap = await getDocs(ordersQ);
+      
+      if (orderSnap.empty) {
+        return { success: false, error: "License key not found or invalid." };
+      }
+      
+      const orderDoc = orderSnap.docs[0];
+      const orderData = orderDoc.data();
+      const normalizedDomain = SimulatorService.normalizeDomain(domain);
+
+      const versionCheck = await SimulatorService.checkPluginVersion(pluginVersion);
+      if (!versionCheck.allowed) {
+        await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, "Unsupported plugin version", pluginVersion);
+        return { success: false, error: versionCheck.warningMessage };
+      }
+      
+      if (orderData.status !== "approved" && orderData.status !== "active") {
+        await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, "License not approved", pluginVersion);
+        return { success: false, error: "License key is not active or pending approval." };
+      }
+      
+      const now = new Date();
+      let activatedAt = orderData.activatedAt;
+      let expiresAt = orderData.expiresAt;
+      
+      if (!orderData.boundDomain) {
+        if (!activatedAt) {
+          activatedAt = now.toISOString();
+        }
+        
+        if (!expiresAt) {
+          const expiryDate = SimulatorService.calculateExpiry(orderData.planId || "1mon", new Date(activatedAt));
+          expiresAt = expiryDate ? expiryDate.toISOString() : "Lifetime";
+        }
+        
+        await updateDoc(doc(db, "orders", orderDoc.id), {
+          boundDomain: normalizedDomain,
+          activatedAt: activatedAt,
+          expiresAt: expiresAt,
+          status: "active",
+          lastSeen: now.toISOString(),
+          lastValidatedAt: now.toISOString(),
+          pluginVersion: pluginVersion || "unknown"
+        });
+        
+        return { 
+          success: true, 
+          warning: versionCheck.warningMessage,
+          data: { 
+            status: "active", 
+            expiresAt, 
+            activatedAt, 
+            boundDomain: normalizedDomain,
+            planName: orderData.planName || orderData.planId
+          } 
+        };
+      }
+      
+      const storedDomain = SimulatorService.normalizeDomain(orderData.boundDomain);
+      if (storedDomain === normalizedDomain) {
+         await updateDoc(doc(db, "orders", orderDoc.id), {
+           lastSeen: now.toISOString(),
+           lastValidatedAt: now.toISOString(),
+           pluginVersion: pluginVersion || orderData.pluginVersion || "unknown"
+         });
+         return { 
+           success: true, 
+           warning: versionCheck.warningMessage,
+           data: { 
+             status: "active", 
+             expiresAt: orderData.expiresAt || "Lifetime", 
+             activatedAt: orderData.activatedAt, 
+             boundDomain: storedDomain,
+             planName: orderData.planName || orderData.planId
+           } 
+         };
+      } else {
+         await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, `Domain mismatch. Bound to ${orderData.boundDomain}`, pluginVersion);
+         return {
+            success: false,
+            error: `This license is already activated on another website.\n\nRegistered Domain:\n${orderData.boundDomain}\n\nA single WP NewsMaster license can only be used on one website.\n\nIf you need to move your license to another website, please deactivate it from the current website first or contact support.`
+         };
+      }
+    } catch (err: any) {
+      console.error("Activation error:", err);
+      return { success: false, error: err.message };
+    }
+  },
+
+  validateLicense: async (licenseKey: string, domain: string, pluginVersion: string, ip: string): Promise<{ success: boolean; data?: any; error?: string, warning?: string }> => {
+    try {
+      const ordersQ = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+      const orderSnap = await getDocs(ordersQ);
+      
+      if (orderSnap.empty) {
+        return { success: false, error: "License key not found or invalid." };
+      }
+      
+      const orderDoc = orderSnap.docs[0];
+      const orderData = orderDoc.data();
+      const normalizedDomain = SimulatorService.normalizeDomain(domain);
+
+      const versionCheck = await SimulatorService.checkPluginVersion(pluginVersion);
+      if (!versionCheck.allowed) {
+        await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, "Unsupported plugin version (validate)", pluginVersion);
+        return { success: false, error: versionCheck.warningMessage };
+      }
+      
+      if (orderData.status !== "active") {
+        return { success: false, error: `License status is ${orderData.status}` };
+      }
+      
+      if (!orderData.boundDomain) {
+         return { success: false, error: "License is not bound to any domain." };
+      }
+      
+      const storedDomain = SimulatorService.normalizeDomain(orderData.boundDomain);
+      if (storedDomain !== normalizedDomain) {
+         await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, `Validation failed due to domain mismatch`, pluginVersion);
+         return { success: false, error: `Domain mismatch. This license is bound to ${orderData.boundDomain}.` };
+      }
+      
+      if (orderData.expiresAt && orderData.expiresAt !== "Lifetime") {
+        if (new Date(orderData.expiresAt) < new Date()) {
+          await updateDoc(doc(db, "orders", orderDoc.id), {
+            status: "expired",
+            lastSeen: new Date().toISOString()
+          });
+          return { success: false, error: "License has expired." };
+        }
+      }
+      
+      await updateDoc(doc(db, "orders", orderDoc.id), {
+        lastSeen: new Date().toISOString(),
+        lastValidatedAt: new Date().toISOString(),
+        pluginVersion: pluginVersion || orderData.pluginVersion || "unknown"
+      });
+      
+      return { 
+        success: true, 
+        warning: versionCheck.warningMessage,
+        data: { 
+          status: "active", 
+          expiresAt: orderData.expiresAt, 
+          activatedAt: orderData.activatedAt, 
+          boundDomain: storedDomain,
+          planName: orderData.planName || orderData.planId
+        } 
+      };
+      
+    } catch (err: any) {
+      return { success: false, error: err.message };
+    }
+  },
+
   getLicenseStats: async (licenseKey: string) => {
-    const usersQ = query(collection(db, "users"), where("licenseKey", "==", licenseKey));
-    const userSnap = await getDocs(usersQ);
-    if (!userSnap.empty) {
-      return userSnap.docs[0].data();
+    const ordersQ = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+    const orderSnap = await getDocs(ordersQ);
+    if (!orderSnap.empty) {
+      return orderSnap.docs[0].data();
     }
     return null;
   },
 
   incrementLicenseUsage: async (licenseKey: string) => {
-    const usersQ = query(collection(db, "users"), where("licenseKey", "==", licenseKey));
-    const userSnap = await getDocs(usersQ);
+    const ordersQ = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+    const orderSnap = await getDocs(ordersQ);
     
-    if (!userSnap.empty) {
-      const userDoc = userSnap.docs[0];
-      const userData = userDoc.data();
-      const currentCount = userData.published_count || 0;
+    if (!orderSnap.empty) {
+      const orderDoc = orderSnap.docs[0];
+      const orderData = orderDoc.data();
+      const currentCount = orderData.published_count || 0;
       const newCount = currentCount + 1;
       
-      // Atomic increment simulation in Firestore
-      await updateDoc(doc(db, "users", userDoc.id), {
+      await updateDoc(doc(db, "orders", orderDoc.id), {
         published_count: newCount,
         updatedAt: serverTimestamp()
       });
@@ -843,7 +1257,7 @@ export const SimulatorService = {
       await addDoc(collection(db, "audit-logs"), {
         event: "Article Published",
         licenseKey,
-        email: userData.email,
+        email: orderData.email || "Unknown",
         details: `Article successfully published. Global count updated to ${newCount}.`,
         timestamp: new Date().toISOString(),
         server_authoritative: true
@@ -852,6 +1266,30 @@ export const SimulatorService = {
       return newCount;
     }
     return null;
+  },
+
+  resetLicenseBinding: async (orderId: string) => {
+    await ensureAdminAuth();
+    const orderRef = doc(db, "orders", orderId);
+    const snap = await getDoc(orderRef);
+    if (snap.exists()) {
+      const orderData = snap.data();
+      const oldDomain = orderData.boundDomain;
+      await updateDoc(orderRef, {
+        boundDomain: null,
+        updatedAt: new Date().toISOString()
+      });
+
+      // Audit Log
+      await addDoc(collection(db, "audit-logs"), {
+        event: "License Deactivated",
+        licenseKey: orderData.licenseKey,
+        email: orderData.email || "Unknown",
+        details: `Domain ${oldDomain} unbound from license by administrator. Ready for transfer.`,
+        timestamp: new Date().toISOString(),
+        server_authoritative: true
+      });
+    }
   },
 
   resetLicense: async (userId: string) => {
@@ -961,6 +1399,16 @@ export const SimulatorService = {
         rss: false,
         scheduler: false,
         categories: false
+      },
+      license_metrics: {
+        total_active: 842,
+        total_expired: 124,
+        total_suspended: 15,
+        version_distribution: {
+          "5.0.0": 650,
+          "4.9.5": 142,
+          "4.8.0": 50
+        }
       }
     };
   },
@@ -996,6 +1444,156 @@ export const SimulatorService = {
     } catch (e: any) {
       console.error("Cloudinary upload error:", e);
       throw e;
+    }
+  },
+
+  getNewsQuota: async (licenseKey: string) => {
+    const q = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+    const snap = await getDocs(q);
+    if (snap.empty) throw new Error("License not found or not activated");
+    
+    const data = snap.docs[0].data();
+    return {
+      planId: data.planId || "unknown",
+      planName: data.planName || "Standard",
+      includedNews: data.aiQuota || 30,
+      bonusNews: data.bonusNews || 0,
+      totalNewsQuota: data.aiQuota || 30,
+      usedNews: data.usedNews || 0,
+      remainingNews: data.remainingNews ?? (data.aiQuota || 30),
+      history: data.history || []
+    };
+  },
+
+  consumeNewsQuota: async (licenseKey: string, domain: string) => {
+    const q = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+    const snap = await getDocs(q);
+    if (snap.empty) throw new Error("License not found or not activated");
+    
+    const orderDoc = snap.docs[0];
+    const orderRef = doc(db, "orders", orderDoc.id);
+
+    return await runTransaction(db, async (transaction) => {
+      const freshSnap = await transaction.get(orderRef);
+      if (!freshSnap.exists()) throw new Error("License document lost");
+      
+      const data = freshSnap.data();
+      const total = data.aiQuota || 30;
+      const used = data.usedNews || 0;
+      
+      if (used >= total) {
+        throw new Error("Quota exceeded. Please upgrade your plan.");
+      }
+
+      const newUsed = used + 1;
+      const newRemaining = Math.max(0, total - newUsed);
+      const timestamp = new Date().toISOString();
+
+      const historyEntry = {
+        timestamp,
+        action: "news_rewrite",
+        domain,
+        newTotalUsed: newUsed
+      };
+
+      const history = data.history || [];
+      const updatedHistory = [historyEntry, ...history].slice(0, 50); // Keep last 50
+
+      transaction.update(orderRef, {
+        usedNews: newUsed,
+        remainingNews: newRemaining,
+        history: updatedHistory,
+        lastSeen: serverTimestamp()
+      });
+
+      // Also sync back to user profile if linked
+      const usersQ = query(collection(db, "users"), where("licenseKey", "==", licenseKey));
+      const userSnap = await getDocs(usersQ);
+      if (!userSnap.empty) {
+        const userRef = doc(db, "users", userSnap.docs[0].id);
+        transaction.update(userRef, {
+          usedNews: newUsed,
+          remainingNews: newRemaining
+        });
+      }
+
+      return { usedNews: newUsed, remainingNews: newRemaining };
+    });
+  },
+
+  resetNewsQuota: async (licenseKey: string) => {
+    await ensureAdminAuth();
+    const q = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+    const snap = await getDocs(q);
+    if (snap.empty) throw new Error("License not found");
+    
+    const orderDoc = snap.docs[0];
+    const data = orderDoc.data();
+    
+    await updateDoc(doc(db, "orders", orderDoc.id), {
+      usedNews: 0,
+      remainingNews: data.aiQuota || 30,
+      lastResetAt: new Date().toISOString()
+    });
+
+    const usersQ = query(collection(db, "users"), where("licenseKey", "==", licenseKey));
+    const userSnap = await getDocs(usersQ);
+    if (!userSnap.empty) {
+      await updateDoc(doc(db, "users", userSnap.docs[0].id), {
+        usedNews: 0,
+        remainingNews: data.aiQuota || 30
+      });
+    }
+  },
+
+  upgradeNewsQuota: async (licenseKey: string, planId: string) => {
+    await ensureAdminAuth();
+    
+    // Get plan details
+    const planSnap = await getDoc(doc(db, "plans", planId));
+    if (!planSnap.exists()) throw new Error("Plan not found");
+    const plan = planSnap.data();
+
+    // Map quotas based on plan
+    let includedNews = 0;
+    let bonusNews = 0;
+    if (planId === "3day") includedNews = 30;
+    else if (planId === "1mon") { includedNews = 400; bonusNews = 50; }
+    else if (planId === "3mon") { includedNews = 1100; bonusNews = 100; }
+    else if (planId === "6mon") { includedNews = 5000; bonusNews = 200; }
+    else { includedNews = plan.aiQuota || 500; }
+
+    const total = includedNews + bonusNews;
+
+    // Update Order
+    const q = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const orderId = snap.docs[0].id;
+      const currentUsed = snap.docs[0].data().usedNews || 0;
+      await updateDoc(doc(db, "orders", orderId), {
+        planId,
+        planName: plan.name,
+        includedNews,
+        bonusNews,
+        aiQuota: total,
+        remainingNews: Math.max(0, total - currentUsed)
+      });
+    }
+
+    // Update User
+    const usersQ = query(collection(db, "users"), where("licenseKey", "==", licenseKey));
+    const userSnap = await getDocs(usersQ);
+    if (!userSnap.empty) {
+      const currentUsed = userSnap.docs[0].data().usedNews || 0;
+      await updateDoc(doc(db, "users", userSnap.docs[0].id), {
+        planId,
+        planName: plan.name,
+        includedNews,
+        bonusNews,
+        totalNewsQuota: total,
+        remainingNews: Math.max(0, total - currentUsed)
+      });
     }
   },
 };

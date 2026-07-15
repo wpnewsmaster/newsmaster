@@ -1089,11 +1089,54 @@ Thank you for supporting Wp NewsMaster.
                           </div>
 
                           {order.licenseKey ? (
-                            <div className="bg-slate-50 border border-slate-150 rounded-xl p-3 flex items-center justify-between font-mono">
-                              <span className="text-xs text-slate-700 font-bold select-all overflow-x-auto whitespace-nowrap scrollbar-none">{order.licenseKey}</span>
-                              <span className="text-[9px] text-emerald-600 font-black tracking-wider uppercase ml-2 flex items-center gap-1 shrink-0 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                <Check className="w-3 h-3" /> LIVE
-                              </span>
+                            <div className="space-y-4">
+                              <div className="bg-slate-50 border border-slate-150 rounded-xl p-3 flex items-center justify-between font-mono">
+                                <span className="text-xs text-slate-700 font-bold select-all overflow-x-auto whitespace-nowrap scrollbar-none">{order.licenseKey}</span>
+                                <span className="text-[9px] text-emerald-600 font-black tracking-wider uppercase ml-2 flex items-center gap-1 shrink-0 bg-emerald-50 px-2 py-0.5 rounded-full">
+                                  <Check className="w-3 h-3" /> LIVE
+                                </span>
+                              </div>
+
+                              {/* NEW Quota Section for Customer Dashboard */}
+                              <div className="bg-white border border-slate-100 rounded-xl p-4 shadow-sm space-y-3">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <div className="p-1.5 bg-indigo-50 rounded-lg text-indigo-600">
+                                      <RefreshCw className="w-3.5 h-3.5" />
+                                    </div>
+                                    <h4 className="text-[10px] font-black text-slate-900 uppercase">News Rewrite Quota</h4>
+                                  </div>
+                                  <div className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+                                    {order.tier} Plan
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-4">
+                                  <div className="space-y-1">
+                                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wide">Consumed</p>
+                                    <p className="text-sm font-black text-slate-900">{order.usedNews || 0}</p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wide">Remaining</p>
+                                    <p className="text-sm font-black text-emerald-600">{order.remainingNews || 0}</p>
+                                  </div>
+                                </div>
+
+                                <div className="pt-1">
+                                  <div className="flex justify-between items-center mb-1.5">
+                                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">Usage Progress</span>
+                                    <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">
+                                      {Math.round(((order.usedNews || 0) / (order.totalNewsQuota || 1)) * 100)}%
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-100">
+                                    <div 
+                                      className="h-full bg-indigo-500 rounded-full transition-all duration-1000"
+                                      style={{ width: `${Math.min(100, ((order.usedNews || 0) / (order.totalNewsQuota || 1)) * 100)}%` }}
+                                    ></div>
+                                  </div>
+                                </div>
+                              </div>
                             </div>
                           ) : (
                             <p className="text-xs text-slate-400 italic">Key generation in progress...</p>

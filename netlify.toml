@@ -1,13 +1,6 @@
 [build]
   command = "npm run build"
   publish = "dist"
-  functions = "netlify/functions"
-
-# Serverless API redirect rule
-[[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api/:splat"
-  status = 200
 
 # Single Page Application (SPA) redirect rule.
 # This ensures that all traffic is routed to index.html so React Router

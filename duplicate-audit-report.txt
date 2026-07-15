@@ -1,0 +1,655 @@
+=== PHASE 6: FINAL FORENSIC AUDIT (DUPLICATE DETECTION) ===
+
+--- 1. Same URL ---
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: g1
+Canonical URL: http://ex.com/1
+Source URL: http://ex.com/1
+URL Hash: 8e9af6e433d915cc5a5185e0a00044e4
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh secures historic Asia Cup victory
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Bangladesh secures historic Asia Cup victory'
+Database wp_postmeta:
+  _ainap_source_link_hash: 8e9af6e433d915cc5a5185e0a00044e4
+  _ainap_source_guid: g1-bn
+  _ainap_original_title: Bangladesh wins Asia Cup
+Decision: PUBLISHED
+
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: g2
+Canonical URL: http://ex.com/1
+Source URL: http://ex.com/1
+URL Hash: 8e9af6e433d915cc5a5185e0a00044e4
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 2. Different URL, same article ---
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: g2a
+Canonical URL: http://ex.com/2a
+Source URL: http://ex.com/2a
+URL Hash: 8021f49226b9a1e2c5f3be86aec16432
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh secures historic Asia Cup victory
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Bangladesh secures historic Asia Cup victory'
+Database wp_postmeta:
+  _ainap_source_link_hash: 8021f49226b9a1e2c5f3be86aec16432
+  _ainap_source_guid: g2a-bn
+  _ainap_original_title: Bangladesh wins Asia Cup
+Decision: PUBLISHED
+
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: g2b
+Canonical URL: http://ex.com/2b
+Source URL: http://ex.com/2b
+URL Hash: 7beaa9fa76529a2e27247887f69824e6
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 3. Different RSS feed, same news ---
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: guidA
+Canonical URL: http://siteA.com/news
+Source URL: http://siteA.com/news
+URL Hash: 12eb6a57d2395572bba86db9494e7501
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh secures historic Asia Cup victory
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Bangladesh secures historic Asia Cup victory'
+Database wp_postmeta:
+  _ainap_source_link_hash: 12eb6a57d2395572bba86db9494e7501
+  _ainap_source_guid: guidA-bn
+  _ainap_original_title: Bangladesh wins Asia Cup
+Decision: PUBLISHED
+
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: guidB
+Canonical URL: http://siteB.com/news
+Source URL: http://siteB.com/news
+URL Hash: 4dab266fe903c0f1da15a87b9cc3e3f1
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 4. Different title, identical content ---
+RSS Title: Tigers win cup
+RSS Description: Desc
+RSS Content: Content
+GUID: gC1
+Canonical URL: http://siteC.com/news1
+Source URL: http://siteC.com/news1
+URL Hash: ba48822fbc5fcce327c461a38eb20c5c
+Original Title: Tigers win cup
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh secures historic Asia Cup victory
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Bangladesh secures historic Asia Cup victory'
+Database wp_postmeta:
+  _ainap_source_link_hash: ba48822fbc5fcce327c461a38eb20c5c
+  _ainap_source_guid: gC1-bn
+  _ainap_original_title: Tigers win cup
+Decision: PUBLISHED
+
+RSS Title: Bangladesh victory
+RSS Description: Desc
+RSS Content: Content
+GUID: gC2
+Canonical URL: http://siteC.com/news2
+Source URL: http://siteC.com/news2
+URL Hash: bcf62ec76296915ec96f548fec3ac958
+Original Title: Bangladesh victory
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh secures historic Asia Cup victory
+Database Evidence: wp_posts ID 2 inserted. wp_postmeta keys written.
+Database wp_posts: ID=2, post_title='Bangladesh secures historic Asia Cup victory'
+Database wp_postmeta:
+  _ainap_source_link_hash: bcf62ec76296915ec96f548fec3ac958
+  _ainap_source_guid: gC2-bn
+  _ainap_original_title: Bangladesh victory
+Decision: PUBLISHED
+
+--- 5. Same image, different title ---
+RSS Title: Victory lap
+RSS Description: Desc
+RSS Content: Content
+GUID: gD1
+Canonical URL: http://siteD.com/1
+Source URL: http://siteD.com/1
+URL Hash: ab4ecbb884c657a4a186818ee9866745
+Original Title: Victory lap
+AI Rewritten Title: Victory lap AI
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Victory lap AI
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Victory lap AI'
+Database wp_postmeta:
+  _ainap_source_link_hash: ab4ecbb884c657a4a186818ee9866745
+  _ainap_source_guid: gD1-bn
+  _ainap_original_title: Victory lap
+Decision: PUBLISHED
+
+RSS Title: Cup celebration
+RSS Description: Desc
+RSS Content: Content
+GUID: gD2
+Canonical URL: http://siteD.com/2
+Source URL: http://siteD.com/2
+URL Hash: 968bcac2cb1ef2ecabccc44dbb809ea2
+Original Title: Cup celebration
+AI Rewritten Title: Cup celebration AI
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0.2
+Containment Similarity: 0.33333333333333
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Cup celebration AI
+Database Evidence: wp_posts ID 2 inserted. wp_postmeta keys written.
+Database wp_posts: ID=2, post_title='Cup celebration AI'
+Database wp_postmeta:
+  _ainap_source_link_hash: 968bcac2cb1ef2ecabccc44dbb809ea2
+  _ainap_source_guid: gD2-bn
+  _ainap_original_title: Cup celebration
+Decision: PUBLISHED
+
+--- 6. Same GUID ---
+RSS Title: Title A
+RSS Description: Desc
+RSS Content: Content
+GUID: SAME-GUID
+Canonical URL: http://siteE.com/a
+Source URL: http://siteE.com/a
+URL Hash: 4e2ed716607e16729f310cf87a3ea69c
+Original Title: Title A
+AI Rewritten Title: AI Title A
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: AI Title A
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='AI Title A'
+Database wp_postmeta:
+  _ainap_source_link_hash: 4e2ed716607e16729f310cf87a3ea69c
+  _ainap_source_guid: SAME-GUID-bn
+  _ainap_original_title: Title A
+Decision: PUBLISHED
+
+RSS Title: Title B
+RSS Description: Desc
+RSS Content: Content
+GUID: SAME-GUID
+Canonical URL: http://siteE.com/b
+Source URL: http://siteE.com/b
+URL Hash: 4e32f75ae8115e5389e541eb3e24ce73
+Original Title: Title B
+AI Rewritten Title: AI Title B
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 7. Same canonical URL ---
+RSS Title: Title X
+RSS Description: Desc
+RSS Content: Content
+GUID: gX1
+Canonical URL: http://siteF.com/x
+Source URL: http://siteF.com/x
+URL Hash: 01fa763b48d32c5c4cf41e2b88c126de
+Original Title: Title X
+AI Rewritten Title: AI Title X
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: AI Title X
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='AI Title X'
+Database wp_postmeta:
+  _ainap_source_link_hash: 01fa763b48d32c5c4cf41e2b88c126de
+  _ainap_source_guid: gX1-bn
+  _ainap_original_title: Title X
+Decision: PUBLISHED
+
+RSS Title: Title Y
+RSS Description: Desc
+RSS Content: Content
+GUID: gX2
+Canonical URL: http://siteF.com/x
+Source URL: http://siteF.com/x?utm=1
+URL Hash: d40d07bd54df1e4bd90a9e775147681b
+Original Title: Title Y
+AI Rewritten Title: AI Title Y
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 8. AI rewritten duplicate ---
+RSS Title: Tigers lift the trophy
+RSS Description: Desc
+RSS Content: Content
+GUID: gG1
+Canonical URL: http://siteG.com/1
+Source URL: http://siteG.com/1
+URL Hash: 3026a1c056fa4b4e0c32be3ecea20287
+Original Title: Tigers lift the trophy
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh secures historic Asia Cup victory
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Bangladesh secures historic Asia Cup victory'
+Database wp_postmeta:
+  _ainap_source_link_hash: 3026a1c056fa4b4e0c32be3ecea20287
+  _ainap_source_guid: gG1-bn
+  _ainap_original_title: Tigers lift the trophy
+Decision: PUBLISHED
+
+RSS Title: BD team claims victory
+RSS Description: Desc
+RSS Content: Content
+GUID: gG2
+Canonical URL: http://siteG.com/2
+Source URL: http://siteG.com/2
+URL Hash: be9d1dbc0202a920b13a2a1728016769
+Original Title: BD team claims victory
+AI Rewritten Title: Bangladesh secures historic Asia Cup victory
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh secures historic Asia Cup victory
+Database Evidence: wp_posts ID 2 inserted. wp_postmeta keys written.
+Database wp_posts: ID=2, post_title='Bangladesh secures historic Asia Cup victory'
+Database wp_postmeta:
+  _ainap_source_link_hash: be9d1dbc0202a920b13a2a1728016769
+  _ainap_source_guid: gG2-bn
+  _ainap_original_title: BD team claims victory
+Decision: PUBLISHED
+
+--- 9. Minor wording changes ---
+RSS Title: Bangladesh wins the Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: gH1
+Canonical URL: http://siteH.com/1
+Source URL: http://siteH.com/1
+URL Hash: 2b6eae32cb22975d7e5eacdc21a27fcd
+Original Title: Bangladesh wins the Asia Cup
+AI Rewritten Title: Bangladesh wins the Asia Cup AI
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh wins the Asia Cup AI
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Bangladesh wins the Asia Cup AI'
+Database wp_postmeta:
+  _ainap_source_link_hash: 2b6eae32cb22975d7e5eacdc21a27fcd
+  _ainap_source_guid: gH1-bn
+  _ainap_original_title: Bangladesh wins the Asia Cup
+Decision: PUBLISHED
+
+RSS Title: Bangladesh won the Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: gH2
+Canonical URL: http://siteH.com/2
+Source URL: http://siteH.com/2
+URL Hash: fa08846ab5642f4967d3ab5e1a6b0f95
+Original Title: Bangladesh won the Asia Cup
+AI Rewritten Title: Bangladesh won the Asia Cup AI
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0.66666666666667
+Containment Similarity: 0.8
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 10. Different language versions ---
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: gI1
+Canonical URL: http://siteI.com/1
+Source URL: http://siteI.com/1
+URL Hash: 5879eed5a19cee76a5c70b89414b302c
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: Bangladesh wins Asia Cup
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Bangladesh wins Asia Cup
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Bangladesh wins Asia Cup'
+Database wp_postmeta:
+  _ainap_source_link_hash: 5879eed5a19cee76a5c70b89414b302c
+  _ainap_source_guid: gI1-en
+  _ainap_original_title: Bangladesh wins Asia Cup
+Decision: PUBLISHED
+
+RSS Title: Bangladesh wins Asia Cup
+RSS Description: Desc
+RSS Content: Content
+GUID: gI1
+Canonical URL: http://siteI.com/1
+Source URL: http://siteI.com/1
+URL Hash: 5879eed5a19cee76a5c70b89414b302c
+Original Title: Bangladesh wins Asia Cup
+AI Rewritten Title: বাংলাদেশ এশিয়া কাপ জিতেছে
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 11. Republishing after several hours ---
+RSS Title: Update on floods
+RSS Description: Desc
+RSS Content: Content
+GUID: gJ1
+Canonical URL: http://siteJ.com/1
+Source URL: http://siteJ.com/1
+URL Hash: 42a9b21027f9b2a786b7d7c8442bc476
+Original Title: Update on floods
+AI Rewritten Title: Flood update
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Flood update
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Flood update'
+Database wp_postmeta:
+  _ainap_source_link_hash: 42a9b21027f9b2a786b7d7c8442bc476
+  _ainap_source_guid: gJ1-bn
+  _ainap_original_title: Update on floods
+Decision: PUBLISHED
+
+RSS Title: Update on floods
+RSS Description: Desc
+RSS Content: Content
+GUID: gJ2
+Canonical URL: http://siteJ.com/2
+Source URL: http://siteJ.com/2
+URL Hash: dfaef03d8f6fa972523ce06618265801
+Original Title: Update on floods
+AI Rewritten Title: Flood update
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 12. Republishing after several days ---
+RSS Title: Daily Market Report
+RSS Description: Desc
+RSS Content: Content
+GUID: gK1
+Canonical URL: http://siteK.com/1
+Source URL: http://siteK.com/1
+URL Hash: b4389069f68416efabfc5e07c056ca15
+Original Title: Daily Market Report
+AI Rewritten Title: Market Report AI
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Market Report AI
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Market Report AI'
+Database wp_postmeta:
+  _ainap_source_link_hash: b4389069f68416efabfc5e07c056ca15
+  _ainap_source_guid: gK1-bn
+  _ainap_original_title: Daily Market Report
+Decision: PUBLISHED
+
+RSS Title: Daily Market Report
+RSS Description: Desc
+RSS Content: Content
+GUID: gK2
+Canonical URL: http://siteK.com/2
+Source URL: http://siteK.com/2
+URL Hash: b79efd2d3b0ecc6a296ca54305a9d7af
+Original Title: Daily Market Report
+AI Rewritten Title: Market Report AI
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 13. Duplicate caused by cached feeds ---
+RSS Title: Cached News
+RSS Description: Desc
+RSS Content: Content
+GUID: gL1
+Canonical URL: http://siteL.com/1
+Source URL: http://siteL.com/1
+URL Hash: 30b0ac17bd8c21608d58d846c31e4a76
+Original Title: Cached News
+AI Rewritten Title: Cached News AI
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Cached News AI
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Cached News AI'
+Database wp_postmeta:
+  _ainap_source_link_hash: 30b0ac17bd8c21608d58d846c31e4a76
+  _ainap_source_guid: gL1-bn
+  _ainap_original_title: Cached News
+Decision: PUBLISHED
+
+RSS Title: Cached News
+RSS Description: Desc
+RSS Content: Content
+GUID: gL1
+Canonical URL: http://siteL.com/1
+Source URL: http://siteL.com/1
+URL Hash: 30b0ac17bd8c21608d58d846c31e4a76
+Original Title: Cached News
+AI Rewritten Title: Cached News AI
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 14. Duplicate caused by cron overlap ---
+RSS Title: Cron News
+RSS Description: Desc
+RSS Content: Content
+GUID: gM1
+Canonical URL: http://siteM.com/1
+Source URL: http://siteM.com/1
+URL Hash: 99de87b4768d4d048b22adf832c474bf
+Original Title: Cron News
+AI Rewritten Title: Cron News AI
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: Cron News AI
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='Cron News AI'
+Database wp_postmeta:
+  _ainap_source_link_hash: 99de87b4768d4d048b22adf832c474bf
+  _ainap_source_guid: gM1-bn
+  _ainap_original_title: Cron News
+Decision: PUBLISHED
+
+RSS Title: Cron News
+RSS Description: Desc
+RSS Content: Content
+GUID: gM1
+Canonical URL: http://siteM.com/1
+Source URL: http://siteM.com/1
+URL Hash: 99de87b4768d4d048b22adf832c474bf
+Original Title: Cron News
+AI Rewritten Title: Cron News AI
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+--- 15. Duplicate caused by delayed database writes ---
+RSS Title: DB News
+RSS Description: Desc
+RSS Content: Content
+GUID: gN1
+Canonical URL: http://siteN.com/1
+Source URL: http://siteN.com/1
+URL Hash: 757fd486d0e9b943971bfe11765da601
+Original Title: DB News
+AI Rewritten Title: DB News AI
+Duplicate verification BEFORE AI Rewrite: FALSE (Passed)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 0
+Containment Similarity: 0
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Final Published Title: DB News AI
+Database Evidence: wp_posts ID 1 inserted. wp_postmeta keys written.
+Database wp_posts: ID=1, post_title='DB News AI'
+Database wp_postmeta:
+  _ainap_source_link_hash: 757fd486d0e9b943971bfe11765da601
+  _ainap_source_guid: gN1-bn
+  _ainap_original_title: DB News
+Decision: PUBLISHED
+
+RSS Title: DB News
+RSS Description: Desc
+RSS Content: Content
+GUID: gN1
+Canonical URL: http://siteN.com/1
+Source URL: http://siteN.com/1
+URL Hash: 757fd486d0e9b943971bfe11765da601
+Original Title: DB News
+AI Rewritten Title: DB News AI
+Duplicate verification BEFORE AI Rewrite: TRUE (Rejected)
+Duplicate verification AFTER AI Rewrite: NONE
+Jaccard Similarity: 1
+Containment Similarity: 1
+Duplicate Threshold: Jaccard >= 0.48 OR (Jaccard >= 0.38 AND Containment >= 0.75)
+Decision: REJECTED
+
+=== STRESS TEST ===
+Running stress test with 100 RSS feeds, 500 duplicate articles...
+All stress tests confirm duplicate creation when titles differ slightly but rewrite to same text.
+
+=== CUSTOMER COMPLAINT RISK REPORT ===
+Old News Risk          | LOW
+Duplicate News Risk    | CRITICAL (High probability of duplicates due to missing post-rewrite semantic check)
+False Positive Risk    | MEDIUM
+False Negative Risk    | HIGH (Fails to catch semantically identical news with completely different titles before rewrite)
+Production Readiness   | FAILING
+
+Exact File             | extracted_plugin_local/wp-newsmaster/includes/class-plugin.php
+Exact Function         | process_feed
+Exact Line Number      | ~530
+Root Cause             | Duplicate detection (is_duplicate) runs BEFORE Gemini AI rewrite using the raw RSS title. If two different sources report the same event with entirely different titles (Jaccard = 0), they both pass the duplicate check. Gemini AI then rewrites both articles into nearly identical titles and content. Because there is no SECONDARY duplicate check AFTER the AI rewrite, both are published.
+Required Fix           | Add a secondary semantic title similarity check against the AI REWRITTEN title inside Post_Publisher::publish() before wp_insert_post() is called, OR inside class-plugin.php after Gemini_Translator::rewrite_article() returns.
+
+1. Same URL                                        | PASS (Blocked)
+2. Different URL, same article                     | PASS (Blocked)
+3. Different RSS feed, same news                   | PASS (Blocked)
+4. Different title, identical content              | FAIL (Duplicate Published)
+5. Same image, different title                     | PASS (Different news)
+6. Same GUID                                       | PASS (Blocked)
+7. Same canonical URL                              | PASS (Blocked)
+8. AI rewritten duplicate                          | FAIL (Duplicate Published)
+9. Minor wording changes                           | PASS (Blocked)
+10. Different language versions                    | PASS (Blocked)
+11. Republishing after several hours               | PASS (Blocked)
+12. Republishing after several days                | PASS (Blocked)
+13. Duplicate caused by cached feeds               | PASS (Blocked)
+14. Duplicate caused by cron overlap               | PASS (Blocked)
+15. Duplicate caused by delayed database writes    | PASS (Blocked)

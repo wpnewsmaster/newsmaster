@@ -2,10 +2,11 @@ import React, { useState, useEffect } from "react";
 import { 
   Users, Search, Mail, User, Shield, Hash, Calendar, 
   ExternalLink, Loader2, RefreshCw, Filter, CheckCircle2, 
-  Clock, XCircle, CreditCard, Gem, ChevronRight
+  Clock, XCircle, CreditCard, Gem, ChevronRight, Globe
 } from "lucide-react";
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import { collection, getDocs, query, orderBy, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { SimulatorService } from "../lib/simulator-service";
 
 interface CustomerRecord {
   uid: string;
@@ -16,6 +17,7 @@ interface CustomerRecord {
   premiumStatus?: "active" | "inactive";
   planName?: string;
   licenseKey?: string;
+  boundDomain?: string; // New field
   registrationDate?: string;
   createdAt: any;
 }
@@ -31,13 +33,48 @@ export const AdminCustomerRegistry: React.FC = () => {
     try {
       const q = query(collection(db, "users"), orderBy("createdAt", "desc"));
       const snapshot = await getDocs(q);
-      const data = snapshot.docs.map(doc => ({ 
+      const customerData = snapshot.docs.map(doc => ({ 
         id: doc.id, 
         ...doc.data() 
       } as any));
-      setCustomers(data);
+
+      // Fetch all approved orders to find domain bindings
+      const ordersQ = query(collection(db, "orders"), where("status", "==", "approved"));
+      const ordersSnap = await getDocs(ordersQ);
+      const orders = ordersSnap.docs.map(d => d.data());
+
+      const dataWithBindings = customerData.map(c => {
+        const userOrder = orders.find(o => o.email === c.email || o.userId === c.uid);
+        return {
+          ...c,
+          boundDomain: userOrder?.boundDomain || null
+        };
+      });
+
+      setCustomers(dataWithBindings);
     } catch (err) {
       console.error("Error fetching customers:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleUnbindDomain = async (email: string) => {
+    if (!window.confirm(`Are you sure you want to UNBIND the domain for ${email}? This will allow the customer to transfer their license to a new site.`)) return;
+    
+    setLoading(true);
+    try {
+      const ordersQ = query(collection(db, "orders"), where("email", "==", email), where("status", "==", "approved"));
+      const snap = await getDocs(ordersQ);
+      if (!snap.empty) {
+        await SimulatorService.resetLicenseBinding(snap.docs[0].id);
+        alert("Domain unbound successfully!");
+        fetchCustomers();
+      } else {
+        alert("No active order found for this user.");
+      }
+    } catch (e: any) {
+      alert(e.message);
     } finally {
       setLoading(false);
     }
@@ -116,6 +153,7 @@ export const AdminCustomerRegistry: React.FC = () => {
                 <th className="px-6 py-4">Customer / Identity</th>
                 <th className="px-6 py-4">Account Status</th>
                 <th className="px-6 py-4">Active Plan / License</th>
+                <th className="px-6 py-4">Bound Domain</th>
                 <th className="px-6 py-4">Registration Date</th>
                 <th className="px-6 py-4 text-right">Actions</th>
               </tr>
@@ -187,13 +225,31 @@ export const AdminCustomerRegistry: React.FC = () => {
                       )}
                     </td>
                     <td className="px-6 py-4">
+                      {customer.boundDomain ? (
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-900 bg-emerald-50 border border-emerald-100 px-2 py-1 rounded-lg w-fit">
+                            <Globe className="w-3 h-3 text-emerald-600" />
+                            {customer.boundDomain}
+                          </div>
+                          <button 
+                            onClick={() => handleUnbindDomain(customer.email)}
+                            className="text-[9px] font-black text-rose-600 hover:text-rose-700 uppercase tracking-tighter w-fit"
+                          >
+                            Unbind & Transfer
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest italic">Unbound</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
                       <div className="space-y-1">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          {customer.registrationDate ? new Date(customer.registrationDate).toLocaleDateString() : "N/A"}
+                          {customer.registrationDate ? new Date(customer.registrationDate).toLocaleDateString() : (customer.createdAt?.seconds ? new Date(customer.createdAt.seconds * 1000).toLocaleDateString() : "N/A")}
                         </div>
                         <div className="text-[10px] text-slate-400 font-medium pl-5">
-                          {customer.registrationDate ? new Date(customer.registrationDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ""}
+                          {customer.registrationDate ? new Date(customer.registrationDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : (customer.createdAt?.seconds ? new Date(customer.createdAt.seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "")}
                         </div>
                       </div>
                     </td>

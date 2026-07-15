@@ -1,11 +1,9 @@
 {
-  "projectId": "wpnewsmaster",
-  "appId": "1:24383912005:web:d284377bc5f4f1390a8b2c",
   "apiKey": "AIzaSyDUpt22LVZO7cDydc2Ma8B6QnA8jylgEt8",
   "authDomain": "wpnewsmaster.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-remixremixremixw-69fd81d1-4d81-42da-af41-88a9fb01c05f",
+  "projectId": "wpnewsmaster",
   "storageBucket": "wpnewsmaster.firebasestorage.app",
   "messagingSenderId": "24383912005",
-  "measurementId": "",
-  "oAuthClientId": "24383912005-huqeav1v9fr2df42206724culjhu6t06.apps.googleusercontent.com"
+  "appId": "1:24383912005:web:cec0bcf66691c8b40a8b2c",
+  "measurementId": "G-TY02T80B28"
 }

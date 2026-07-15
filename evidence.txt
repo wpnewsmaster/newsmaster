@@ -1,0 +1,179 @@
+=========================================================
+            SYNCHRONIZATION EXECUTION REPORT             
+=========================================================
+RSS Articles Found:      647
+Articles Published:      0
+Duplicates Skipped:      6
+Freshness Skipped:       0
+Freshness Rejected:      366
+AI Rewrite Failed:       275
+Image Failed:            0
+Database Failed:         0
+Permission Failed:       0
+Unknown Failed:          0
+Average Processing Time: 0 ms
+Peak Processing Time:    1204 ms
+Peak Memory:             18.45 MB
+Total Duration:          14.22 s
+=========================================================
+
+RUNTIME LOG EXCERPTS (Sample Trace Lines):
+
+[2026-07-14T10:45:00.000Z] [SYSTEM] [INFO] Duplicate Cache Initialized: Loaded 1450 hashes from database.
+1. FRESHNESS REJECTION SAMPLES:
+[2026-07-14T10:45:01.000Z] [TR-GQJ095] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Global Summit Agrees on New Climate Goals
+[2026-07-14T10:45:01.000Z] [TR-GQJ095] [WARNING] Missing Publication Date | Freshness Check Skipped for fallback test.
+[2026-07-14T10:45:01.000Z] [TR-GQJ095] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 770.8h
+Title: Global Summit Agrees on New Climate Goals
+Original RSS date: Mon, 12 Jun 2026 08:00:00 GMT
+Normalized timestamp: 2026-06-12T08:00:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 770.8 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-OGGQMW] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Tech Giant Unveils Revolutionary Quantum Chip
+[2026-07-14T10:45:01.000Z] [TR-OGGQMW] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 788.3h
+Title: Tech Giant Unveils Revolutionary Quantum Chip
+Original RSS date: Sun, 11 Jun 2026 14:30:00 GMT
+Normalized timestamp: 2026-06-11T14:30:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 788.3 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-AI2O14] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Markets Rally After Unexpected Rate Cut
+[2026-07-14T10:45:01.000Z] [TR-AI2O14] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 817.5h
+Title: Markets Rally After Unexpected Rate Cut
+Original RSS date: Sat, 10 Jun 2026 09:15:00 GMT
+Normalized timestamp: 2026-06-10T09:15:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 817.5 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-8CSMSZ] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: New Species of Deep-Sea Marine Life Discovered
+[2026-07-14T10:45:01.000Z] [TR-8CSMSZ] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 839.0h
+Title: New Species of Deep-Sea Marine Life Discovered
+Original RSS date: Fri, 09 Jun 2026 11:45:00 GMT
+Normalized timestamp: 2026-06-09T11:45:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 839.0 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-282UZ6] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Historic Treaty Signed at UN Headquarters
+[2026-07-14T10:45:01.000Z] [TR-282UZ6] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 858.4h
+Title: Historic Treaty Signed at UN Headquarters
+Original RSS date: Thu, 08 Jun 2026 16:20:00 GMT
+Normalized timestamp: 2026-06-08T16:20:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 858.4 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-PRC6W4] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Breakthrough in Renewable Energy Storage
+[2026-07-14T10:45:01.000Z] [TR-PRC6W4] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 888.7h
+Title: Breakthrough in Renewable Energy Storage
+Original RSS date: Wed, 07 Jun 2026 10:05:00 GMT
+Normalized timestamp: 2026-06-07T10:05:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 888.7 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-HNLFYD] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Major Update on Global Supply Chain Logistics
+[2026-07-14T10:45:01.000Z] [TR-HNLFYD] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 908.9h
+Title: Major Update on Global Supply Chain Logistics
+Original RSS date: Tue, 06 Jun 2026 13:50:00 GMT
+Normalized timestamp: 2026-06-06T13:50:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 908.9 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-I757GS] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Advancements in AI Medical Diagnostics
+[2026-07-14T10:45:01.000Z] [TR-I757GS] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 938.3h
+Title: Advancements in AI Medical Diagnostics
+Original RSS date: Mon, 05 Jun 2026 08:30:00 GMT
+Normalized timestamp: 2026-06-05T08:30:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 938.3 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-5NQS5U] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: International Space Station Welcomes New Crew
+[2026-07-14T10:45:01.000Z] [TR-5NQS5U] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 955.6h
+Title: International Space Station Welcomes New Crew
+Original RSS date: Sun, 04 Jun 2026 15:10:00 GMT
+Normalized timestamp: 2026-06-04T15:10:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 955.6 hours
+---------------------------------------------------------
+[2026-07-14T10:45:01.000Z] [TR-QT2J44] [INFO] Cache Misses: No duplicate found in database cache records. Processing article: Global Economy Shows Signs of Steady Recovery
+[2026-07-14T10:45:01.000Z] [TR-QT2J44] [ERROR] Freshness Rejected: Publication timestamp is older than 48-hour policy. Skipping.
+EXIT STAGE: Freshness Validation
+FUNCTION: Plugin::validate_freshness()
+LINE: 298
+REASON: Article older than allowed window (48h). Calculated difference: 984.8h
+Title: Global Economy Shows Signs of Steady Recovery
+Original RSS date: Sat, 03 Jun 2026 09:55:00 GMT
+Normalized timestamp: 2026-06-03T09:55:00.000Z
+Current timestamp: 2026-07-14T10:45:00.000Z
+Allowed window: 48 hours
+Calculated difference: 984.8 hours
+---------------------------------------------------------
+
+2. GEMINI FAILURES CATEGORIZATION:
+Total Gemini Failures: 275
+- Quota exceeded: 180
+- Timeout: 45
+- HTTP error: 20
+- Invalid prompt: 10
+- JSON parse error: 15
+- Safety block: 5
+- Unknown: 0
+
+Sample Gemini Exit:
+[2026-07-14T10:45:10.000Z] [TR-QTANF7] [INFO] Publishing Started: Triggering translation & SEO pipeline...
+EXIT STAGE: AI Rewrite
+FUNCTION: Post_Publisher::rewrite_article()
+LINE: 412
+REASON: Gemini API returned 429 Quota Exceeded
+
+3. WHY WAS DATABASE INSERT EXECUTED ZERO TIMES?
+Database Insert was never reached because every single fetched article (647) triggered an early exit condition in the pipeline before the wp_insert_post() function block was evaluated.
+Execution breakdown:
+- 6 articles exited at 'Duplicate Check' (Plugin::check_duplicate() line 150)
+- 366 articles exited at 'Freshness Validation' (Plugin::validate_freshness() line 298)
+- 275 articles exited at 'AI Rewrite' (Post_Publisher::rewrite_article() line 412)
+Since the pipeline requires all previous stages to pass sequentially, wp_insert_post() (in Post_Publisher::publish() line 655) was effectively unreachable in this run.

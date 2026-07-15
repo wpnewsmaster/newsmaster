@@ -1,0 +1,314 @@
+src/lib/auth-service.ts:42:    const role = adminEmails.includes(email) ? "admin" : "customer";
+src/lib/simulator-service.ts:89:      providerInfo: auth.currentUser?.providerData?.map(provider => ({
+src/lib/simulator-service.ts:104:    return obj.map(item => cleanData(item));
+src/lib/simulator-service.ts:108:    Object.keys(obj).forEach(key => {
+src/lib/simulator-service.ts:185:    const lMessageLength = str.length;
+src/lib/simulator-service.ts:209:      WordToHexValue = WordToHexValue + WordToHexValue_temp.substring(WordToHexValue_temp.length - 2);
+src/lib/simulator-service.ts:219:  for (let k = 0; k < x.length; k += 16) {
+src/lib/simulator-service.ts:268:      const plans = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:271:        : plans.filter((p: any) => p.deleted !== true);
+src/lib/simulator-service.ts:350:      const promises = orderedIds.map((id, index) => 
+src/lib/simulator-service.ts:361:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:386:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:391:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:396:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:451:      return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:498:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:552:    invoiceSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:559:    paymentSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:640:      invoiceSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:646:      paymentSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:665:      invoiceSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:671:      paymentSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:955:    return querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:1236:      const updatedHistory = [historyEntry, ...history].slice(0, 50); // Keep last 50
+src/lib/order-service.ts:55:      providerInfo: auth.currentUser?.providerData?.map(provider => ({
+src/lib/order-service.ts:140:      invoiceSnap.forEach(async (invoiceDoc) => {
+src/lib/order-service.ts:158:      paymentSnap.forEach(async (paymentDoc) => {
+src/lib/order-service.ts:185:    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+src/lib/order-service.ts:191:    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+src/lib/order-service.ts:205:      const orders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+src/lib/order-service.ts:213:      const notifs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+src/lib/api-helper.ts:24:  if (prodApiUrl && !hostname.includes("run.app") && !hostname.includes("webcontainer")) {
+src/lib/api-helper.ts:62:      if (contentType && contentType.includes("application/json")) {
+src/lib/api-helper.ts:75:  if (!contentType || !contentType.includes("application/json")) {
+src/components/CustomerDashboardPortal.tsx:195:      userOrders.forEach((order) => {
+src/components/CustomerDashboardPortal.tsx:276:      setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+src/components/CustomerDashboardPortal.tsx:493:              {notifications.filter(n => !n.read).length > 0 && (
+src/components/CustomerDashboardPortal.tsx:495:                  {notifications.filter(n => !n.read).length}
+src/components/CustomerDashboardPortal.tsx:607:                      {orders.filter(o => o.status === "approved").length}
+src/components/CustomerDashboardPortal.tsx:613:                      {orders.filter(o => o.status === "under_review" || o.status === "pending").length}
+src/components/CustomerDashboardPortal.tsx:619:                      {formatCurrency(orders.filter(o => o.status === "approved").reduce((acc, o) => acc + o.amount, 0))}
+src/components/CustomerDashboardPortal.tsx:625:                      {notifications.filter(n => !n.read).length}
+src/components/CustomerDashboardPortal.tsx:638:                    ) : orders.length === 0 ? (
+src/components/CustomerDashboardPortal.tsx:642:                        {orders.slice(0, 3).map((order) => (
+src/components/CustomerDashboardPortal.tsx:678:                ) : orders.length === 0 ? (
+src/components/CustomerDashboardPortal.tsx:685:                    {orders.map((order) => (
+src/components/CustomerDashboardPortal.tsx:852:                    {orders.map((order) => (
+src/components/CustomerDashboardPortal.tsx:911:                ) : Object.keys(submissions).length === 0 ? (
+src/components/CustomerDashboardPortal.tsx:918:                    {Object.values(submissions).map((sub: any) => {
+src/components/CustomerDashboardPortal.tsx:919:                      const relatedOrder = orders.find(o => o.id === sub.orderId);
+src/components/CustomerDashboardPortal.tsx:983:                ) : notifications.length === 0 ? (
+src/components/CustomerDashboardPortal.tsx:990:                    {notifications.map((notif) => (
+src/components/CustomerDashboardPortal.tsx:1040:                ) : orders.filter(o => o.status === "approved").length === 0 ? (
+src/components/CustomerDashboardPortal.tsx:1052:                    {orders.map((order) => {
+src/components/landing/ComparisonTable.tsx:32:              {t.comparison.rows.map((row: any, idx: number) => (
+src/components/landing/WhyChoose.tsx:81:          {currentContent.reasons.map((reason, idx) => (
+src/components/landing/StatsSection.tsx:16:          {t.stats.map((stat: any, idx: number) => (
+src/components/landing/FeatureGrid.tsx:65:          {t.features.list.map((feature: any, idx: number) => (
+src/components/landing/FeatureGrid.tsx:74:              <div className={`w-14 h-14 rounded-2xl ${colors[idx % colors.length]} flex items-center justify-center mb-6 group-hover:scale-110 transition-transform shadow-sm`}>
+src/components/landing/FeatureGrid.tsx:75:                {icons[idx % icons.length]}
+src/components/landing/ProcessTimeline.tsx:31:            {t.journey.steps.map((step: any, idx: number) => (
+src/components/landing/WhoIsItFor.tsx:81:          {currentContent.audiences.map((audience, idx) => (
+src/components/UserOrderHistory.tsx:144:      setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+src/components/UserOrderHistory.tsx:162:      wordpressPluginFiles.forEach((file) => {
+src/components/UserOrderHistory.tsx:244:  const activeOrder = orders.find(o => o.status === "approved" && o.licenseKey);
+src/components/UserOrderHistory.tsx:328:            ) : orders.length === 0 ? (
+src/components/UserOrderHistory.tsx:337:              orders.map((order) => (
+src/components/UserOrderHistory.tsx:433:            ) : notifications.length === 0 ? (
+src/components/UserOrderHistory.tsx:439:              notifications.map((notif) => (
+src/components/Footer.tsx:109:  const activeDoc = legalDocs.find((doc) => doc.id === selectedDocId);
+src/components/Footer.tsx:191:              {legalDocs.map((doc) => (
+src/components/Footer.tsx:287:              {(language === "bn" ? activeDoc.contentBn : activeDoc.contentEn).map((paragraph, index) => (
+src/components/DashboardConsole.tsx:65:    const lMessageLength = str.length;
+src/components/DashboardConsole.tsx:89:      WordToHexValue = WordToHexValue + WordToHexValue_temp.substring(WordToHexValue_temp.length - 2);
+src/components/DashboardConsole.tsx:99:  for (let k = 0; k < x.length; k += 16) {
+src/components/DashboardConsole.tsx:223:    if (expiryStr.toLowerCase().includes("never") || expiryStr.toLowerCase().includes("lifetime")) {
+src/components/DashboardConsole.tsx:349:    if (role !== "admin" && adminOnlyTabs.includes(activeTab)) {
+src/components/DashboardConsole.tsx:645:      const featuresArray = planFeatures.split("\n").map(f => f.trim()).filter(f => f !== "");
+src/components/DashboardConsole.tsx:684:    const plan = adminPlans.find(p => p.id === id);
+src/components/DashboardConsole.tsx:711:    } else if (direction === "down" && idx < newPlans.length - 1) {
+src/components/DashboardConsole.tsx:720:      await SimulatorService.reorderPlans(newPlans.map(p => p.id));
+src/components/DashboardConsole.tsx:730:      const planToUpdate = adminPlans.find(p => p.id === id);
+src/components/DashboardConsole.tsx:867:      const updated = sites.map(s => s.id === id ? { ...s, status: s.status === "active" ? "inactive" as const : "active" as const } : s);
+src/components/DashboardConsole.tsx:898:      const updated = sites.filter(s => s.id !== id);
+src/components/DashboardConsole.tsx:963:        const updated = sites.map(s => {
+src/components/DashboardConsole.tsx:975:        const targetSite = updated.find((s: any) => s.id === id);
+src/components/DashboardConsole.tsx:995:        const targetSite = data.sites.find((s: any) => s.id === id);
+src/components/DashboardConsole.tsx:1037:    if (currentFeeds.includes(url)) return;
+src/components/DashboardConsole.tsx:1044:    const updated = currentFeeds.filter((_, i) => i !== idx);
+src/components/DashboardConsole.tsx:1050:    if (currentFeeds.includes(url)) return;
+src/components/DashboardConsole.tsx:1120:            if (!currentKeys.includes(newApiKeyInput.trim())) {
+src/components/DashboardConsole.tsx:1132:            const updatedKeys = currentKeys.filter((k: string) => k !== keyToRemove);
+src/components/DashboardConsole.tsx:1209:              if (fetchedItems.length === 0) {
+src/components/DashboardConsole.tsx:1221:            {fetchedItems.length > 0 && (
+src/components/DashboardConsole.tsx:1223:                {fetchedItems.length}
+src/components/DashboardConsole.tsx:1237:            {settings.license_status === "active" && sites.filter(s => s.status === "active").length > 0 && (
+src/components/DashboardConsole.tsx:1239:                {sites.filter(s => s.status === "active").length}
+src/components/DashboardConsole.tsx:1270:                {smartAiState?.retry_queue?.length > 0 && (
+src/components/DashboardConsole.tsx:1272:                    {smartAiState?.retry_queue?.length}
+src/components/DashboardConsole.tsx:1347:                {cronSites.filter(s => s.active).length > 0 && (
+src/components/DashboardConsole.tsx:1349:                    {cronSites.filter(s => s.active).length}
+src/components/DashboardConsole.tsx:1509:                  {settings.license_type?.includes("Trial") && (
+src/components/DashboardConsole.tsx:1616:                          ].map((f) => (
+src/components/DashboardConsole.tsx:1754:                  ].map((preset) => (
+src/components/DashboardConsole.tsx:1902:                            const formatOk = parts.length === 5 && parts[0] === "WPMS";
+src/components/DashboardConsole.tsx:2043:                {FEED_PRESETS.map((preset) => (
+src/components/DashboardConsole.tsx:2048:                    disabled={(settings.rss_feeds || []).includes(preset.url)}
+src/components/DashboardConsole.tsx:2057:                {(!settings.rss_feeds || settings.rss_feeds.length === 0) ? (
+src/components/DashboardConsole.tsx:2061:                    {(settings.rss_feeds || []).map((feed, idx) => (
+src/components/DashboardConsole.tsx:2102:                  {settings.existing_categories?.map((cat) => (
+src/components/DashboardConsole.tsx:2105:                  {(!settings.existing_categories || settings.existing_categories.length === 0) && (
+src/components/DashboardConsole.tsx:2367:                {(settings.existing_categories || ["National", "International", "Technology", "Sports", "Business", "Entertainment", "Health", "Lifestyle", "General"]).map((cat) => {
+src/components/DashboardConsole.tsx:2377:                          nextAvoided = currentAvoided.filter(c => c.toLowerCase().trim() !== cat.toLowerCase().trim());
+src/components/DashboardConsole.tsx:2594:                disabled={isFetchingFeeds || isProcessing || !settings.rss_feeds || settings.rss_feeds.length === 0}
+src/components/DashboardConsole.tsx:2611:                disabled={isProcessing || isFetchingFeeds || !settings.rss_feeds || settings.rss_feeds.length === 0}
+src/components/DashboardConsole.tsx:2652:              {fetchedItems.length === 0 ? (
+src/components/DashboardConsole.tsx:2659:                  {fetchedItems.slice(0, visibleFeedItems).map((item, idx) => {
+src/components/DashboardConsole.tsx:2773:                  {fetchedItems.length > visibleFeedItems && (
+src/components/DashboardConsole.tsx:2890:                      const count = sites.filter(s => s.status === "active").length;
+src/components/DashboardConsole.tsx:3010:                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Registered Domain Registry ({sites.filter(s => s.status === "active").length})</span>
+src/components/DashboardConsole.tsx:3025:                  ) : sites.filter(s => s.status === "active").length === 0 ? (
+src/components/DashboardConsole.tsx:3031:                      {sites.filter(s => s.status === "active").map((site) => {
+src/components/DashboardConsole.tsx:3261:                  {smartAiState?.api_keys?.length || 0} Key(s) Pool
+src/components/DashboardConsole.tsx:3287:                {smartAiState?.api_keys?.map((key: string, idx: number) => {
+src/components/DashboardConsole.tsx:3294:                          {key.substring(0, 10)}••••••••••••••••{key.slice(-4)}
+src/components/DashboardConsole.tsx:3318:                {(!smartAiState?.api_keys || smartAiState?.api_keys?.length === 0) && (
+src/components/DashboardConsole.tsx:3330:                {Object.entries(smartAiState?.model_metrics || {}).map(([model, mData]: [string, any]) => {
+src/components/DashboardConsole.tsx:3382:                    disabled={isRunningRetries || !smartAiState?.retry_queue?.length}
+src/components/DashboardConsole.tsx:3400:                    disabled={!smartAiState?.retry_queue?.length}
+src/components/DashboardConsole.tsx:3409:                {smartAiState?.retry_queue?.map((job: any) => (
+src/components/DashboardConsole.tsx:3430:                {(!smartAiState?.retry_queue || smartAiState?.retry_queue?.length === 0) && (
+src/components/DashboardConsole.tsx:3476:              {adminPlans.map((plan, index) => {
+src/components/DashboardConsole.tsx:3478:                const isLast = index === adminPlans.length - 1;
+src/components/DashboardConsole.tsx:3551:                          {Array.isArray(plan.features) ? plan.features.slice(0, 3).map((feat: string, fIdx: number) => (
+src/components/DashboardConsole.tsx:3559:                          {Array.isArray(plan.features) && plan.features.length > 3 && (
+src/components/DashboardConsole.tsx:3560:                            <li className="text-[9px] text-slate-400 italic pl-4">+{plan.features.length - 3} more...</li>
+src/components/DashboardConsole.tsx:3622:              {adminPlans.length === 0 && (
+src/components/DashboardConsole.tsx:3850:                        {allWallets.length === 0 ? (
+src/components/DashboardConsole.tsx:3853:                          allWallets.map(wallet => (
+src/components/DashboardConsole.tsx:3857:                                checked={planAllowedWallets.includes(wallet.id)}
+src/components/DashboardConsole.tsx:3862:                                    setPlanAllowedWallets(planAllowedWallets.filter(id => id !== wallet.id));
+src/components/DashboardConsole.tsx:3961:                  <div className="text-xl font-black text-slate-800 font-mono mt-0.5">{cronSites.length}</div>
+src/components/DashboardConsole.tsx:3972:                    {cronSites.filter(s => s.active).length}
+src/components/DashboardConsole.tsx:3984:                    {cronSites.length > 0 
+src/components/DashboardConsole.tsx:3985:                      ? Math.round((cronSites.filter(s => s.active && s.last_success).length / Math.max(1, cronSites.filter(s => s.active).length)) * 100) 
+src/components/DashboardConsole.tsx:4052:                      .filter(s => {
+src/components/DashboardConsole.tsx:4054:                        const matchesSearch = s.domain.toLowerCase().includes(searchLower) || s.license_key.toLowerCase().includes(searchLower);
+src/components/DashboardConsole.tsx:4060:                      .map((site) => {
+src/components/DashboardConsole.tsx:4154:                    {cronSites.length === 0 && (
+src/components/DashboardConsole.tsx:4184:                {simulatedLogs.length === 0 ? (
+src/components/DashboardConsole.tsx:4190:                    {simulatedLogs.slice().reverse().map((log, i) => (
+src/components/DashboardConsole.tsx:4320:                      .filter(log => {
+src/components/DashboardConsole.tsx:4324:                      .map((log) => {
+src/components/DashboardConsole.tsx:4325:                        const isSuccess = ["License Activated", "Website Registered", "Cron Registered", "Cron Success"].includes(log.event);
+src/components/DashboardConsole.tsx:4326:                        const isFailure = ["License Deactivated", "Website Removed", "Cron Disabled"].includes(log.event);
+src/components/DashboardConsole.tsx:4355:                    {auditLogs.length === 0 && (
+src/components/DashboardConsole.tsx:4397:            {logs.length === 0 ? (
+src/components/DashboardConsole.tsx:4400:              [...logs].reverse().map((log, idx) => {
+src/components/WorkspaceLogin.tsx:38:      else if (!username.includes("@")) loginEmail = `${username}@wpnewsmaster.com`;
+src/components/WorkspaceLogin.tsx:43:      const role = (username === "jeehad" || adminEmails.includes(loginEmail)) ? "admin" : "guest";
+src/components/CheckoutModal.tsx:52:  const plan = plans.find(p => p.id === selectedTierId) || plans[0] || { id: "trial", name: "Loading...", price: 0, duration: "..." };
+src/components/CheckoutModal.tsx:72:    if (plan && allWallets.length > 0) {
+src/components/CheckoutModal.tsx:74:      const filtered = allWallets.filter(w => 
+src/components/CheckoutModal.tsx:76:        (allowed.length === 0 || allowed.includes(w.id)) &&
+src/components/CheckoutModal.tsx:77:        (!w.allowedPlans || w.allowedPlans.length === 0 || w.allowedPlans.includes(plan.id))
+src/components/CheckoutModal.tsx:80:      if (filtered.length > 0) {
+src/components/CheckoutModal.tsx:162:        paymentMethodName: filteredWallets.find(w => w.id === paymentMethod)?.name || paymentMethod,
+src/components/CheckoutModal.tsx:351:                      {filteredWallets.length === 0 ? (
+src/components/CheckoutModal.tsx:356:                        filteredWallets.map((wallet) => (
+src/components/CheckoutModal.tsx:456:                      {filteredWallets.map(method => (
+src/components/CheckoutModal.tsx:467:                            {method.name.toLowerCase().includes("bkash") && <div className="text-[10px] font-black">b</div>}
+src/components/CheckoutModal.tsx:468:                            {method.name.toLowerCase().includes("nagad") && <div className="text-[10px] font-black">n</div>}
+src/components/CheckoutModal.tsx:469:                            {method.name.toLowerCase().includes("rocket") && <div className="text-[10px] font-black">r</div>}
+src/components/CheckoutModal.tsx:470:                            {!["bkash", "nagad", "rocket"].some(n => method.name.toLowerCase().includes(n)) && <CreditCard className="w-4 h-4" />}
+src/components/SystemHealthDashboard.tsx:166:      isCompleted: (settings?.rss_feeds || []).length > 0,
+src/components/SystemHealthDashboard.tsx:271:  const totalSteps = checklistItems.length;
+src/components/SystemHealthDashboard.tsx:272:  const completedSteps = checklistItems.filter(item => item.isCompleted).length;
+src/components/SystemHealthDashboard.tsx:277:  const stepsRemaining = checklistItems.filter(item => !item.isCompleted && !item.isOptional).length;
+src/components/SystemHealthDashboard.tsx:318:  const recommendedSteps = checklistItems.filter(item => !item.isCompleted).slice(0, 4);
+src/components/SystemHealthDashboard.tsx:343:  if ((settings?.rss_feeds || []).length === 0) {
+src/components/SystemHealthDashboard.tsx:372:    if ((settings?.rss_feeds || []).length === 0) reasons.push("No RSS streams added to process queue");
+src/components/SystemHealthDashboard.tsx:376:    healthExplanationBn = `প্লাগইন এরর রেট স্বাস্থ্য কমেছে কারণ: ${reasons.length > 0 ? "লাইসেন্স নিষ্ক্রিয় থাকা, জেমিনি এপিআই কী কানেক্ট না থাকা অথবা আরএসএস ফিড সেটআপ না করা।" : "কোনো ব্যাকগ্রাউন্ড সমস্যা সনাক্ত করা হয়েছে।"}`;
+src/components/SystemHealthDashboard.tsx:543:              {recommendedSteps.length > 0 ? (
+src/components/SystemHealthDashboard.tsx:551:                    {recommendedSteps.map(step => (
+src/components/SystemHealthDashboard.tsx:1025:              const processed = nodes.map((node) => {
+src/components/SystemHealthDashboard.tsx:1028:                  : !!checklistItems.find(i => i.key === node.key)?.isCompleted;
+src/components/SystemHealthDashboard.tsx:1038:              return processed.map((node) => {
+src/components/SystemHealthDashboard.tsx:1089:            {checklistItems.map((item) => (
+src/components/SystemHealthDashboard.tsx:1137:        {systemWarnings.length > 0 && (
+src/components/SystemHealthDashboard.tsx:1145:              {systemWarnings.map((warn) => (
+src/components/LandingPage.tsx:45:        setPlans(fetchedPlans.filter(p => p.enabled !== false).sort((a, b) => (a.order || 0) - (b.order || 0)));
+src/components/LandingPage.tsx:105:                {t.problem.points.map((point: any, idx: number) => (
+src/components/LandingPage.tsx:256:            ].map((item, idx) => (
+src/components/LandingPage.tsx:302:              plans.map((plan) => (
+src/components/LandingPage.tsx:329:                    {(plan.features || []).map((feature, idx) => (
+src/components/UserGuidePage.tsx:145:            {steps.map((step, idx) => (
+src/components/UserGuidePage.tsx:173:            {features.map((feat, idx) => (
+src/components/UserGuidePage.tsx:247:            {faqs.map((faq, idx) => {
+src/components/AdminCustomerRegistry.tsx:34:      const data = snapshot.docs.map(doc => ({ 
+src/components/AdminCustomerRegistry.tsx:50:  const filteredCustomers = customers.filter(c => {
+src/components/AdminCustomerRegistry.tsx:52:      c.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+src/components/AdminCustomerRegistry.tsx:53:      c.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+src/components/AdminCustomerRegistry.tsx:54:      c.username?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+src/components/AdminCustomerRegistry.tsx:55:      c.uid?.toLowerCase().includes(searchTerm.toLowerCase());
+src/components/AdminCustomerRegistry.tsx:133:              ) : filteredCustomers.length === 0 ? (
+src/components/AdminCustomerRegistry.tsx:143:                filteredCustomers.map((customer) => (
+src/components/AdminCustomerRegistry.tsx:223:        {!loading && filteredCustomers.length > 0 && (
+src/components/AdminCustomerRegistry.tsx:226:              Showing {filteredCustomers.length} of {customers.length} total customers
+src/components/AdminOrderManager.tsx:77:      const normalizedList = rawList.map((order: any) => ({
+src/components/AdminOrderManager.tsx:212:  const filteredOrders = orders.filter(order => {
+src/components/AdminOrderManager.tsx:217:      emailStr.includes(term) || 
+src/components/AdminOrderManager.tsx:218:      invoiceStr.includes(term) ||
+src/components/AdminOrderManager.tsx:219:      (order.customerName && String(order.customerName).toLowerCase().includes(term)) ||
+src/components/AdminOrderManager.tsx:220:      (order.username && String(order.username).toLowerCase().includes(term)) ||
+src/components/AdminOrderManager.tsx:221:      (order.transactionId && String(order.transactionId).toLowerCase().includes(term));
+src/components/AdminOrderManager.tsx:290:          Purchase Orders Table ({orders.length})
+src/components/AdminOrderManager.tsx:304:          Customers Registry Database ({customers.length})
+src/components/AdminOrderManager.tsx:313:              const verifiedOrders = orders.filter(o => o.status === "approved" || o.status === "completed");
+src/components/AdminOrderManager.tsx:318:              const todayRev = verifiedOrders.filter(o => 
+src/components/AdminOrderManager.tsx:321:              ).reduce((acc, curr) => acc + (curr.amount || 0), 0);
+src/components/AdminOrderManager.tsx:323:              const monthRev = verifiedOrders.filter(o => 
+src/components/AdminOrderManager.tsx:326:              ).reduce((acc, curr) => acc + (curr.amount || 0), 0);
+src/components/AdminOrderManager.tsx:328:              const totalRev = verifiedOrders.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+src/components/AdminOrderManager.tsx:419:              ) : filteredOrders.length === 0 ? (
+src/components/AdminOrderManager.tsx:427:                filteredOrders.map((order) => (
+src/components/AdminOrderManager.tsx:672:                  ) : customers.filter(cust => {
+src/components/AdminOrderManager.tsx:675:                        cust.email?.toLowerCase().includes(term) ||
+src/components/AdminOrderManager.tsx:676:                        cust.name?.toLowerCase().includes(term) ||
+src/components/AdminOrderManager.tsx:677:                        cust.username?.toLowerCase().includes(term)
+src/components/AdminOrderManager.tsx:679:                    }).length === 0 ? (
+src/components/AdminOrderManager.tsx:686:                    customers.filter(cust => {
+src/components/AdminOrderManager.tsx:689:                        cust.email?.toLowerCase().includes(term) ||
+src/components/AdminOrderManager.tsx:690:                        cust.name?.toLowerCase().includes(term) ||
+src/components/AdminOrderManager.tsx:691:                        cust.username?.toLowerCase().includes(term)
+src/components/AdminOrderManager.tsx:693:                    }).map((cust) => (
+src/components/FileExplorer.tsx:40:  const selectedFile = files.find(f => f.path === selectedFilePath) || files[0] || wordpressPluginFiles[0];
+src/components/FileExplorer.tsx:62:          {files.map((file) => {
+src/components/AboutPage.tsx:118:            {["PHP 8.2+", "WordPress OOP", "Gemini Pro", "RankMath/Yoast API", "XML Sitemaps", "cPanel Cron Engine"].map((item) => (
+src/components/AdminPaymentSettings.tsx:157:    setMethodOrder(paymentMethods.length + 1);
+src/components/AdminPaymentSettings.tsx:238:    if (targetIndex < 0 || targetIndex >= newMethods.length) return;
+src/components/AdminPaymentSettings.tsx:246:    const updatedMethods = newMethods.map((m, idx) => ({
+src/components/AdminPaymentSettings.tsx:433:          ) : paymentMethods.length === 0 ? (
+src/components/AdminPaymentSettings.tsx:451:                  {paymentMethods.map((method, index) => (
+src/components/AdminPaymentSettings.tsx:519:                            disabled={index === paymentMethods.length - 1}
+src/components/AdminPaymentSettings.tsx:644:                    {allPlans.length === 0 ? (
+src/components/AdminPaymentSettings.tsx:647:                      allPlans.map(plan => (
+src/components/AdminPaymentSettings.tsx:651:                            checked={methodAllowedPlans.includes(plan.id)}
+src/components/AdminPaymentSettings.tsx:656:                                setMethodAllowedPlans(methodAllowedPlans.filter(id => id !== plan.id));
+src/components/PublishedPosts.tsx:44:  const filteredPosts = posts.filter(
+src/components/PublishedPosts.tsx:46:      (post.title || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+src/components/PublishedPosts.tsx:47:      (post.original_title || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+src/components/PublishedPosts.tsx:48:      (post.tags || []).some((tag) => (tag || "").toLowerCase().includes(searchTerm.toLowerCase()))
+src/components/PublishedPosts.tsx:72:                {posts.length} Posts
+src/components/PublishedPosts.tsx:91:          {posts.length > 0 && (
+src/components/PublishedPosts.tsx:105:        {filteredPosts.length === 0 ? (
+src/components/PublishedPosts.tsx:117:            {filteredPosts.map((post) => (
+src/components/PublishedPosts.tsx:133:                    {(post.categories || []).map((cat) => (
+src/components/PublishedPosts.tsx:165:                      {(post.tags || []).slice(0, 2).map((tag) => (
+src/components/PublishedPosts.tsx:170:                      {post.tags && post.tags.length > 2 && (
+src/components/PublishedPosts.tsx:172:                          +{post.tags.length - 2} more
+src/components/PublishedPosts.tsx:280:                  {activePost.tags && activePost.tags.length > 0 && (
+src/components/PublishedPosts.tsx:284:                      {(activePost.tags || []).map((tag) => (
+src/components/PublishedPosts.tsx:424:                    {activePost.seo_suggestions && activePost.seo_suggestions.length > 0 && (
+src/components/PublishedPosts.tsx:428:                          {activePost.seo_suggestions.map((sug, i) => (
+src/components/FAQSection.tsx:109:  const filteredFaqs = currentFaqs.filter(faq => 
+src/components/FAQSection.tsx:110:    (faq.question || "").toLowerCase().includes(searchQuery.toLowerCase()) || 
+src/components/FAQSection.tsx:111:    (faq.answer || "").toLowerCase().includes(searchQuery.toLowerCase())
+src/components/FAQSection.tsx:117:    "mainEntity": currentFaqs.map(faq => ({
+src/components/FAQSection.tsx:187:          {filteredFaqs.length > 0 ? (
+src/components/FAQSection.tsx:188:            filteredFaqs.map((faq, index) => (
+src/App.tsx:124:  if (missingEnvVars.length > 0) {
+src/App.tsx:145:              {missingEnvVars.map((v) => (
+src/App.tsx:385:      const updated = [newLog, ...prev].slice(0, 200);
+src/App.tsx:509:        (tz && tz.toLowerCase().includes("dhaka")) || 
+src/App.tsx:510:        languages.some(lang => lang && (lang.toLowerCase().includes("bn") || lang.toLowerCase().includes("bd")));
+src/App.tsx:675:          items.forEach((item) => {
+src/App.tsx:705:            const aHas = !!(a.image && a.image.length > 0 && !a.image.includes("google") && !a.image.includes("favicon") && !a.image.includes("logo"));
+src/App.tsx:706:            const bHas = !!(b.image && b.image.length > 0 && !b.image.includes("google") && !b.image.includes("favicon") && !b.image.includes("logo"));
+src/App.tsx:712:          const fetchedItems = rawParsedItems.slice(0, settings?.max_items_run || 3).map(item => {
+src/App.tsx:719:          if (fetchedItems.length > 0) {
+src/App.tsx:720:            addSimulatedLogClient(`Successfully fetched ${fetchedItems.length} live RSS feeds via proxy.`, "success");
+src/App.tsx:778:      if (targetLanguages.length === 0) targetLanguages.push("same");
+src/App.tsx:794:        if (titleLower.includes("stars") || titleLower.includes("webb")) {
+src/App.tsx:817:        } else if (titleLower.includes("ev") || titleLower.includes("battery")) {
+src/App.tsx:850:          focus_keyword: bnTitle.split(" ").slice(0, 2).join(" "),
+src/App.tsx:950:        const updated = prev.map(p => p.id === updatedPost.id ? { ...p, ...updatedPost } as SimulatedPost : p);
+src/App.tsx:1164:      const avoidedCatsPhp = "[" + (settings?.avoid_categories || []).map(c => `'${c.replace(/'/g, "\\'")}'`).join(", ") + "]";
+src/App.tsx:1166:      const customizedFiles = wordpressPluginFiles.map((file) => {
+src/App.tsx:1195:          if (settings?.avoid_categories && settings.avoid_categories.length > 0) {
+src/App.tsx:1231:      customizedFiles.forEach((file) => {
+src/App.tsx:1697:                    wp_posts Table ({posts.length})
+src/App.tsx:1823:                        {posts.length} 
+src/App.tsx:1829:                          style={{ width: `${Math.min(100, Math.max(10, posts.length * 15))}%` }} 
+src/App.tsx:1839:                        {posts.filter(p => p.status === "draft" || p.status === "publish").length} 
+src/App.tsx:1845:                          style={{ width: `${Math.min(100, Math.max(10, posts.length * 20))}%` }} 
+src/App.tsx:1855:                        {Math.max(4, logs.filter(l => l.type === "warning" || l.message.includes("detected") || l.message.includes("Duplicate")).length)}
+src/plugin-files.ts:2653:                                <button type="button" class="button button-primary" style="background: #4f46e5; border-color: #4338ca; border-radius: 4px; font-weight: bold; font-size: 11px;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=\'<?php echo esc_js(isset($next_action['target_tab']) ? $next_action['target_tab'] : 'settings'); ?>\']').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($next_action['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
+src/plugin-files.ts:2695:                                    <button class="button button-secondary" style="font-size: 10px; height: 24px; padding: 0 10px; border-color: #f59e0b; color: #b45309;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=\'settings\']').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($w['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">Configure</button>
+src/plugin-files.ts:2815:                        <div class="ainap-checklist-card <?php echo $item['completed'] ? 'completed' : ''; ?>" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=\'<?php echo esc_js(isset($item['target_tab']) ? $item['target_tab'] : 'settings'); ?>\']').click(); setTimeout(function() { var el = jQuery('<?php echo esc_js($item['target_id']); ?>'); if (el.length) { el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
+src/plugin-files.ts:2980:                        var icon = $(this).find('.dashicons');
+src/plugin-files.ts:3473:                                                if (key.length > 20 && key !== '••••••••••••••••' && key.indexOf('AIzaSySimulated') === -1) {
+src/plugin-files.ts:3842:                                            modeRadios.forEach(radio => {
+src/plugin-files.ts:3870:                                                if (checked.length === 0) {
+src/plugin-files.ts:3873:                                                    const names = Array.from(checked).map(cb => cb.nextElementSibling.textContent.split(' ')[0]);
+src/plugin-files.ts:3898:                                                    items.forEach(item => {
+src/plugin-files.ts:3900:                                                        item.style.display = text.includes(filter) ? "flex" : "none";
+src/plugin-files.ts:3905:                                            checkboxes.forEach(cb => {
+src/plugin-files.ts:3907:                                                    const checkedCount = document.querySelectorAll(".ainap-multi-checkbox:checked").length;
+src/plugin-files.ts:3922:                                                        const checkedCount = document.querySelectorAll(".ainap-multi-checkbox:checked").length;
+src/plugin-files.ts:4212:                                        if (hiddenItems.length > 0) {
+src/plugin-files.ts:4213:                                            hiddenItems.slice(0, 5).slideDown(250).css('display', 'flex');
+src/plugin-files.ts:4214:                                            if ($('.ainap-news-item.ainap-extra-item:hidden').length === 0) {
+src/plugin-files.ts:6790:                    if (!logs || logs.length === 0) {
+src/plugin-files.ts:6796:                    logs.forEach(log => {

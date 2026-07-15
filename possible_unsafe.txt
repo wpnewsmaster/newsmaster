@@ -1,0 +1,160 @@
+src/lib/simulator-service.ts:104:    return obj.map(item => cleanData(item));
+src/lib/simulator-service.ts:108:    Object.keys(obj).forEach(key => {
+src/lib/simulator-service.ts:268:      const plans = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:271:        : plans.filter((p: any) => p.deleted !== true);
+src/lib/simulator-service.ts:350:      const promises = orderedIds.map((id, index) => 
+src/lib/simulator-service.ts:361:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:386:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:391:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:396:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:451:      return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:498:    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:552:    invoiceSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:559:    paymentSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:640:      invoiceSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:646:      paymentSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:665:      invoiceSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:671:      paymentSnap.forEach(async (d) => {
+src/lib/simulator-service.ts:955:    return querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
+src/lib/simulator-service.ts:1236:      const updatedHistory = [historyEntry, ...history].slice(0, 50); // Keep last 50
+src/lib/order-service.ts:140:      invoiceSnap.forEach(async (invoiceDoc) => {
+src/lib/order-service.ts:158:      paymentSnap.forEach(async (paymentDoc) => {
+src/lib/order-service.ts:185:    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+src/lib/order-service.ts:191:    return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+src/lib/order-service.ts:205:      const orders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Order));
+src/lib/order-service.ts:213:      const notifs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Notification));
+src/components/CustomerDashboardPortal.tsx:195:      userOrders.forEach((order) => {
+src/components/CustomerDashboardPortal.tsx:276:      setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+src/components/CustomerDashboardPortal.tsx:493:              {notifications.filter(n => !n.read).length > 0 && (
+src/components/CustomerDashboardPortal.tsx:495:                  {notifications.filter(n => !n.read).length}
+src/components/CustomerDashboardPortal.tsx:607:                      {orders.filter(o => o.status === "approved").length}
+src/components/CustomerDashboardPortal.tsx:613:                      {orders.filter(o => o.status === "under_review" || o.status === "pending").length}
+src/components/CustomerDashboardPortal.tsx:619:                      {formatCurrency(orders.filter(o => o.status === "approved").reduce((acc, o) => acc + o.amount, 0))}
+src/components/CustomerDashboardPortal.tsx:625:                      {notifications.filter(n => !n.read).length}
+src/components/CustomerDashboardPortal.tsx:642:                        {orders.slice(0, 3).map((order) => (
+src/components/CustomerDashboardPortal.tsx:685:                    {orders.map((order) => (
+src/components/CustomerDashboardPortal.tsx:852:                    {orders.map((order) => (
+src/components/CustomerDashboardPortal.tsx:918:                    {Object.values(submissions).map((sub: any) => {
+src/components/CustomerDashboardPortal.tsx:919:                      const relatedOrder = orders.find(o => o.id === sub.orderId);
+src/components/CustomerDashboardPortal.tsx:990:                    {notifications.map((notif) => (
+src/components/CustomerDashboardPortal.tsx:1040:                ) : orders.filter(o => o.status === "approved").length === 0 ? (
+src/components/CustomerDashboardPortal.tsx:1052:                    {orders.map((order) => {
+src/components/landing/ComparisonTable.tsx:32:              {t.comparison.rows.map((row: any, idx: number) => (
+src/components/landing/WhyChoose.tsx:81:          {currentContent.reasons.map((reason, idx) => (
+src/components/landing/StatsSection.tsx:16:          {t.stats.map((stat: any, idx: number) => (
+src/components/landing/FeatureGrid.tsx:65:          {t.features.list.map((feature: any, idx: number) => (
+src/components/landing/ProcessTimeline.tsx:31:            {t.journey.steps.map((step: any, idx: number) => (
+src/components/landing/WhoIsItFor.tsx:81:          {currentContent.audiences.map((audience, idx) => (
+src/components/UserOrderHistory.tsx:144:      setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+src/components/UserOrderHistory.tsx:162:      wordpressPluginFiles.forEach((file) => {
+src/components/UserOrderHistory.tsx:244:  const activeOrder = orders.find(o => o.status === "approved" && o.licenseKey);
+src/components/UserOrderHistory.tsx:337:              orders.map((order) => (
+src/components/UserOrderHistory.tsx:439:              notifications.map((notif) => (
+src/components/Footer.tsx:109:  const activeDoc = legalDocs.find((doc) => doc.id === selectedDocId);
+src/components/Footer.tsx:191:              {legalDocs.map((doc) => (
+src/components/Footer.tsx:287:              {(language === "bn" ? activeDoc.contentBn : activeDoc.contentEn).map((paragraph, index) => (
+src/components/DashboardConsole.tsx:645:      const featuresArray = planFeatures.split("\n").map(f => f.trim()).filter(f => f !== "");
+src/components/DashboardConsole.tsx:684:    const plan = adminPlans.find(p => p.id === id);
+src/components/DashboardConsole.tsx:720:      await SimulatorService.reorderPlans(newPlans.map(p => p.id));
+src/components/DashboardConsole.tsx:730:      const planToUpdate = adminPlans.find(p => p.id === id);
+src/components/DashboardConsole.tsx:867:      const updated = sites.map(s => s.id === id ? { ...s, status: s.status === "active" ? "inactive" as const : "active" as const } : s);
+src/components/DashboardConsole.tsx:898:      const updated = sites.filter(s => s.id !== id);
+src/components/DashboardConsole.tsx:963:        const updated = sites.map(s => {
+src/components/DashboardConsole.tsx:975:        const targetSite = updated.find((s: any) => s.id === id);
+src/components/DashboardConsole.tsx:995:        const targetSite = data.sites.find((s: any) => s.id === id);
+src/components/DashboardConsole.tsx:1044:    const updated = currentFeeds.filter((_, i) => i !== idx);
+src/components/DashboardConsole.tsx:1132:            const updatedKeys = currentKeys.filter((k: string) => k !== keyToRemove);
+src/components/DashboardConsole.tsx:1237:            {settings.license_status === "active" && sites.filter(s => s.status === "active").length > 0 && (
+src/components/DashboardConsole.tsx:1239:                {sites.filter(s => s.status === "active").length}
+src/components/DashboardConsole.tsx:1347:                {cronSites.filter(s => s.active).length > 0 && (
+src/components/DashboardConsole.tsx:1349:                    {cronSites.filter(s => s.active).length}
+src/components/DashboardConsole.tsx:1616:                          ].map((f) => (
+src/components/DashboardConsole.tsx:1754:                  ].map((preset) => (
+src/components/DashboardConsole.tsx:2043:                {FEED_PRESETS.map((preset) => (
+src/components/DashboardConsole.tsx:2377:                          nextAvoided = currentAvoided.filter(c => c.toLowerCase().trim() !== cat.toLowerCase().trim());
+src/components/DashboardConsole.tsx:2659:                  {fetchedItems.slice(0, visibleFeedItems).map((item, idx) => {
+src/components/DashboardConsole.tsx:2890:                      const count = sites.filter(s => s.status === "active").length;
+src/components/DashboardConsole.tsx:3010:                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">Registered Domain Registry ({sites.filter(s => s.status === "active").length})</span>
+src/components/DashboardConsole.tsx:3025:                  ) : sites.filter(s => s.status === "active").length === 0 ? (
+src/components/DashboardConsole.tsx:3031:                      {sites.filter(s => s.status === "active").map((site) => {
+src/components/DashboardConsole.tsx:3294:                          {key.substring(0, 10)}••••••••••••••••{key.slice(-4)}
+src/components/DashboardConsole.tsx:3330:                {Object.entries(smartAiState?.model_metrics || {}).map(([model, mData]: [string, any]) => {
+src/components/DashboardConsole.tsx:3476:              {adminPlans.map((plan, index) => {
+src/components/DashboardConsole.tsx:3551:                          {Array.isArray(plan.features) ? plan.features.slice(0, 3).map((feat: string, fIdx: number) => (
+src/components/DashboardConsole.tsx:3853:                          allWallets.map(wallet => (
+src/components/DashboardConsole.tsx:3862:                                    setPlanAllowedWallets(planAllowedWallets.filter(id => id !== wallet.id));
+src/components/DashboardConsole.tsx:3972:                    {cronSites.filter(s => s.active).length}
+src/components/DashboardConsole.tsx:3985:                      ? Math.round((cronSites.filter(s => s.active && s.last_success).length / Math.max(1, cronSites.filter(s => s.active).length)) * 100) 
+src/components/DashboardConsole.tsx:4052:                      .filter(s => {
+src/components/DashboardConsole.tsx:4060:                      .map((site) => {
+src/components/DashboardConsole.tsx:4190:                    {simulatedLogs.slice().reverse().map((log, i) => (
+src/components/DashboardConsole.tsx:4320:                      .filter(log => {
+src/components/DashboardConsole.tsx:4324:                      .map((log) => {
+src/components/DashboardConsole.tsx:4400:              [...logs].reverse().map((log, idx) => {
+src/components/CheckoutModal.tsx:52:  const plan = plans.find(p => p.id === selectedTierId) || plans[0] || { id: "trial", name: "Loading...", price: 0, duration: "..." };
+src/components/CheckoutModal.tsx:74:      const filtered = allWallets.filter(w => 
+src/components/CheckoutModal.tsx:162:        paymentMethodName: filteredWallets.find(w => w.id === paymentMethod)?.name || paymentMethod,
+src/components/CheckoutModal.tsx:356:                        filteredWallets.map((wallet) => (
+src/components/CheckoutModal.tsx:456:                      {filteredWallets.map(method => (
+src/components/SystemHealthDashboard.tsx:272:  const completedSteps = checklistItems.filter(item => item.isCompleted).length;
+src/components/SystemHealthDashboard.tsx:277:  const stepsRemaining = checklistItems.filter(item => !item.isCompleted && !item.isOptional).length;
+src/components/SystemHealthDashboard.tsx:318:  const recommendedSteps = checklistItems.filter(item => !item.isCompleted).slice(0, 4);
+src/components/SystemHealthDashboard.tsx:551:                    {recommendedSteps.map(step => (
+src/components/SystemHealthDashboard.tsx:1025:              const processed = nodes.map((node) => {
+src/components/SystemHealthDashboard.tsx:1028:                  : !!checklistItems.find(i => i.key === node.key)?.isCompleted;
+src/components/SystemHealthDashboard.tsx:1038:              return processed.map((node) => {
+src/components/SystemHealthDashboard.tsx:1089:            {checklistItems.map((item) => (
+src/components/SystemHealthDashboard.tsx:1145:              {systemWarnings.map((warn) => (
+src/components/LandingPage.tsx:45:        setPlans(fetchedPlans.filter(p => p.enabled !== false).sort((a, b) => (a.order || 0) - (b.order || 0)));
+src/components/LandingPage.tsx:105:                {t.problem.points.map((point: any, idx: number) => (
+src/components/LandingPage.tsx:256:            ].map((item, idx) => (
+src/components/LandingPage.tsx:302:              plans.map((plan) => (
+src/components/UserGuidePage.tsx:145:            {steps.map((step, idx) => (
+src/components/UserGuidePage.tsx:173:            {features.map((feat, idx) => (
+src/components/UserGuidePage.tsx:247:            {faqs.map((faq, idx) => {
+src/components/AdminCustomerRegistry.tsx:34:      const data = snapshot.docs.map(doc => ({ 
+src/components/AdminCustomerRegistry.tsx:50:  const filteredCustomers = customers.filter(c => {
+src/components/AdminCustomerRegistry.tsx:143:                filteredCustomers.map((customer) => (
+src/components/AdminOrderManager.tsx:77:      const normalizedList = rawList.map((order: any) => ({
+src/components/AdminOrderManager.tsx:212:  const filteredOrders = orders.filter(order => {
+src/components/AdminOrderManager.tsx:313:              const verifiedOrders = orders.filter(o => o.status === "approved" || o.status === "completed");
+src/components/AdminOrderManager.tsx:318:              const todayRev = verifiedOrders.filter(o => 
+src/components/AdminOrderManager.tsx:321:              ).reduce((acc, curr) => acc + (curr.amount || 0), 0);
+src/components/AdminOrderManager.tsx:323:              const monthRev = verifiedOrders.filter(o => 
+src/components/AdminOrderManager.tsx:326:              ).reduce((acc, curr) => acc + (curr.amount || 0), 0);
+src/components/AdminOrderManager.tsx:328:              const totalRev = verifiedOrders.reduce((acc, curr) => acc + (curr.amount || 0), 0);
+src/components/AdminOrderManager.tsx:427:                filteredOrders.map((order) => (
+src/components/AdminOrderManager.tsx:672:                  ) : customers.filter(cust => {
+src/components/AdminOrderManager.tsx:686:                    customers.filter(cust => {
+src/components/AdminOrderManager.tsx:693:                    }).map((cust) => (
+src/components/FileExplorer.tsx:40:  const selectedFile = files.find(f => f.path === selectedFilePath) || files[0] || wordpressPluginFiles[0];
+src/components/FileExplorer.tsx:62:          {files.map((file) => {
+src/components/AboutPage.tsx:118:            {["PHP 8.2+", "WordPress OOP", "Gemini Pro", "RankMath/Yoast API", "XML Sitemaps", "cPanel Cron Engine"].map((item) => (
+src/components/AdminPaymentSettings.tsx:246:    const updatedMethods = newMethods.map((m, idx) => ({
+src/components/AdminPaymentSettings.tsx:451:                  {paymentMethods.map((method, index) => (
+src/components/AdminPaymentSettings.tsx:647:                      allPlans.map(plan => (
+src/components/AdminPaymentSettings.tsx:656:                                setMethodAllowedPlans(methodAllowedPlans.filter(id => id !== plan.id));
+src/components/PublishedPosts.tsx:44:  const filteredPosts = posts.filter(
+src/components/PublishedPosts.tsx:117:            {filteredPosts.map((post) => (
+src/components/PublishedPosts.tsx:165:                      {(post.tags || []).slice(0, 2).map((tag) => (
+src/components/PublishedPosts.tsx:428:                          {activePost.seo_suggestions.map((sug, i) => (
+src/components/FAQSection.tsx:109:  const filteredFaqs = currentFaqs.filter(faq => 
+src/components/FAQSection.tsx:117:    "mainEntity": currentFaqs.map(faq => ({
+src/components/FAQSection.tsx:188:            filteredFaqs.map((faq, index) => (
+src/App.tsx:145:              {missingEnvVars.map((v) => (
+src/App.tsx:385:      const updated = [newLog, ...prev].slice(0, 200);
+src/App.tsx:675:          items.forEach((item) => {
+src/App.tsx:712:          const fetchedItems = rawParsedItems.slice(0, settings?.max_items_run || 3).map(item => {
+src/App.tsx:850:          focus_keyword: bnTitle.split(" ").slice(0, 2).join(" "),
+src/App.tsx:950:        const updated = prev.map(p => p.id === updatedPost.id ? { ...p, ...updatedPost } as SimulatedPost : p);
+src/App.tsx:1166:      const customizedFiles = wordpressPluginFiles.map((file) => {
+src/App.tsx:1231:      customizedFiles.forEach((file) => {
+src/App.tsx:1839:                        {posts.filter(p => p.status === "draft" || p.status === "publish").length} 
+src/App.tsx:1855:                        {Math.max(4, logs.filter(l => l.type === "warning" || l.message.includes("detected") || l.message.includes("Duplicate")).length)}
+src/plugin-files.ts:2980:                        var icon = $(this).find('.dashicons');
+src/plugin-files.ts:3842:                                            modeRadios.forEach(radio => {
+src/plugin-files.ts:3873:                                                    const names = Array.from(checked).map(cb => cb.nextElementSibling.textContent.split(' ')[0]);
+src/plugin-files.ts:3898:                                                    items.forEach(item => {
+src/plugin-files.ts:3905:                                            checkboxes.forEach(cb => {
+src/plugin-files.ts:4213:                                            hiddenItems.slice(0, 5).slideDown(250).css('display', 'flex');
+src/plugin-files.ts:6796:                    logs.forEach(log => {

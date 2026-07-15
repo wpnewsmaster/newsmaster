@@ -326,7 +326,7 @@ export function LandingPage({ onNavigateToDemo, language, user, onLoginSuccess, 
                   </div>
 
                   <ul className="space-y-4 mb-10 flex-1">
-                    {plan.features.map((feature, idx) => (
+                    {(plan.features || []).map((feature, idx) => (
                       <li key={idx} className="flex items-start gap-3 text-sm text-slate-600 font-bold leading-tight">
                         <Check className="w-5 h-5 text-emerald-500 shrink-0" />
                         <span>{feature}</span>

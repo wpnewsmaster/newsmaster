@@ -10,6 +10,8 @@ export interface Plan {
   durationDays?: number;
   downloadLimit?: number;
   aiQuota?: number;
+  includedNews?: number;
+  bonusNews?: number;
   enabled?: boolean;
   order?: number;
   prefix?: string;
@@ -55,4 +57,41 @@ export interface Order {
   durationDays?: number;
   downloadLimit?: number;
   aiQuota?: number;
+  includedNews?: number;
+  bonusNews?: number;
+}
+
+export interface NewsQuota {
+  planId: string;
+  planName: string;
+  includedNews: number;
+  bonusNews: number;
+  totalNewsQuota: number;
+  usedNews: number;
+  remainingNews: number;
+  lastResetAt?: string;
+  history?: Array<{
+    timestamp: string;
+    action: string;
+    domain?: string;
+    newTotalUsed: number;
+  }>;
+}
+
+export interface LicenseRecord {
+  id: string;
+  licenseKey: string;
+  status: "active" | "inactive" | "suspended";
+  boundDomain?: string;
+  siteUrl?: string;
+  activatedAt: any;
+  lastSeen: any;
+  // Quota fields
+  planId?: string;
+  planName?: string;
+  includedNews: number;
+  bonusNews: number;
+  totalNewsQuota: number;
+  usedNews: number;
+  remainingNews: number;
 }

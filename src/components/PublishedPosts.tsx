@@ -43,9 +43,9 @@ export function PublishedPosts({ posts, onClear, onUpdatePost }: PublishedPostsP
 
   const filteredPosts = posts.filter(
     (post) =>
-      post.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      post.original_title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      post.tags.some((tag) => tag.toLowerCase().includes(searchTerm.toLowerCase()))
+      (post.title || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (post.original_title || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (post.tags || []).some((tag) => (tag || "").toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   const updateLocalField = (key: string, value: any) => {
@@ -130,7 +130,7 @@ export function PublishedPosts({ posts, onClear, onUpdatePost }: PublishedPostsP
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute top-2 left-2 flex gap-1.5">
-                    {post.categories.map((cat) => (
+                    {(post.categories || []).map((cat) => (
                       <span key={cat} className="px-2 py-0.5 rounded bg-blue-600/90 text-[10px] font-bold text-white uppercase tracking-wider backdrop-blur-xs">
                         {cat}
                       </span>
@@ -162,12 +162,12 @@ export function PublishedPosts({ posts, onClear, onUpdatePost }: PublishedPostsP
 
                   <div className="border-t border-slate-100 pt-3 flex items-center justify-between mt-2">
                     <div className="flex flex-wrap gap-1 max-w-[70%]">
-                      {post.tags.slice(0, 2).map((tag) => (
+                      {(post.tags || []).slice(0, 2).map((tag) => (
                         <span key={tag} className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md truncate font-medium">
                           #{tag}
                         </span>
                       ))}
-                      {post.tags.length > 2 && (
+                      {post.tags && post.tags.length > 2 && (
                         <span className="text-[9px] text-slate-400 self-center">
                           +{post.tags.length - 2} more
                         </span>
@@ -277,11 +277,11 @@ export function PublishedPosts({ posts, onClear, onUpdatePost }: PublishedPostsP
                   </div>
 
                   {/* Tags */}
-                  {activePost.tags.length > 0 && (
+                  {activePost.tags && activePost.tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 items-center border-t border-slate-100 pt-5 mb-6">
                       <Tag className="w-4 h-4 text-slate-400" />
                       <span className="text-xs font-semibold text-slate-500 mr-1.5">Bengali Tags:</span>
-                      {activePost.tags.map((tag) => (
+                      {(activePost.tags || []).map((tag) => (
                         <span key={tag} className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200">
                           {tag}
                         </span>
@@ -290,7 +290,7 @@ export function PublishedPosts({ posts, onClear, onUpdatePost }: PublishedPostsP
                   )}
 
                   {/* Database Traceability Metadata */}
-                  <div className="bg-blue-50/40 border border-blue-100/80 rounded-xl p-4">
+                  <div className="bg-blue-50/40 border border-blue-1.0.90 rounded-xl p-4">
                     <h4 className="text-xs font-bold text-blue-900 flex items-center gap-1.5 mb-2.5">
                       <ShieldCheck className="w-4 h-4 text-blue-600" />
                       wp_postmeta Keys (De-duplication Hashing)
