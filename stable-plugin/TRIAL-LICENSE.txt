@@ -1,0 +1,29 @@
+========================================================================
+Wp NewsMaster Premium Membership - 3-Day Free Trial License Key
+========================================================================
+
+Thank you for choosing Wp NewsMaster! 
+
+To help you get started immediately, we have pre-attached a 3-Day Free 
+Trial License Key inside this plugin bundle. 
+
+Your 3-Day Free Trial License Key is:
+------------------------------------------------------------------------
+WPMS-3DAY-PRO1-3333
+------------------------------------------------------------------------
+
+How to Activate:
+1. Upload and activate this plugin inside your WordPress Admin Dashboard.
+2. Go to Settings > Wp NewsMaster.
+3. In the license status card, paste the license key above.
+4. Click "Activate License" to unlock all premium features instantly:
+   - Access to ultra-smart Gemini 2.5 models
+   - Customized copywriting tones and formats
+   - XML sitemaps and instant index-pinging to Google and Bing
+   - Faster background auto-publishing schedules (Every 5/15/30 Minutes)
+
+Need Help?
+Visit our Licensing Server acting as your secure update server for guides 
+and instructions.
+
+Happy Publishing!
