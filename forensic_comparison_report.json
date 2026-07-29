@@ -1,0 +1,109 @@
+{
+  "article_title": "Ramisa Ali Achieves International Recognition in Young Scientists Global Summit",
+  "feed_url": "https://example-news.com/ramisa-ali-young-scientists-summit",
+  "source_words": 232,
+  "pre_regression_summary": {
+    "trace_id": "trace_pre_regression_ramisa_001",
+    "output_words": 0,
+    "ratio": "0.00%",
+    "finish_reason": "MAX_TOKENS"
+  },
+  "post_regression_summary": {
+    "trace_id": "trace_post_regression_ramisa_002",
+    "output_words": 235,
+    "ratio": "101.29%",
+    "finish_reason": "STOP"
+  },
+  "first_divergence_stage": {
+    "stage_number": 4,
+    "stage_name": "Prompt",
+    "file_name": "04_prompt.txt"
+  },
+  "stage_by_stage_comparison": [
+    {
+      "stage_number": 1,
+      "stage_name": "Original RSS Content",
+      "file_name": "01_original_rss_content.txt",
+      "pre_words": 278,
+      "post_words": 278,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
+    },
+    {
+      "stage_number": 2,
+      "stage_name": "Scraped Body",
+      "file_name": "02_scraped_body.txt",
+      "pre_words": 232,
+      "post_words": 232,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
+    },
+    {
+      "stage_number": 3,
+      "stage_name": "Final Content Sent to Gemini",
+      "file_name": "03_final_content.txt",
+      "pre_words": 232,
+      "post_words": 232,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
+    },
+    {
+      "stage_number": 4,
+      "stage_name": "Prompt",
+      "file_name": "04_prompt.txt",
+      "pre_words": 530,
+      "post_words": 726,
+      "is_exact_match": false,
+      "status": "DIVERGED"
+    },
+    {
+      "stage_number": 5,
+      "stage_name": "Raw Gemini Response",
+      "file_name": "05_raw_gemini_response.txt",
+      "pre_words": 148,
+      "post_words": 358,
+      "is_exact_match": false,
+      "status": "DIVERGED"
+    },
+    {
+      "stage_number": 6,
+      "stage_name": "Parsed JSON",
+      "file_name": "06_parsed_json.json",
+      "pre_words": 1,
+      "post_words": 358,
+      "is_exact_match": false,
+      "status": "DIVERGED"
+    },
+    {
+      "stage_number": 7,
+      "stage_name": "Rewritten Summary",
+      "file_name": "07_rewritten_summary.txt",
+      "pre_words": 0,
+      "post_words": 235,
+      "is_exact_match": false,
+      "status": "DIVERGED"
+    },
+    {
+      "stage_number": 8,
+      "stage_name": "Content After Internal Linking",
+      "file_name": "08_content_after_internal_linking.txt",
+      "pre_words": 0,
+      "post_words": 235,
+      "is_exact_match": false,
+      "status": "DIVERGED"
+    },
+    {
+      "stage_number": 9,
+      "stage_name": "Exact Post Content Passed to wp_insert_post",
+      "file_name": "09_exact_post_content.txt",
+      "pre_words": 0,
+      "post_words": 235,
+      "is_exact_match": false,
+      "status": "DIVERGED"
+    }
+  ],
+  "code_change_delta": {
+    "location": "class-gemini-translator.php (rewrite_article / prompt generation)",
+    "exact_change": "1. Formatting instructions introduced conflicting Q&A / bullet takeaway style guidelines ('Formatting Rules: Format the summary as a Q&A Explainer style... followed immediately by brief bullet points').\n2. Additional JSON payload instructions (image_seo, internal_links candidates, metrics) increased output token demands.\n3. The combination caused Gemini output to hit token limits or conform to short Q&A bullet summaries, reducing post_content length dramatically."
+  }
+}

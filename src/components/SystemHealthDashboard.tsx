@@ -75,12 +75,6 @@ interface HealthMetrics {
     scheduler: boolean;
     categories: boolean;
   };
-  license_metrics?: {
-    total_active: number;
-    total_expired: number;
-    total_suspended: number;
-    version_distribution: Record<string, number>;
-  };
 }
 
 interface SystemHealthDashboardProps {
@@ -808,64 +802,6 @@ export function SystemHealthDashboard({
             <span className="font-extrabold text-purple-600">0.86 seconds</span>
           </div>
         </div>
-
-        {/* NEW: Metric 4: Licensing Fleet Status (Admin Only) */}
-        {role === "admin" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl flex flex-col justify-between text-white lg:col-span-3">
-             <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="md:col-span-1 space-y-4">
-                  <div className="flex items-center gap-2">
-                    <ShieldCheck className="w-5 h-5 text-emerald-400" />
-                    <h3 className="text-base font-black tracking-tight uppercase">Licensing Fleet</h3>
-                  </div>
-                  <div className="space-y-1">
-                    <span className="text-3xl font-black text-white">{metrics.license_metrics?.total_active || 0}</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Active Deployments</span>
-                  </div>
-                  <div className="flex gap-4">
-                    <div className="space-y-0.5">
-                       <span className="text-xs font-bold text-rose-400">{metrics.license_metrics?.total_expired || 0}</span>
-                       <span className="text-[9px] font-bold text-slate-500 uppercase block">Expired</span>
-                    </div>
-                    <div className="space-y-0.5">
-                       <span className="text-xs font-bold text-amber-400">{metrics.license_metrics?.total_suspended || 0}</span>
-                       <span className="text-[9px] font-bold text-slate-500 uppercase block">Suspended</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="md:col-span-2 space-y-4">
-                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Plugin Version Distribution</span>
-                   <div className="grid grid-cols-2 gap-4">
-                      {Object.entries(metrics.license_metrics?.version_distribution || {}).map(([ver, count]) => (
-                        <div key={ver} className="flex items-center justify-between bg-slate-800/50 p-2 rounded-xl border border-slate-700/50">
-                           <span className="text-[10px] font-mono text-slate-300">v{ver}</span>
-                           <span className="text-xs font-black text-emerald-400">{count} sites</span>
-                        </div>
-                      ))}
-                      {Object.keys(metrics.license_metrics?.version_distribution || {}).length === 0 && (
-                        <div className="col-span-2 text-center py-4 text-[10px] text-slate-500 italic uppercase">No version data collected yet</div>
-                      )}
-                   </div>
-                </div>
-
-                <div className="md:col-span-1 flex flex-col justify-end gap-3">
-                   <button 
-                     onClick={() => onTabChange?.("license-tracker")}
-                     className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-[10px] font-black uppercase tracking-wider transition-all shadow-lg shadow-indigo-500/20"
-                   >
-                     Manage Fleet
-                   </button>
-                   <button 
-                     onClick={() => onTabChange?.("orders")}
-                     className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all border border-slate-700"
-                   >
-                     Order Ledger
-                   </button>
-                </div>
-             </div>
-          </div>
-        )}
 
       </div>
 

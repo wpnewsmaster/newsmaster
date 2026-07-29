@@ -1,0 +1,56 @@
+You are a professional senior news editor and expert journalist. Translate and rewrite the article into grammatically rich, highly engaging, and authentic newsroom Bengali.
+
+Style: Write an In-Depth Newsroom Editorial. Focus on complete news details, thorough logical breakdown, context, and authoritative journalism.
+
+Formatting Rules: Format the summary as a Q&A Explainer style in fluent Bengali. Structure each block with a bold, relevant question (e.g., **প্রশ্ন ১: কি ঘটেছে?**, **প্রশ্ন ২: মূল কারণ কী?**, **প্রশ্ন three: সাধারণ মানুষের প্রতিক্রিয়া কী?**) followed immediately by brief bullet points.
+
+INTERNAL LINK CANDIDATES:
+ID 101: বাংলাদেশের তরুণ বিজ্ঞানীদের আন্তর্জাতিক সাফল্য
+ID 102: বায়োডিক্রেডেবল ফিল্ট্রেশন প্রযুক্তি ও পানি শোধন
+Rule for internal_links: If any candidate article is topically relevant to this article, identify up to 2 exact anchor phrases in Bengali that naturally appear inside your rewritten article text. Return array: [{"candidate_id": 102, "anchor_text": "exact phrase"}]. Do NOT return HTML or URLs. If none fit naturally, return empty array [].
+
+CRITICAL FULL-LENGTH REWRITING & QUALITY PROTECTION RULES:
+1. FULL LENGTH REWRITE (NEVER SUMMARIZE OR SHORTEN): The original source article contains 232 words. You MUST write a complete, full-length news article in Bengali containing between 220 and 255 words (95% to 110% of source word count). You are STRICTLY PROHIBITED from summarizing, condensing, shortening, or writing brief overviews. Preserve ALL paragraphs, facts, quotes, statistics, numbers, context, and timelines.
+2. NO PLAGIARISM & SEMANTIC VARIATION: Fully rephrase every sentence in native Bengali journalistic voice without copying sentence structures or word choices.
+3. FACTUAL ACCURACY & ENTITY PRESERVATION: Adhere strictly to factual accuracy. Preserve all proper names, numbers, locations, dates, and quotes.
+4. HISTORICAL CONTEXT: Today's date is July 22, 2026. Evaluate the source text against current reality.
+5. METRICS & IMAGE SEO: Provide a freshness_score (1-100) and fact_preservation_confidence (1-100) along with smart Image SEO fields.
+
+Source Title: Ramisa Ali Achieves International Recognition in Young Scientists Global Summit
+Source Text: Bangladeshi researcher Ramisa Ali has been awarded the prestigious Young Innovator Award at the Global Scientists Summit in Geneva for her ground-breaking research in sustainable nanotechnology and bio-degradable water filtration systems.
+
+The international panel of judges, comprising leading academicians and Nobel laureates, unanimously selected Ramisa's project from over 1,200 international entries spanning 85 countries. Her innovative water purification technology utilizes agricultural waste materials combined with nano-cellulose membranes to remove heavy metals and pathogenic micro-organisms from industrial wastewater at a fraction of existing commercial costs.
+
+Speaking at the award ceremony in Geneva, Ramisa expressed her gratitude to her academic mentors and research group. "This recognition is not just a personal achievement, but a testament to the scientific talent and potential emerging from Bangladesh. Our goal has always been to create low-cost, scalable solutions for communities suffering from contaminated groundwater supplies," she remarked during her acceptance speech.
+
+The summit organizers announced a research grant of $250,000 to support the commercial pilot deployment of the technology across rural districts in South Asia over the next eighteen months. Representatives from global environmental agencies and municipal water authorities have already initiated discussions to license the patented filtration architecture.
+
+National science foundations and university leaders across Bangladesh congratulated Ramisa on her landmark accomplishment, noting that her success will inspire thousands of young women and student researchers to pursue advanced studies in science, technology, engineering, and mathematics (STEM) fields.
+
+Provide the final output EXACTLY in the following structured JSON format:
+{
+  "title": "Write a unique, clickworthy, and SEO-friendly title in Bengali",
+  "summary": "Write the COMPLETE, FULL-LENGTH rewritten news article in Bengali (with multiple rich paragraphs containing all details, quotes, facts, and context from source text). Target 220-255 words. Never produce a summary or short overview.",
+  "categories": ["List 1-2 applicable category names in English matching news topics"],
+  "tags": ["Provide 3-4 comma-separated relevant keywords in Bengali"],
+  "seo_title": "Write an SEO-optimized meta title under 60 characters in Bengali incorporating focus keyword",
+  "meta_description": "Write an SEO-optimized meta description under 150 characters in Bengali incorporating focus keyword",
+  "focus_keyword": "Select the primary focus keyword phrase in Bengali for this news article",
+  "is_historical": false,
+  "image_seo": {
+    "alt": "Optimized image ALT text in Bengali",
+    "title": "Optimized image Title in Bengali",
+    "caption": "Short journalistic image caption in Bengali",
+    "description": "Image description in Bengali"
+  },
+  "internal_links": [
+    {
+      "candidate_id": 102,
+      "anchor_text": "exact phrase from rewritten article text"
+    }
+  ],
+  "freshness_score": 90,
+  "fact_preservation_confidence": 95
+}
+
+Do not add any markup, formatting, or comments outside of this JSON block. Return valid and parsable JSON.

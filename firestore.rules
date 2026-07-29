@@ -13,8 +13,7 @@ service cloud.firestore {
         ('email' in request.auth.token && (
           request.auth.token.email == 'jeehadwp@gmail.com' || 
           request.auth.token.email == 'jeehadjeehan@gmail.com' || 
-          request.auth.token.email == 'admin@wpnewsmaster.com' ||
-          request.auth.token.email == 'audit_admin@wpnewsmaster.com'
+          request.auth.token.email == 'admin@wpnewsmaster.com'
         )) ||
         (request.auth.uid == 'oYrMqID5NqX1Ma1CYN481Tkqg8lv2') ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&

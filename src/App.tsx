@@ -39,7 +39,7 @@ const getPluginVersionFromSource = (): string => {
       return match[1].trim();
     }
   }
-  return "2.0.7";
+  return "2.0.6";
 };
 
 interface SimulatedLog {
@@ -1052,7 +1052,7 @@ export default function App() {
       return {
         type: "Premium Membership (3 Years Plan)",
         expiry: expiryDate.toISOString(),
-        limit: 999999
+        limit: 36000
       };
     } else if (upperKey.includes("1YER") || upperKey.includes("1YEAR") || upperKey.includes("YEAR") || upperKey.includes("1Y") || upperKey.includes("12M") || upperKey.includes("4444")) {
       const expiryDate = new Date();
@@ -1060,7 +1060,7 @@ export default function App() {
       return {
         type: "Premium Membership (Yearly Plan)",
         expiry: expiryDate.toISOString(),
-        limit: 999999
+        limit: 12000
       };
     } else if (upperKey.includes("6MON") || upperKey.includes("6M")) {
       const expiryDate = new Date();
@@ -1068,7 +1068,7 @@ export default function App() {
       return {
         type: "Premium Membership (6 Months Plan)",
         expiry: expiryDate.toISOString(),
-        limit: 999999
+        limit: 5000
       };
     } else if (upperKey.includes("3MON") || upperKey.includes("3M") || upperKey.includes("2222")) {
       const expiryDate = new Date();
@@ -1076,7 +1076,7 @@ export default function App() {
       return {
         type: "Premium Membership (3 Months Plan)",
         expiry: expiryDate.toISOString(),
-        limit: 999999
+        limit: 2000
       };
     } else if (upperKey.includes("1MON") || upperKey.includes("1M") || upperKey.includes("1111")) {
       const expiryDate = new Date();
@@ -1084,7 +1084,7 @@ export default function App() {
       return {
         type: "Premium Membership (1 Month Plan)",
         expiry: expiryDate.toISOString(),
-        limit: 999999
+        limit: 500
       };
     } else if (upperKey.includes("3DAY") || upperKey.includes("3D") || upperKey.includes("3333")) {
       const expiryDate = new Date();
@@ -1102,7 +1102,7 @@ export default function App() {
     return {
       type: "Premium Membership (1 Month Plan)",
       expiry: expiryDate.toISOString(),
-      limit: 999999
+      limit: 500
     };
   };
 

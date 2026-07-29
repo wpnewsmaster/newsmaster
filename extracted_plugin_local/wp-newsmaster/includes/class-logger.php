@@ -128,4 +128,11 @@ class Logger {
     public static function clear() {
         update_option( self::$option_name, [] );
     }
+
+    /**
+     * Save stage debug file (stub/logger fallback)
+     */
+    public static function save_stage_debug_file( $trace_id, $filename, $content ) {
+        self::log( sprintf( "[DEBUG STAGE FILE: %s] Saved stage content (%d chars)", $filename, strlen( $content ) ), 'debug', $trace_id );
+    }
 }

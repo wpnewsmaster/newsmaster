@@ -62,9 +62,6 @@ class License_Manager {
      */
     public static function get_remaining_trial_articles() {
         $data = self::get_license_data();
-        if ( strpos( $data['type'], 'Trial' ) === false ) {
-            return 999999; // Unlimited for paid
-        }
         $count = isset( $data['published_count'] ) ? intval( $data['published_count'] ) : 0;
         $limit = isset( $data['publish_limit'] ) ? intval( $data['publish_limit'] ) : 30;
         return max( 0, $limit - $count );
@@ -74,76 +71,76 @@ class License_Manager {
      * Check if the current license is allowed to publish another article
      */
     public static function can_publish() {
+        if ( ! self::is_activated() ) {
+            return false;
+        }
         $data = self::get_license_data();
         
-        // Paid licenses are always allowed (unless explicitly blocked by admin)
-        if ( strpos( $data['type'], 'Trial' ) === false ) {
-            return true;
-        }
-
-        // Check expiry for Trial licenses
-        if ( ! empty( $data['expiry'] ) ) {
+        // Check expiry for ALL licenses (if not empty and not "Lifetime License (Never Expires)")
+        if ( ! empty( $data['expiry'] ) && strpos( $data['expiry'], 'Never Expires' ) === false ) {
             $expiry_time = strtotime( $data['expiry'] );
             if ( $expiry_time && time() > $expiry_time ) {
-                return false; // Trial Expired
+                return false; // License Expired
             }
         }
 
         $count = isset( $data['published_count'] ) ? intval( $data['published_count'] ) : 0;
         $limit = isset( $data['publish_limit'] ) ? intval( $data['publish_limit'] ) : 30;
 
-        return $count < $limit; // Trial Limit Reached if count >= limit
+        return $count < $limit; // Limit Reached if count >= limit
     }
 
     /**
      * Increment the published count for trial licenses
      */
     public static function increment_published_count() {
-        $data = self::get_license_data();
-        if ( strpos( $data['type'], 'Trial' ) !== false ) {
-            // Atomic logic: Send increment command to central server
-            // The server is responsible for ensuring the count doesn't exceed the limit
-            $current_count = isset( $data['published_count'] ) ? intval( $data['published_count'] ) : 0;
-            $new_count = $current_count + 1;
-            
-            $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
-            $sync_url = $server_url . '/api/license/increment-quota';
-            
-            $response = wp_remote_post( $sync_url, [
-                'timeout'   => 15,
-                'sslverify' => false,
-                'headers'   => [ 'Content-Type' => 'application/json' ],
-                'body'      => wp_json_encode( [
-                    'license_key'     => self::get_license_key(),
-                    'domain'          => home_url(),
-                    'current_count'   => $current_count,
-                    'action'          => 'increment_and_verify'
-                ] )
-            ] );
-
-            if ( ! is_wp_error( $response ) ) {
-                $body = wp_remote_retrieve_body( $response );
-                $result = json_decode( $body, true );
-                if ( isset( $result['new_count'] ) ) {
-                    $new_count = intval( $result['new_count'] );
-                }
-            }
-            
-            $data['published_count'] = $new_count;
-            
-            // Log Audit History
-            if ( ! isset( $data['history'] ) || ! is_array( $data['history'] ) ) {
-                $data['history'] = [];
-            }
-            $data['history'][] = [
-                'timestamp' => current_time( 'Y-m-d H:i:s' ),
-                'action'    => 'published_article',
-                'status'    => 'success',
-                'new_total' => $new_count
-            ];
-            
-            update_option( self::$data_option, $data );
+        if ( ! self::is_activated() ) {
+            return;
         }
+        $data = self::get_license_data();
+        
+        // Atomic logic: Send increment command to central server
+        // The server is responsible for ensuring the count doesn't exceed the limit
+        $current_count = isset( $data['published_count'] ) ? intval( $data['published_count'] ) : 0;
+        $new_count = $current_count + 1;
+        
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
+        $sync_url = $server_url . '/api/license/increment-quota';
+        
+        $response = wp_remote_post( $sync_url, [
+            'timeout'   => 15,
+            'sslverify' => false,
+            'headers'   => [ 'Content-Type' => 'application/json' ],
+            'body'      => wp_json_encode( [
+                'license_key'     => self::get_license_key(),
+                'domain'          => home_url(),
+                'current_count'   => $current_count,
+                'action'          => 'increment_and_verify'
+            ] )
+        ] );
+
+        if ( ! is_wp_error( $response ) ) {
+            $body = wp_remote_retrieve_body( $response );
+            $result = json_decode( $body, true );
+            if ( isset( $result['new_count'] ) ) {
+                $new_count = intval( $result['new_count'] );
+            }
+        }
+        
+        $data['published_count'] = $new_count;
+        
+        // Log Audit History
+        if ( ! isset( $data['history'] ) || ! is_array( $data['history'] ) ) {
+            $data['history'] = [];
+        }
+        $data['history'][] = [
+            'timestamp' => current_time( 'Y-m-d H:i:s' ),
+            'action'    => 'published_article',
+            'status'    => 'success',
+            'new_total' => $new_count
+        ];
+        
+        update_option( self::$data_option, $data );
     }
 
     /**
@@ -195,88 +192,6 @@ class License_Manager {
     }
 
     /**
-     * Periodically validate license state against the server
-     */
-    public static function validate_license_with_server() {
-        if ( ! self::is_activated() ) {
-            return;
-        }
-
-        $key = self::get_license_key();
-        $domain = parse_url( site_url(), PHP_URL_HOST );
-        if ( empty( $domain ) ) {
-            $domain = 'localhost';
-        }
-
-        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
-        $validate_url = $server_url . '/api/license/validate';
-
-        $payload = [
-            'license_key'    => $key,
-            'plugin_version' => AINAP_VERSION,
-            'domain'         => $domain
-        ];
-
-        $response = wp_remote_post( $validate_url, [
-            'timeout'   => 15,
-            'sslverify' => false,
-            'headers'   => [ 'Content-Type' => 'application/json' ],
-            'body'      => wp_json_encode( $payload )
-        ] );
-
-        if ( is_wp_error( $response ) ) {
-            return; // Silently fail on network issues to avoid accidental lockouts
-        }
-
-        $body = wp_remote_retrieve_body( $response );
-        $data = json_decode( $body, true );
-
-        if ( empty( $data ) ) {
-            return;
-        }
-
-        if ( ! isset( $data['success'] ) || ! $data['success'] ) {
-            $error_msg = isset($data['error']) ? $data['error'] : 'Unknown';
-            if ( strpos( $error_msg, 'UPDATE_REQUIRED' ) !== false ) {
-                update_option( 'ainap_update_required_msg', $error_msg );
-            }
-            // License was revoked, expired, or domain un-bound by admin
-            update_option( self::$status_option, 'inactive' );
-            Logger::log( 'Periodic license validation failed. License deactivated. Reason: ' . $error_msg, 'warning' );
-            return;
-        }
-
-        // Clear update required message if successful
-        delete_option( 'ainap_update_required_msg' );
-
-        // Handle grace period warning
-        if ( isset( $data['warning'] ) && !empty( $data['warning'] ) ) {
-            update_option( 'ainap_update_warning_msg', $data['warning'] );
-        } else {
-            delete_option( 'ainap_update_warning_msg' );
-        }
-
-        // Update local cache of expiry
-        if ( isset( $data['data'] ) && is_array( $data['data'] ) ) {
-            $server_data = $data['data'];
-            $local_data = self::get_license_data();
-            
-            if ( isset( $server_data['expiresAt'] ) ) {
-                $local_data['expiry'] = $server_data['expiresAt'];
-            }
-            if ( isset( $server_data['activatedAt'] ) ) {
-                $local_data['active_date'] = $server_data['activatedAt'];
-            }
-            if ( isset( $server_data['planName'] ) ) {
-                $local_data['type'] = $server_data['planName'];
-            }
-            
-            update_option( self::$data_option, $local_data );
-            update_option( self::$status_option, 'active' );
-        }
-    }
-
-    /**
      * Activate a license key
      */
     public static function activate( $key, $email = '' ) {
@@ -289,15 +204,69 @@ class License_Manager {
             ];
         }
 
+        // Determine License Type based on key components
+        $type = __( 'Premium Membership (1 Month Plan)', 'ai-news-auto-publisher' );
+        $expiry = date( 'Y-m-d H:i:s', strtotime( '+1 month' ) );
+        $publish_limit = 500;
+
+        if ( strpos( $key, 'LIFE' ) !== false || strpos( $key, '9999' ) !== false ) {
+            $type = __( 'Premium Membership (Lifetime Plan)', 'ai-news-auto-publisher' );
+            $expiry = __( 'Lifetime License (Never Expires)', 'ai-news-auto-publisher' );
+            $publish_limit = 999999;
+        } elseif ( strpos( $key, '3DAY' ) !== false || strpos( $key, '3D' ) !== false ) {
+            $type = __( 'Premium Membership (3 Days Free Trial)', 'ai-news-auto-publisher' );
+            $expiry = date( 'Y-m-d H:i:s', strtotime( '+3 days' ) );
+            $publish_limit = 30;
+        } elseif ( strpos( $key, '1MON' ) !== false || strpos( $key, '1M' ) !== false ) {
+            $type = __( 'Premium Membership (1 Month Plan)', 'ai-news-auto-publisher' );
+            $expiry = date( 'Y-m-d H:i:s', strtotime( '+1 month' ) );
+            $publish_limit = 500;
+        } elseif ( strpos( $key, '3MON' ) !== false || strpos( $key, '3M' ) !== false ) {
+            $type = __( 'Premium Membership (3 Months Plan)', 'ai-news-auto-publisher' );
+            $expiry = date( 'Y-m-d H:i:s', strtotime( '+3 months' ) );
+            $publish_limit = 2000;
+        } elseif ( strpos( $key, '6MON' ) !== false || strpos( $key, '6M' ) !== false ) {
+            $type = __( 'Premium Membership (6 Months Plan)', 'ai-news-auto-publisher' );
+            $expiry = date( 'Y-m-d H:i:s', strtotime( '+6 months' ) );
+            $publish_limit = 5000;
+        } elseif ( strpos( $key, '1YER' ) !== false || strpos( $key, '1Y' ) !== false || strpos( $key, '12M' ) !== false || strpos( $key, 'YEAR' ) !== false ) {
+            $type = __( 'Premium Membership (Yearly Plan)', 'ai-news-auto-publisher' );
+            $expiry = date( 'Y-m-d H:i:s', strtotime( '+1 year' ) );
+            $publish_limit = 12000;
+        } elseif ( strpos( $key, '3YER' ) !== false || strpos( $key, '3Y' ) !== false ) {
+            $type = __( 'Premium Membership (3 Years Plan)', 'ai-news-auto-publisher' );
+            $expiry = date( 'Y-m-d H:i:s', strtotime( '+3 years' ) );
+            $publish_limit = 36000;
+        }
+
         $domain = parse_url( site_url(), PHP_URL_HOST );
         if ( empty( $domain ) ) {
             $domain = 'localhost';
         }
 
+        $license_data = [
+            'type'            => $type,
+            'email'           => sanitize_email( $email ? $email : get_option( 'admin_email' ) ),
+            'active_date'     => current_time( 'Y-m-d H:i:s' ),
+            'expiry'          => $expiry,
+            'domain'          => $domain,
+            'error'           => '',
+            'published_count' => 0,
+            'publish_limit'   => isset($publish_limit) ? $publish_limit : 0,
+            'history'         => [
+                [
+                    'timestamp' => current_time( 'Y-m-d H:i:s' ),
+                    'action'    => 'activated',
+                    'message'   => sprintf( 'License activated: %s', $type )
+                ]
+            ]
+        ];
+
         // Register site with central cron manager on the live server
         $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
-        $register_url = $server_url . '/api/license/activate';
+        $register_url = $server_url . '/api/license/register-cron';
         $registration_payload = [
+            'website_url'    => site_url(),
             'license_key'    => $key,
             'plugin_version' => AINAP_VERSION,
             'domain'         => $domain
@@ -310,61 +279,28 @@ class License_Manager {
             'body'      => wp_json_encode( $registration_payload )
         ] );
 
-        if ( is_wp_error( $response ) ) {
-            return [
-                'success' => false,
-                'message' => __( 'Could not connect to the license server. Please check your internet connection or try again later.', 'ai-news-auto-publisher' )
-            ];
-        }
+        // Fetch authoritative quota and details from the central server
+        $quota_url = add_query_arg( 'key', $key, $server_url . '/api/license/quota' );
+        $quota_response = wp_remote_get( $quota_url, [
+            'timeout'   => 15,
+            'sslverify' => false
+        ] );
 
-        $body = wp_remote_retrieve_body( $response );
-        $data = json_decode( $body, true );
-
-        if ( empty( $data ) || ! isset( $data['success'] ) ) {
-            $error_hint = !empty($body) ? substr(strip_tags($body), 0, 100) : 'Empty response';
-            return [
-                'success' => false,
-                'message' => __( 'লাইসেন্স সার্ভার থেকে ভুল রেসপন্স আসছে। (Invalid response from the license server). Hint: ' . $error_hint, 'ai-news-auto-publisher' )
-            ];
-        }
-
-        if ( ! $data['success'] ) {
-            $error_msg = isset( $data['error'] ) ? $data['error'] : __( 'সার্ভারে অ্যাক্টিভেশন ব্যর্থ হয়েছে। (Activation failed on the server).', 'ai-news-auto-publisher' );
-            if ( strpos( $error_msg, 'UPDATE_REQUIRED' ) !== false ) {
-                update_option( 'ainap_update_required_msg', $error_msg );
+        if ( ! is_wp_error( $quota_response ) && wp_remote_retrieve_response_code( $quota_response ) === 200 ) {
+            $quota_body = wp_remote_retrieve_body( $quota_response );
+            $quota_data_decoded = json_decode( $quota_body, true );
+            if ( is_array( $quota_data_decoded ) ) {
+                if ( isset( $quota_data_decoded['totalNewsQuota'] ) ) {
+                    $license_data['publish_limit'] = intval( $quota_data_decoded['totalNewsQuota'] );
+                }
+                if ( isset( $quota_data_decoded['usedNews'] ) ) {
+                    $license_data['published_count'] = intval( $quota_data_decoded['usedNews'] );
+                }
+                if ( ! empty( $quota_data_decoded['planName'] ) ) {
+                    $license_data['type'] = $quota_data_decoded['planName'];
+                }
             }
-            return [
-                'success' => false,
-                'message' => $error_msg
-            ];
         }
-
-        delete_option( 'ainap_update_required_msg' );
-        if ( isset( $data['warning'] ) && !empty( $data['warning'] ) ) {
-            update_option( 'ainap_update_warning_msg', $data['warning'] );
-        } else {
-            delete_option( 'ainap_update_warning_msg' );
-        }
-
-        $server_data = isset( $data['data'] ) ? $data['data'] : [];
-
-        $license_data = [
-            'type'            => isset($server_data['planName']) ? $server_data['planName'] : __( 'Premium Membership', 'ai-news-auto-publisher' ),
-            'email'           => sanitize_email( $email ? $email : get_option( 'admin_email' ) ),
-            'active_date'     => isset($server_data['activatedAt']) ? $server_data['activatedAt'] : current_time( 'Y-m-d H:i:s' ),
-            'expiry'          => isset($server_data['expiresAt']) ? $server_data['expiresAt'] : '',
-            'domain'          => $domain,
-            'error'           => '',
-            'published_count' => 0,
-            'publish_limit'   => 999999, // We can let server consume handle limits, or track local cache
-            'history'         => [
-                [
-                    'timestamp' => current_time( 'Y-m-d H:i:s' ),
-                    'action'    => 'activated',
-                    'message'   => sprintf( 'License activated successfully.' )
-                ]
-            ]
-        ];
 
         update_option( self::$key_option, $key );
         update_option( self::$status_option, 'active' );

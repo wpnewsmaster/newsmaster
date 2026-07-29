@@ -1,0 +1,18 @@
+{
+  "trace_id": "trace_pre_regression_ramisa_001",
+  "path_name": "Pre-Regression Full Length",
+  "execution_duration_sec": "34.30",
+  "finish_reason": "MAX_TOKENS",
+  "word_counts": {
+    "stage1_rss_desc": 31,
+    "stage2_scraped_body": 232,
+    "stage3_final_content": 232,
+    "stage4_prompt_words": 530,
+    "stage5_raw_gemini_words": 148,
+    "stage6_parsed_json_summary_words": 0,
+    "stage7_rewritten_words": 0,
+    "stage8_linked_words": 0,
+    "stage9_post_content_words": 0
+  },
+  "ratio_to_source": "0.00%"
+}

@@ -1,0 +1,73 @@
+{
+    "ainap_update_server": "http:\/\/localhost:3000",
+    "ainap_settings": {
+        "rss_feeds": "https:\/\/feeds.bbci.co.uk\/news\/rss.xml",
+        "max_items_run": 2,
+        "gemini_api_key": "AIzaSyCsUpoehBmwJ13AKStujEQsE-N9b9yEz9E"
+    },
+    "ainap_system_logs": [
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "audit",
+            "trace_id": "tr_095b9d0f",
+            "message": "=== WP NEWSMASTER IMAGE PIPELINE v2.0.11 ACTIVE ==="
+        },
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "error",
+            "trace_id": "tr_c64f5235",
+            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
+        },
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "error",
+            "trace_id": "tr_e42142b6",
+            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
+        },
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "error",
+            "trace_id": "tr_02b8bddb",
+            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
+        },
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "error",
+            "trace_id": "tr_5cdf9989",
+            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
+        },
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "error",
+            "trace_id": "tr_d3fc8b13",
+            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
+        },
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "info",
+            "trace_id": "FINAL-VERIFY-2026",
+            "message": "Manual Batch Dispatcher Started"
+        },
+        {
+            "time": "2026-07-24 17:57:48",
+            "type": "info",
+            "trace_id": "FINAL-VERIFY-2026",
+            "message": "Scheduled Cron Trigger Started"
+        },
+        {
+            "time": "2026-07-24 17:57:55",
+            "type": "info",
+            "trace_id": "BATCH-PROD-001",
+            "message": "Starting fresh production batch execution evidence test..."
+        },
+        {
+            "time": "2026-07-26 10:01:11",
+            "type": "info",
+            "trace_id": "BATCH-PROD-001",
+            "message": "Starting fresh production batch execution evidence test..."
+        }
+    ],
+    "ainap_quota_block": {
+        "until": 1785060131
+    }
+}

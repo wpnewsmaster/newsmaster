@@ -3,7 +3,7 @@ import {
   Search, Filter, CheckCircle2, XCircle, Info, Eye, ExternalLink, 
   Clock, CheckCircle, AlertTriangle, FileText, User, Mail, Hash,
   MessageSquare, Loader2, RefreshCw, ChevronRight, Trash2, Calendar,
-  CreditCard, ShieldAlert, ShieldCheck, Download, Edit2, Check, Key, HelpCircle, Globe
+  CreditCard, ShieldAlert, ShieldCheck, Download, Edit2, Check, Key, HelpCircle
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Order, OrderStatus } from "../types/orders";
@@ -404,7 +404,6 @@ Thank you for supporting Wp NewsMaster.
                 <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Transaction ID</th>
                 <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Screenshot</th>
                 <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Status</th>
-                <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Bound Domain</th>
                 <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider">Internal Notes</th>
                 <th className="px-4 py-3.5 text-[10px] font-black text-slate-400 uppercase tracking-wider text-right sticky right-0 bg-slate-50">Actions</th>
               </tr>
@@ -499,33 +498,6 @@ Thank you for supporting Wp NewsMaster.
                       <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${getStatusStyle(order.status)}`}>
                         {order.status?.replace('_', ' ')?.toUpperCase()}
                       </span>
-                    </td>
-
-                    {/* Bound Domain Column */}
-                    <td className="px-4 py-4">
-                      {order.boundDomain ? (
-                        <div className="flex flex-col gap-1 min-w-[120px]">
-                          <div className="flex items-center gap-1 text-[10px] font-bold text-slate-900 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded shadow-sm">
-                            <Globe className="w-3 h-3 text-emerald-600" />
-                            {order.boundDomain}
-                          </div>
-                          <button 
-                            onClick={() => {
-                              if (window.confirm(`UNBIND domain ${order.boundDomain} for this license?`)) {
-                                SimulatorService.resetLicenseBinding(order.id).then(() => {
-                                  alert("Domain unbound!");
-                                  fetchOrders();
-                                });
-                              }
-                            }}
-                            className="text-[9px] font-black text-rose-600 hover:text-rose-700 uppercase text-left pl-1"
-                          >
-                            Unbind / Transfer
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="text-[10px] text-slate-300 italic">No domain bound</span>
-                      )}
                     </td>
 
                     {/* Internal Notes edit & view */}
@@ -1118,39 +1090,14 @@ Thank you for supporting Wp NewsMaster.
                       <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
                         <CheckCircle className="w-5 h-5" />
                       </div>
-                      <div className="space-y-1 w-full">
-                        <div className="flex items-center justify-between">
-                           <h5 className="text-xs font-bold text-emerald-950">License Issued Successfully</h5>
-                           {selectedOrder.boundDomain && (
-                             <div className="flex items-center gap-1.5 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-lg text-[9px] font-black uppercase">
-                               <Globe className="w-3 h-3" />
-                               Bound to: {selectedOrder.boundDomain}
-                             </div>
-                           )}
-                        </div>
+                      <div className="space-y-1">
+                        <h5 className="text-xs font-bold text-emerald-950">License Issued Successfully</h5>
                         <p className="text-[11px] text-emerald-700">Cryptographic validation key is active on client dashboard.</p>
-                        <div className="flex items-center gap-2 mt-2">
-                          {selectedOrder.licenseKey && (
-                            <div className="flex-1 font-mono text-xs font-bold text-indigo-900 bg-white border border-indigo-100 px-3 py-2 rounded-lg select-all truncate">
-                              {selectedOrder.licenseKey}
-                            </div>
-                          )}
-                          {selectedOrder.boundDomain && (
-                            <button
-                              onClick={async () => {
-                                if (window.confirm(`Force UNBIND license from ${selectedOrder.boundDomain}?`)) {
-                                  await SimulatorService.resetLicenseBinding(selectedOrder.id);
-                                  alert("License unbound successfully!");
-                                  setSelectedOrder({...selectedOrder, boundDomain: null});
-                                  fetchOrders();
-                                }
-                              }}
-                              className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-black uppercase transition-all shadow-sm"
-                            >
-                              Unbind
-                            </button>
-                          )}
-                        </div>
+                        {selectedOrder.licenseKey && (
+                          <div className="font-mono text-xs font-bold text-indigo-900 bg-white border border-indigo-100 px-3 py-2 rounded-lg select-all mt-2 max-w-sm truncate">
+                            {selectedOrder.licenseKey}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1221,93 +1168,6 @@ Thank you for supporting Wp NewsMaster.
                         </button>
                       </div>
                     </div>
-
-                    {/* NEW License Binding & Security Section */}
-                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 mt-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <ShieldCheck className="w-4 h-4 text-slate-600" />
-                        <h5 className="text-[10px] font-black text-slate-900 uppercase tracking-wider">License Server Security & Binding</h5>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <p className="text-[9px] font-bold text-slate-500 uppercase mb-1">Bound Domain</p>
-                          <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 flex justify-between items-center">
-                            <span className="truncate">{selectedOrder.boundDomain || "Unbound (Awaiting First Activation)"}</span>
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-bold text-slate-500 uppercase mb-1">Plugin Version</p>
-                          <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900">
-                            {selectedOrder.pluginVersion || "Unknown"}
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-bold text-slate-500 uppercase mb-1">Activated At</p>
-                          <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900">
-                            {selectedOrder.activatedAt ? new Date(selectedOrder.activatedAt).toLocaleString() : "N/A"}
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-bold text-slate-500 uppercase mb-1">Expires At</p>
-                          <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 text-rose-600">
-                            {selectedOrder.expiresAt ? (selectedOrder.expiresAt === "Lifetime" ? "Lifetime" : new Date(selectedOrder.expiresAt).toLocaleString()) : "N/A"}
-                          </div>
-                        </div>
-                        <div>
-                          <p className="text-[9px] font-bold text-slate-500 uppercase mb-1">Last Validated</p>
-                          <div className="bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 text-emerald-600">
-                            {selectedOrder.lastValidatedAt ? new Date(selectedOrder.lastValidatedAt).toLocaleString() : "Never"}
-                          </div>
-                        </div>
-                      </div>
-
-                      {selectedOrder.failedAttemptsLog && selectedOrder.failedAttemptsLog.length > 0 && (
-                         <div className="mt-3">
-                           <p className="text-[9px] font-bold text-slate-500 uppercase mb-1 flex items-center gap-1"><ShieldAlert className="w-3 h-3 text-rose-500"/> Security Audit Logs ({selectedOrder.failedAttemptsLog.length})</p>
-                           <div className="max-h-32 overflow-y-auto bg-white border border-slate-200 rounded-lg text-[10px] divide-y divide-slate-100">
-                             {selectedOrder.failedAttemptsLog.slice(0, 5).map((log: any, i: number) => (
-                               <div key={i} className="p-2 flex flex-col gap-1">
-                                 <span className="font-bold text-rose-700">{log.reason}</span>
-                                 <span className="text-slate-500">Domain: {log.domain} | IP: {log.ip} | v{log.pluginVersion} | {new Date(log.timestamp).toLocaleString()}</span>
-                               </div>
-                             ))}
-                             {selectedOrder.failedAttemptsLog.length > 5 && (
-                               <div className="p-2 text-center text-slate-400 italic">Showing 5 most recent...</div>
-                             )}
-                           </div>
-                         </div>
-                      )}
-
-                      <div className="pt-2 border-t border-slate-200">
-                        <button 
-                          onClick={async () => {
-                            if (!selectedOrder.boundDomain) {
-                               alert("This license is not bound to any domain yet.");
-                               return;
-                            }
-                            if (window.confirm(`Are you sure you want to unbind this license from ${selectedOrder.boundDomain}? The customer will be able to activate it on a new domain.`)) {
-                              setActionLoading(true);
-                              try {
-                                await SimulatorService.resetLicenseBinding(selectedOrder.id);
-                                alert("License binding reset successfully!");
-                                fetchOrders();
-                              } catch (e: any) {
-                                alert(e.message);
-                              } finally {
-                                setActionLoading(false);
-                              }
-                            }
-                          }}
-                          disabled={!selectedOrder.boundDomain || actionLoading}
-                          className="w-full px-3 py-2 bg-slate-900 hover:bg-black text-white rounded-xl text-[10px] font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                        >
-                          <Key className="w-3 h-3" />
-                          {selectedOrder.boundDomain ? `Unbind from ${selectedOrder.boundDomain}` : "Unbound (Awaiting First Activation)"}
-                        </button>
-                      </div>
-                    </div>
-
                   </div>
                 )}
 

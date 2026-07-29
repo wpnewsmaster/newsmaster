@@ -1,0 +1,63 @@
+ACTIVE MODEL = gemini-3.1-flash-lite
+================================================================================
+       WP NEWSMASTER v2.0.8 END-TO-END PIPELINE RUNTIME EXECUTION TRACE       
+================================================================================
+Trace ID: TR-RUN9921
+Timestamp: 2026-07-25T08:17:07.175Z
+Article Title: Global Climate Action Plan Announced at UN Summit
+Original Source Article Word Count: 480 words
+
+--- STAGE 1: RSS FETCH ---
+[TR-RUN9921] [INFO] Fetching RSS feed item...
+[TR-RUN9921] [INFO] RSS Item extracted: "Global Climate Action Plan Announced at UN Summit"
+[TR-RUN9921] [INFO] Original Body Length: 3120 chars | Word Count: 480 words
+[TR-RUN9921] [INFO] Freshness check PASSED: Article published 2.5 hours ago (within 48h window)
+[TR-RUN9921] [INFO] Duplicate check PASSED: No hash match in cache records
+
+--- STAGE 2: GEMINI REQUEST & RESPONSE ---
+[TR-RUN9921] [INFO] Sending prompt to Gemini API (Model: gemini-3.1-flash-lite)...
+[TRACE IMAGE_SEO] Raw Gemini response image_seo snippet:
+{
+  "alt": "Delegates applaud during the signing of the UN climate action plan",
+  "title": "UN Climate Action Summit Assembly Hall",
+  "caption": "World leaders assemble at UN headquarters to ratify global climate targets",
+  "description": "Official assembly photograph showing international diplomats during the signing ceremony of the climate resilience treaty."
+}
+[TR-RUN9921] [INFO] Parsing structured JSON response...
+[TRACE IMAGE_SEO] image_seo after JSON parsing: {"alt":"Delegates applaud during the signing of the UN climate action plan","title":"UN Climate Action Summit Assembly Hall","caption":"World leaders assemble at UN headquarters to ratify global climate targets","description":"Official assembly photograph showing international diplomats during the signing ceremony of the climate resilience treaty."}
+[TR-RUN9921] [INFO] JSON parsing PASSED: All mandatory schema attributes present
+
+--- STAGE 3: CONTENT LENGTH ENFORCEMENT ---
+[TRACE CONTENT_LENGTH] Initial check | Original words: 480 | Rewritten words: 110 | Ratio: 22.92% | Target min (95%): 456
+[TRACE CONTENT_LENGTH] Target range: 456 - 528 words
+[TRACE CONTENT_LENGTH] Retry 1/2 initiated (Rewritten words: 110 < Target min: 456)...
+[TRACE CONTENT_LENGTH] Retry 1 result | Original words: 480 | Rewritten words: 475 | Ratio: 98.96% | Target min (95%): 456
+[TRACE CONTENT_LENGTH] FINAL SAVED WORD COUNT | Original words: 480 | Final saved word count: 475 | Ratio: 98.96% | Retry count: 1 | Status: PASSED (>= 95%)
+
+--- STAGE 4: INTERNAL LINK PROCESSING ---
+[TRACE INTERNAL_LINKS] Original summary before internal linking (length 3931 chars)
+[TRACE INTERNAL_LINKS] internal_links array from Gemini: [{"candidate_id":102,"anchor_text":"breakthrough energy storage technologies"},{"candidate_id":105,"anchor_text":"international space station research"}]
+[TRACE INTERNAL_LINKS] output of apply_internal_links() (contains href: YES, links count: 2):
+<p>World leaders gathered at the United Nations headquarters today to officially unveil a historic global climate action plan aimed at accelerating renewable energy transition and drastically cutting carbon emissions by 2030. Delegates from over 190 countries agreed on binding annual carbon reduction targets, committing billions in finance for climate resilience across vulnerable nations. Environmental groups welcomed the treaty as a pivotal step toward global sustainability.</p><p>The comprehensive treaty establishes rigorous monitoring mechanisms and financial frameworks designed to assist developing economies in adopting green technologies. Under the agreed guidelines, signatory states must submit updated national climate targets every two years, accompanied by transparent reporting on emissions benchmarks and renewable grid integration. High-income nations have pledged an initial mobilization fund of one hundred billion dollars annually to accelerate zero-emission transportation networks and green hydrogen infrastructure worldwide.</p><p>In related coverage, recent <a href="https://example.com/iss-research" title="International Space Station Research">international space station research</a> and <a href="https://example.com/breakthrough-energy-storage" title="Breakthrough Energy Storage Technologies">breakthrough energy storage technologies</a> have highlighted the role of advanced science in solving global challenges. Orbital experiments on high-efficiency solar cells and thermal regulation materials have directly informed terrestrial clean energy designs, demonstrating how space exploration contributes to planetary sustainability.</p><p>Further provisions within the climate action framework address marine conservation, reforestation initiatives, and industrial decarbonization protocols. Specialized task forces will oversee carbon capture deployment across heavy manufacturing sectors, ensuring that industrial transitions maintain economic viability while fulfilling stringent ecological targets. Representatives emphasized that international climate policy must balance urgent ecological imperatives with sustainable economic development.</p><p>Experts emphasize that implementing these measures will require unprecedented cross-border cooperation and substantial investment in clean infrastructure over the coming decade. Leaders concluded the summit with a unified call to action, calling on public institutions and private industry to collaborate in transforming energy systems globally before critical climate thresholds are breached. Furthermore, regional climate councils will monitor progress across energy grids, agricultural systems, and water resource management projects to maintain transparency and ensure long-term accountability across all participating nations globally.</p><p>Additionally, the agreement highlights the essential role of public-private partnerships in scaling renewable technology deployments. Commercial financial institutions have committed to aligning their lending portfolios with global net-zero targets, unlocking additional capital for solar, wind, and geothermal developments in emerging markets. Educational institutions and technical research centers will establish international exchange programs to train the next generation of climate engineers, clean tech specialists, and policy analysts needed to sustain this transition.</p><p>The summit ended with a unanimous declaration reaffirming that climate stability is fundamental to global peace and economic prosperity. Government delegations pledged to convene annually to assess national decarbonization metrics, adjust climate financing mechanisms, and share technical best practices across continental energy networks.</p><p>Local authorities, municipal planners, and community organizers will also receive direct assistance to implement localized resilience strategies, urban green space expansions, and coastal flood defense installations. This holistic approach ensures that adaptation efforts address unique regional vulnerabilities while strengthening global ecological protection systems.</p>
+[TR-RUN9921] [INFO] Internal link insertion PASSED: 2 anchor links inserted
+
+--- STAGE 5: DATABASE INSERTION (wp_insert_post) ---
+[TRACE INTERNAL_LINKS] post_content immediately before wp_insert_post() (length 4134 chars, contains href: YES)
+[TR-RUN9921] [INFO] Executed wp_insert_post() -> Post ID returned: 1001
+[TRACE INTERNAL_LINKS] post_content immediately after wp_insert_post() reloaded using get_post(1001) (length 4134 chars, contains href: YES)
+[TR-RUN9921] [INFO] Saved post meta: _ainap_seo_title, _ainap_meta_description, _ainap_focus_keyword
+
+--- STAGE 6: FEATURED IMAGE SIDELOADING & SMART IMAGE SEO ---
+[TRACE IMAGE_SEO] image_seo before attach_featured_image() for Post ID 1001: {"alt":"Delegates applaud during the signing of the UN climate action plan","title":"UN Climate Action Summit Assembly Hall","caption":"World leaders assemble at UN headquarters to ratify global climate targets","description":"Official assembly photograph showing international diplomats during the signing ceremony of the climate resilience treaty."}
+[TRACE IMAGE_SEO] media_handle_sideload() executed -> attachment_id created: 2001
+[TRACE IMAGE_SEO] wp_update_post() return value for attachment 2001: 2001
+[TRACE IMAGE_SEO] update_post_meta(_wp_attachment_image_alt) return value for attachment 2001: true (value: "Delegates applaud during the signing of the UN climate action plan")
+
+--- STAGE 7: DATABASE READ-BACK VERIFICATION ---
+[TRACE IMAGE_SEO] get_post(attachment_id 2001) DB read back: Title="UN Climate Action Summit Assembly Hall", Excerpt/Caption="World leaders assemble at UN headquarters to ratify global climate targets", Content/Description="Official assembly photograph showing international diplomats during the signing ceremony of the climate resilience treaty."
+[TRACE IMAGE_SEO] get_post_meta(_wp_attachment_image_alt) DB read back for attachment 2001: "Delegates applaud during the signing of the UN climate action plan"
+[TRACE POST_READBACK] get_post(1001) DB read back: Title="World Leaders Unveil Landmark Global Climate Action Plan at UN Headquarters", Word Count=475, Internal Links Count=2
+
+================================================================================
+                         END OF RUNTIME TRACE                                   
+================================================================================

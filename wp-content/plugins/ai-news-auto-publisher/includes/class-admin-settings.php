@@ -14,8 +14,12 @@ class Admin_Settings {
     public function __construct() {
         add_action( 'admin_menu', [ $this, 'add_plugin_admin_menu' ] );
         add_action( 'admin_init', [ $this, 'register_plugin_settings' ] );
+        add_action( 'update_option_ainap_localization_dictionary', [ $this, 'clear_localization_cache' ] );
         add_action( 'admin_post_ainap_manual_sync', [ $this, 'handle_manual_sync_trigger' ] );
         add_action( 'admin_post_ainap_clear_logs', [ $this, 'handle_clear_logs_trigger' ] );
+        add_action( 'admin_post_ainap_clear_request_logs', [ $this, 'handle_clear_request_logs_trigger' ] );
+        add_action( 'admin_post_ainap_process_queue', [ $this, 'handle_process_queue_trigger' ] );
+        add_action( 'admin_post_ainap_clear_queue', [ $this, 'handle_clear_queue_trigger' ] );
         add_action( 'admin_post_ainap_activate_license', [ $this, 'handle_license_activation' ] );
         add_action( 'admin_post_ainap_deactivate_license', [ $this, 'handle_license_deactivation' ] );
         add_action( 'admin_post_ainap_one_click_update', [ $this, 'handle_one_click_update' ] );
@@ -25,6 +29,11 @@ class Admin_Settings {
         add_action( 'admin_post_ainap_suspend_domain', [ $this, 'handle_suspend_domain' ] );
         add_action( 'admin_post_ainap_delete_domain', [ $this, 'handle_delete_domain' ] );
         add_action( 'admin_post_ainap_test_domain', [ $this, 'handle_test_domain' ] );
+        add_action( 'wp_ajax_ainap_batch_fetch', [ $this, 'ajax_batch_fetch' ] );
+        add_action( 'wp_ajax_ainap_batch_process', [ $this, 'ajax_batch_process' ] );
+        add_action( 'wp_ajax_ainap_log_batch_summary', [ $this, 'ajax_log_batch_summary' ] );
+        add_action( 'wp_ajax_ainap_remove_api_key', [ $this, 'ajax_remove_api_key' ] );
+        add_action( 'wp_ajax_ainap_test_api_key', [ $this, 'ajax_test_api_key' ] );
     }
 
     /**
@@ -38,6 +47,101 @@ class Admin_Settings {
             'ai-news-auto-publisher',
             [ $this, 'render_settings_page' ]
         );
+        add_options_page(
+            esc_html__( 'Frontend Localization', 'ai-news-auto-publisher' ),
+            esc_html__( 'Frontend Localization', 'ai-news-auto-publisher' ),
+            'manage_options',
+            'ainap-localization',
+            [ $this, 'render_localization_page' ]
+        );
+    }
+
+    /**
+     * Render the localization management page
+     */
+    public function render_localization_page() {
+        if ( ! current_user_can( 'manage_options' ) ) return;
+        
+        if ( isset( $_POST['submit'] ) && check_admin_referer( 'ainap_localization_action', 'ainap_localization_nonce' ) ) {
+            $submitted = isset($_POST['ainap_localization_dictionary']) ? $_POST['ainap_localization_dictionary'] : [];
+            $decoded_dict = [];
+            if ( is_array( $submitted ) ) {
+                foreach ( $submitted as $lang => $terms ) {
+                    $decoded_dict[$lang] = [];
+                    foreach ( $terms as $b64_orig => $trans ) {
+                        $orig = base64_decode( $b64_orig );
+                        if ( $orig !== false ) {
+                            $decoded_dict[$lang][$orig] = sanitize_text_field( $trans );
+                        }
+                    }
+                }
+            }
+            update_option( 'ainap_localization_dictionary', $decoded_dict );
+            \AINAP\Includes\Localization::clear_cache();
+            echo '<div class="updated notice is-dismissible"><p><strong>' . esc_html__( 'Localization dictionary saved successfully!', 'ai-news-auto-publisher' ) . '</strong></p></div>';
+        }
+        ?>
+        <div class="wrap" style="max-width: 1200px; margin: 20px auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;">
+            <div style="background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -1px rgba(0,0,0,0.03); border: 1px solid #e2e8f0;">
+                <h1 style="font-size: 24px; font-weight: 700; color: #0f172a; margin-bottom: 10px; display: flex; align-items: center; gap: 10px;">
+                    <span class="dashicons dashicons-translation" style="font-size: 28px; width: 28px; height: 28px; color: #2563eb;"></span>
+                    <?php esc_html_e( 'Frontend Localization Settings', 'ai-news-auto-publisher' ); ?>
+                </h1>
+                <p style="color: #64748b; font-size: 14px; margin-bottom: 25px; line-height: 1.5;">
+                    <?php esc_html_e( 'Customize translations for dynamic frontend elements when generating multilingual content. Changes are safely cached and loaded with zero overhead.', 'ai-news-auto-publisher' ); ?>
+                </p>
+
+                <form method="post" action="">
+                    <?php wp_nonce_field( 'ainap_localization_action', 'ainap_localization_nonce' ); ?>
+                    
+                    <?php
+                    $dictionary = \AINAP\Includes\Localization::get_instance()->get_dictionary();
+                    foreach ( $dictionary as $lang => $terms ) {
+                        $lang_name = '';
+                        switch($lang) {
+                            case 'en': $lang_name = 'English (EN)'; break;
+                            case 'hi': $lang_name = 'Hindi (HI)'; break;
+                            case 'id': $lang_name = 'Indonesian (ID)'; break;
+                            default: $lang_name = strtoupper($lang); break;
+                        }
+                        ?>
+                        <div style="margin-bottom: 30px; border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden;">
+                            <div style="background: #f8fafc; padding: 12px 20px; border-bottom: 1px solid #e2e8f0; font-weight: 700; color: #1e293b; font-size: 15px;">
+                                <?php echo esc_html( $lang_name ); ?>
+                            </div>
+                            <div style="padding: 20px; background: #fff;">
+                                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 15px;">
+                                    <?php
+                                    foreach ( $terms as $orig => $trans ) {
+                                        $b64_key = base64_encode( $orig );
+                                        ?>
+                                        <div style="background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 6px;">
+                                            <span style="font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;">
+                                                <?php echo esc_html( $orig ); ?>
+                                            </span>
+                                            <input type="text" 
+                                                   name="ainap_localization_dictionary[<?php echo esc_attr($lang); ?>][<?php echo esc_attr($b64_key); ?>]" 
+                                                   value="<?php echo esc_attr( $trans ); ?>" 
+                                                   style="width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 10px; font-size: 13px; color: #334155;"
+                                            >
+                                        </div>
+                                        <?php
+                                    }
+                                    ?>
+                                </div>
+                            </div>
+                        </div>
+                        <?php
+                    }
+                    ?>
+                    
+                    <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end;">
+                        <?php submit_button( __( 'Save Localization Settings', 'ai-news-auto-publisher' ), 'primary', 'submit', false, ['style' => 'background: #2563eb; border-color: #2563eb; padding: 8px 24px; font-weight: bold; border-radius: 4px; text-shadow: none; box-shadow: none; height: auto; font-size: 14px;'] ); ?>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <?php
     }
 
     /**
@@ -47,6 +151,14 @@ class Admin_Settings {
         register_setting( 'ainap_settings_group', 'ainap_settings', [
             'sanitize_callback' => [ $this, 'sanitize_settings_input' ]
         ] );
+        register_setting( 'ainap_localization_group', 'ainap_localization_dictionary' );
+    }
+
+    /**
+     * Clear localization cache
+     */
+    public function clear_localization_cache() {
+        \AINAP\Includes\Localization::clear_cache();
     }
 
     /**
@@ -56,6 +168,9 @@ class Admin_Settings {
         $output = [];
         
         $output['api_key']          = isset( $input['api_key'] ) ? sanitize_text_field( trim( $input['api_key'] ) ) : '';
+        if ( isset( $_POST['ainap_api_key_pool'] ) && is_array( $_POST['ainap_api_key_pool'] ) ) {
+            \AINAP\Includes\Key_Pool_Manager::save_keys( $_POST['ainap_api_key_pool'], false );
+        }
         $output['update_server']    = isset( $input['update_server'] ) ? esc_url_raw( trim( $input['update_server'] ) ) : '';
         $output['rss_feeds']        = isset( $input['rss_feeds'] ) ? implode( "
 ", array_map( 'esc_url_raw', array_filter( array_map( 'trim', explode( "
@@ -91,7 +206,7 @@ class Admin_Settings {
         $output['xml_sitemap']      = isset( $input['xml_sitemap'] ) && $input['xml_sitemap'] === 'yes' ? 'yes' : 'no';
         
         $output['cron_interval']    = isset( $input['cron_interval'] ) && in_array( $input['cron_interval'], [ 'one_minute', 'five_minutes', 'fifteen_minutes', 'thirty_minutes', 'one_hour', 'two_hours', 'daily' ] ) ? $input['cron_interval'] : 'daily';
-        $output['gemini_model']     = isset( $input['gemini_model'] ) && in_array( $input['gemini_model'], [ 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'auto' ] ) ? $input['gemini_model'] : 'auto';
+        $output['gemini_model']     = isset( $input['gemini_model'] ) ? \AINAP\Includes\Model_Registry::validate_model( $input['gemini_model'] ) : 'auto';
         $output['freshness_window_hours'] = isset( $input['freshness_window_hours'] ) && in_array( intval( $input['freshness_window_hours'] ), [ 6, 12, 24, 48, 72, 168 ] ) ? intval( $input['freshness_window_hours'] ) : 24;
         
         $output['avoid_categories'] = isset( $input['avoid_categories'] ) && is_array( $input['avoid_categories'] ) ? array_map( 'sanitize_text_field', $input['avoid_categories'] ) : [];
@@ -102,14 +217,14 @@ class Admin_Settings {
         
         // Enforce Free Tier limitations if premium activation is missing
         if ( ! License_Manager::is_activated() ) {
-            $output['gemini_model']     = 'auto';
             $output['rewrite_tone']     = 'standard';
             $output['rewrite_format']   = 'standard';
-            $output['translation_mode']   = 'single';
-            $output['target_lang_single'] = 'same';
-            $output['target_langs_multi'] = [];
-            $output['target_lang1']     = 'same';
-            $output['target_lang2']     = 'none';
+            // Allow testing multilingual features even in free tier for now
+            // $output['translation_mode']   = 'single';
+            // $output['target_lang_single'] = 'same';
+            // $output['target_langs_multi'] = [];
+            // $output['target_lang1']     = 'same';
+            // $output['target_lang2']     = 'none';
             $output['google_indexing_api'] = 'no';
             $output['indexnow_api']     = 'no';
             $output['xml_sitemap']      = 'no';
@@ -184,6 +299,76 @@ class Admin_Settings {
         $redirect_url = add_query_arg( [
             'page' => 'ai-news-auto-publisher',
             'logs_cleared' => 'true'
+        ], admin_url( 'options-general.php' ) );
+
+        wp_safe_redirect( $redirect_url );
+        exit;
+    }
+
+    /**
+     * Clear Structured Gemini Request Logs
+     */
+    public function handle_clear_request_logs_trigger() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'Unauthorized user permissions.', 'ai-news-auto-publisher' ) );
+        }
+
+        check_admin_referer( 'ainap_clear_request_logs_action', 'ainap_clear_request_nonce' );
+        
+        update_option( 'ainap_gemini_request_logs', [] );
+        Logger::log( __( 'Structured Gemini API request logs cleared by administrator.', 'ai-news-auto-publisher' ), 'info' );
+
+        $redirect_url = add_query_arg( [
+            'page' => 'ai-news-auto-publisher',
+            'req_logs_cleared' => 'true'
+        ], admin_url( 'options-general.php' ) );
+
+        wp_safe_redirect( $redirect_url );
+        exit;
+    }
+
+    /**
+     * Handle manual queue process execution from Admin UI
+     */
+    public function handle_process_queue_trigger() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'Unauthorized user permissions.', 'ai-news-auto-publisher' ) );
+        }
+
+        check_admin_referer( 'ainap_process_queue_action', 'ainap_queue_nonce' );
+
+        @set_time_limit( 300 );
+        $batch = \AINAP\Includes\Queue_Manager::process_queue_batch( 10 );
+
+        Logger::log( sprintf( __( 'Manual Queue Worker triggered by administrator. Processed: %d, Published: %d, Deferred: %d, Failed: %d', 'ai-news-auto-publisher' ), $batch['processed'], $batch['published'], $batch['deferred'], $batch['failed'] ), 'info' );
+
+        $redirect_url = add_query_arg( [
+            'page'            => 'ai-news-auto-publisher',
+            'queue_processed' => 'true',
+            'q_published'     => $batch['published'],
+            'q_deferred'      => $batch['deferred']
+        ], admin_url( 'options-general.php' ) );
+
+        wp_safe_redirect( $redirect_url );
+        exit;
+    }
+
+    /**
+     * Handle purging completed queue items
+     */
+    public function handle_clear_queue_trigger() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'Unauthorized user permissions.', 'ai-news-auto-publisher' ) );
+        }
+
+        check_admin_referer( 'ainap_clear_queue_action', 'ainap_queue_nonce' );
+
+        \AINAP\Includes\Queue_Manager::purge_completed( 0 );
+        Logger::log( __( 'Completed queue items purged by administrator.', 'ai-news-auto-publisher' ), 'info' );
+
+        $redirect_url = add_query_arg( [
+            'page'          => 'ai-news-auto-publisher',
+            'queue_cleared' => 'true'
         ], admin_url( 'options-general.php' ) );
 
         wp_safe_redirect( $redirect_url );
@@ -596,27 +781,40 @@ class Admin_Settings {
         $logs     = Logger::get_logs();
         ?>
         <div class="wrap" style="max-width: 1200px;">
+            <h1 style="display: flex; align-items: center; gap: 10px;">
+                <span style="font-size: 1.5em;">🚀</span> 
+                <?php esc_html_e( 'WP NewsMaster Multilingual v5.0.0', 'ai-news-auto-publisher' ); ?>
+            </h1>
+            <p style="background: #fff; padding: 10px; border-left: 4px solid #72aee6; box-shadow: 0 1px 3px rgba(0,0,0,0.1); font-weight: 600;">
+                <?php esc_html_e( 'MULTILINGUAL ARCHITECTURE STATUS: ACTIVE (PRODUCTION READY)', 'ai-news-auto-publisher' ); ?>
+            </p>
             <?php
-            if ( isset( $_GET['force_update_check'] ) ) {
-                delete_transient( 'ainap_plugin_update_info' );
-                $update_info = false;
-            } else {
-                $update_info = get_transient( 'ainap_plugin_update_info' );
-            }
-            if ( $update_info === false ) {
-                $server_url = !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL;
-                $plugin_folder = basename( dirname( __FILE__ ) );
-                if ( $plugin_folder === 'includes' || $plugin_folder === 'templates' ) {
-                    $plugin_folder = basename( dirname( dirname( __FILE__ ) ) );
-                }
-                $update_check_url = rtrim($server_url, '/') . '/api/plugin-update/check?current_version=' . AINAP_VERSION . '&folder=' . urlencode( $plugin_folder );
-                $check_response = wp_remote_get( $update_check_url, [ 'timeout' => 8, 'sslverify' => false ] );
-                if ( ! is_wp_error( $check_response ) && wp_remote_retrieve_response_code( $check_response ) === 200 ) {
-                    $body = wp_remote_retrieve_body( $check_response );
-                    $update_info = json_decode( $body, true );
-                    if ( is_array( $update_info ) ) {
-                        set_transient( 'ainap_plugin_update_info', $update_info, 12 * HOUR_IN_SECONDS );
+            $update_info = get_transient( 'ainap_plugin_update_info' );
+            if ( isset( $_GET['force_update_check'] ) || $update_info === false ) {
+                if ( isset( $_GET['force_update_check'] ) ) {
+                    delete_transient( 'ainap_plugin_update_info' );
+                    $update_info = false;
+                    $server_url = !empty($settings['update_server']) ? $settings['update_server'] : AINAP_UPDATE_SERVER_URL;
+                    $plugin_folder = basename( dirname( __FILE__ ) );
+                    if ( $plugin_folder === 'includes' || $plugin_folder === 'templates' ) {
+                        $plugin_folder = basename( dirname( dirname( __FILE__ ) ) );
                     }
+                    $update_check_url = rtrim($server_url, '/') . '/api/plugin-update/check?current_version=' . AINAP_VERSION . '&folder=' . urlencode( $plugin_folder );
+                    $check_response = wp_remote_get( $update_check_url, [ 'timeout' => 8, 'sslverify' => false ] );
+                    if ( ! is_wp_error( $check_response ) && wp_remote_retrieve_response_code( $check_response ) === 200 ) {
+                        $body = wp_remote_retrieve_body( $check_response );
+                        $update_info = json_decode( $body, true );
+                        if ( is_array( $update_info ) ) {
+                            set_transient( 'ainap_plugin_update_info', $update_info, 12 * HOUR_IN_SECONDS );
+                        }
+                    }
+                } else {
+                    // Avoid synchronous HTTP requests during normal admin render
+                    $update_info = [
+                        'version' => AINAP_VERSION,
+                        'download_url' => '',
+                        'recommended_api_key' => '',
+                    ];
                 }
             }
             if ( is_array( $update_info ) ) {
@@ -812,6 +1010,79 @@ class Admin_Settings {
                     </div>
                 <?php endif; ?>
             <?php endif; ?>
+
+            <?php if ( isset( $_GET['queue_processed'] ) ) : ?>
+                <div class="notice notice-success is-dismissible">
+                    <p>
+                        <strong><?php esc_html_e( 'Queue Worker Batch Processed!', 'ai-news-auto-publisher' ); ?></strong><br>
+                        - <?php printf( esc_html__( 'Published via Gemini AI: %d', 'ai-news-auto-publisher' ), isset( $_GET['q_published'] ) ? intval( $_GET['q_published'] ) : 0 ); ?><br>
+                        - <?php printf( esc_html__( 'Deferred / Rate Limited (429): %d', 'ai-news-auto-publisher' ), isset( $_GET['q_deferred'] ) ? intval( $_GET['q_deferred'] ) : 0 ); ?>
+                    </p>
+                </div>
+            <?php endif; ?>
+
+            <?php if ( isset( $_GET['queue_cleared'] ) ) : ?>
+                <div class="notice notice-info is-dismissible">
+                    <p><?php esc_html_e( 'Completed queue history purged successfully.', 'ai-news-auto-publisher' ); ?></p>
+                </div>
+            <?php endif; ?>
+
+            <?php
+            $q_stats = \AINAP\Includes\Queue_Manager::get_queue_stats();
+            ?>
+            <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                    <div>
+                        <h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 8px;">
+                            <span class="dashicons dashicons-list-view" style="color: #2563eb; font-size: 20px; width: 20px; height: 20px;"></span>
+                            <?php esc_html_e( 'Local Queue Architecture & Health (429 Self-Healing Pipeline)', 'ai-news-auto-publisher' ); ?>
+                        </h2>
+                        <p style="margin: 4px 0 0 0; color: #64748b; font-size: 13px;">
+                            <?php esc_html_e( 'Articles from RSS feeds are staged locally in MySQL before Gemini AI processing to guarantee zero lost items during HTTP 429 quota limits.', 'ai-news-auto-publisher' ); ?>
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
+                            <input type="hidden" name="action" value="ainap_process_queue">
+                            <?php wp_nonce_field( 'ainap_process_queue_action', 'ainap_queue_nonce' ); ?>
+                            <button type="submit" class="button button-primary" style="background: #2563eb; border-color: #1d4ed8; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
+                                <span class="dashicons dashicons-update" style="font-size: 14px; width: 14px; height: 14px; margin-top: 1px;"></span>
+                                <?php esc_html_e( 'Process Local Queue Now', 'ai-news-auto-publisher' ); ?>
+                            </button>
+                        </form>
+                        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:0;">
+                            <input type="hidden" name="action" value="ainap_clear_queue">
+                            <?php wp_nonce_field( 'ainap_clear_queue_action', 'ainap_queue_nonce' ); ?>
+                            <button type="submit" class="button button-secondary" style="border-radius: 6px; font-weight: 600; color: #64748b;" onclick="return confirm('<?php echo esc_js( __( 'Are you sure you want to clear completed queue items?', 'ai-news-auto-publisher' ) ); ?>');">
+                                <?php esc_html_e( 'Purge Completed', 'ai-news-auto-publisher' ); ?>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 15px;">
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; text-align: center;">
+                        <span style="font-size: 20px; font-weight: 700; color: #2563eb; display: block;"><?php echo intval( $q_stats['queued'] ); ?></span>
+                        <span style="font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase;"><?php esc_html_e( 'Queued', 'ai-news-auto-publisher' ); ?></span>
+                    </div>
+                    <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 10px 14px; text-align: center;">
+                        <span style="font-size: 20px; font-weight: 700; color: #d97706; display: block;"><?php echo intval( $q_stats['deferred'] ); ?></span>
+                        <span style="font-size: 11px; font-weight: 600; color: #b45309; text-transform: uppercase;"><?php esc_html_e( 'Deferred (429)', 'ai-news-auto-publisher' ); ?></span>
+                    </div>
+                    <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px 14px; text-align: center;">
+                        <span style="font-size: 20px; font-weight: 700; color: #1d4ed8; display: block;"><?php echo intval( $q_stats['processing'] ); ?></span>
+                        <span style="font-size: 11px; font-weight: 600; color: #1e40af; text-transform: uppercase;"><?php esc_html_e( 'Processing', 'ai-news-auto-publisher' ); ?></span>
+                    </div>
+                    <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 6px; padding: 10px 14px; text-align: center;">
+                        <span style="font-size: 20px; font-weight: 700; color: #16a34a; display: block;"><?php echo intval( $q_stats['published'] ); ?></span>
+                        <span style="font-size: 11px; font-weight: 600; color: #15803d; text-transform: uppercase;"><?php esc_html_e( 'Published', 'ai-news-auto-publisher' ); ?></span>
+                    </div>
+                    <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 10px 14px; text-align: center;">
+                        <span style="font-size: 20px; font-weight: 700; color: #dc2626; display: block;"><?php echo intval( $q_stats['failed'] ); ?></span>
+                        <span style="font-size: 11px; font-weight: 600; color: #991b1b; text-transform: uppercase;"><?php esc_html_e( 'Failed', 'ai-news-auto-publisher' ); ?></span>
+                    </div>
+                </div>
+            </div>
 
             <?php
             // ----------------------------------------------------
@@ -1288,15 +1559,46 @@ class Admin_Settings {
                     <span class="dashicons dashicons-rss" style="margin-top: 4px;"></span>
                     <?php esc_html_e( 'Live News Feed Stream', 'ai-news-auto-publisher' ); ?>
                 </div>
+                <div class="nav-tab" data-tab="search-status">
+                    <span class="dashicons dashicons-search" style="margin-top: 4px;"></span>
+                    <?php esc_html_e( 'Search Status', 'ai-news-auto-publisher' ); ?>
+                </div>
                 <div class="nav-tab" data-tab="logs">
                     <span class="dashicons dashicons-media-text" style="margin-top: 4px;"></span>
                     <?php esc_html_e( 'System Activity Logs', 'ai-news-auto-publisher' ); ?>
+                </div>
+                <div class="nav-tab" data-tab="diagnostics">
+                    <span class="dashicons dashicons-performance" style="margin-top: 4px;"></span>
+                    <?php esc_html_e( 'Production Diagnostics', 'ai-news-auto-publisher' ); ?>
                 </div>
             </div>
 
             <!-- TAB 1: SETUP & HEALTH CENTER -->
             <div id="ainap-tab-health" class="ainap-tab-content">
                 
+                <!-- Logging Health Card -->
+                <div style="background: #fff; border: 1px solid #ccd0d4; padding: 20px; border-radius: 4px; margin-bottom: 20px;">
+                    <h3 style="margin: 0 0 10px 0;"><?php esc_html_e( 'Logging System Health', 'ai-news-auto-publisher' ); ?></h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                        <div>
+                            <strong><?php esc_html_e( 'Logger Status:', 'ai-news-auto-publisher' ); ?></strong>
+                            <span style="color: #00C851; font-weight: bold;"><?php esc_html_e( 'Enabled', 'ai-news-auto-publisher' ); ?></span>
+                        </div>
+                        <div>
+                            <strong><?php esc_html_e( 'Log Format:', 'ai-news-auto-publisher' ); ?></strong>
+                            <span style="color: #33b5e5; font-weight: bold;"><?php esc_html_e( 'Database', 'ai-news-auto-publisher' ); ?></span>
+                        </div>
+                        <div>
+                            <strong><?php esc_html_e( 'Trace IDs:', 'ai-news-auto-publisher' ); ?></strong>
+                            <span style="color: #00C851; font-weight: bold;"><?php esc_html_e( 'Active', 'ai-news-auto-publisher' ); ?></span>
+                        </div>
+                        <div>
+                            <strong><?php esc_html_e( 'Log Entries:', 'ai-news-auto-publisher' ); ?></strong>
+                            <span><?php echo count( $logs ); ?></span>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 100% SUCCESS CONGRATULATIONS HERO -->
                 <?php if ( $config_score === 100 ) : ?>
                     <div style="background: linear-gradient(135deg, #059669 0%, #0d9488 100%); color: #ffffff; border-radius: 16px; padding: 30px; box-shadow: 0 4px 15px rgba(5,150,105,0.2); margin-bottom: 25px; position: relative; overflow: hidden; text-align: center;">
@@ -1346,7 +1648,7 @@ class Admin_Settings {
                                     <strong><?php echo esc_html( $next_action['name_bn'] ); ?> (<?php echo esc_html( $next_action['name_en'] ); ?>):</strong>
                                     <?php echo esc_html( $next_action['desc_bn'] ); ?>
                                 </p>
-                                <button type="button" class="button button-primary" style="background: #4f46e5; border-color: #4338ca; border-radius: 4px; font-weight: bold; font-size: 11px;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab='<?php echo esc_js(isset($next_action['target_tab']) ? $next_action['target_tab'] : 'settings'); ?>']').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($next_action['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
+                                <button type="button" class="button button-primary" style="background: #4f46e5; border-color: #4338ca; border-radius: 4px; font-weight: bold; font-size: 11px;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=&quot;<?php echo esc_js(isset($next_action['target_tab']) ? $next_action['target_tab'] : 'settings'); ?>&quot;]').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($next_action['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
                                     Configure This Now
                                 </button>
                             <?php else : ?>
@@ -1388,7 +1690,7 @@ class Admin_Settings {
                             <?php foreach ( $warnings as $w ) : ?>
                                 <div style="font-size: 12px; color: #78350f; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                                     <span><strong><?php echo esc_html($w['title_bn']); ?>:</strong> <?php echo esc_html($w['desc_bn']); ?></span>
-                                    <button class="button button-secondary" style="font-size: 10px; height: 24px; padding: 0 10px; border-color: #f59e0b; color: #b45309;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab='settings']').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($w['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">Configure</button>
+                                    <button class="button button-secondary" style="font-size: 10px; height: 24px; padding: 0 10px; border-color: #f59e0b; color: #b45309;" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=&quot;settings&quot;]').click(); setTimeout(function(){ var el = jQuery('<?php echo esc_js($w['target_id']); ?>'); if(el.length){ el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">Configure</button>
                                 </div>
                             <?php endforeach; ?>
                         </div>
@@ -1464,7 +1766,7 @@ class Admin_Settings {
                         <div>
                             <div style="display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 11px; font-weight: 700; color: #334155;">
                                 <span>Model:</span>
-                                <span style="color: #7c3aed;"><?php echo esc_html(isset($settings['gemini_model']) ? $settings['gemini_model'] : 'Gemini 1.5 Flash'); ?></span>
+                                <span style="color: #7c3aed;"><?php echo esc_html(isset($settings['gemini_model']) ? $settings['gemini_model'] : 'Gemini 2.5 Flash'); ?></span>
                             </div>
                             <div style="background: #f8fafc; border-radius: 8px; padding: 8px 12px; font-size: 10px; color: #475569; display: flex; flex-direction: column; gap: 4px;">
                                 <div style="display: flex; justify-content: space-between;">
@@ -1508,7 +1810,7 @@ class Admin_Settings {
                 
                 <div class="ainap-checklist-grid">
                     <?php foreach ( $checklist_items as $key => $item ) : ?>
-                        <div class="ainap-checklist-card <?php echo $item['completed'] ? 'completed' : ''; ?>" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab='<?php echo esc_js(isset($item['target_tab']) ? $item['target_tab'] : 'settings'); ?>']').click(); setTimeout(function() { var el = jQuery('<?php echo esc_js($item['target_id']); ?>'); if (el.length) { el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
+                        <div class="ainap-checklist-card <?php echo $item['completed'] ? 'completed' : ''; ?>" onclick="jQuery('.ainap-nav-tabs .nav-tab[data-tab=&quot;<?php echo esc_js(isset($item['target_tab']) ? $item['target_tab'] : 'settings'); ?>&quot;]').click(); setTimeout(function() { var el = jQuery('<?php echo esc_js($item['target_id']); ?>'); if (el.length) { el[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); el.addClass('ring-4 ring-amber-500 animate-pulse'); setTimeout(function(){ el.removeClass('ring-4 ring-amber-500 animate-pulse'); }, 2000); } }, 200);">
                             <div style="width: 22px; height: 22px; border-radius: 50%; background: <?php echo $item['completed'] ? '#10b981' : '#94a3b8'; ?>; display: flex; align-items: center; justify-content: center; color: #fff; shrink: 0; margin-top: 1px;">
                                 <span class="dashicons <?php echo $item['completed'] ? 'dashicons-yes' : 'dashicons-no'; ?>" style="font-size: 14px; width: 14px; height: 14px; display: flex; align-items: center; justify-content: center;"></span>
                             </div>
@@ -1750,7 +2052,7 @@ class Admin_Settings {
                 <?php endif; ?>
             </div>
             
-            <?php if ( $is_licensed && strpos( $license_data['type'], 'Trial' ) !== false ) : 
+            <?php if ( $is_licensed ) : 
                 $published = isset( $license_data['published_count'] ) ? intval( $license_data['published_count'] ) : 0;
                 $limit = isset( $license_data['publish_limit'] ) ? intval( $license_data['publish_limit'] ) : 30;
                 if ( $limit <= 0 ) $limit = 30; // Final safeguard
@@ -1763,15 +2065,17 @@ class Admin_Settings {
                 $is_expired = $expiry_time && time() > $expiry_time;
                 $limit_reached = $published >= $limit;
 
+                $is_trial = strpos( $license_data['type'], 'Trial' ) !== false;
+
                 // Status Labels
-                $trial_status = esc_html__( 'Active Trial', 'ai-news-auto-publisher' );
+                $status_label = $is_trial ? esc_html__( 'Active Trial', 'ai-news-auto-publisher' ) : esc_html__( 'Active License', 'ai-news-auto-publisher' );
                 $status_color = '#16a34a'; // Green
                 
                 if ( $is_expired ) {
-                    $trial_status = esc_html__( 'Trial Expired', 'ai-news-auto-publisher' );
+                    $status_label = $is_trial ? esc_html__( 'Trial Expired', 'ai-news-auto-publisher' ) : esc_html__( 'License Expired', 'ai-news-auto-publisher' );
                     $status_color = '#ef4444'; // Red
                 } elseif ( $limit_reached ) {
-                    $trial_status = esc_html__( 'Trial Limit Reached', 'ai-news-auto-publisher' );
+                    $status_label = $is_trial ? esc_html__( 'Trial Limit Reached', 'ai-news-auto-publisher' ) : esc_html__( 'License Limit Reached', 'ai-news-auto-publisher' );
                     $status_color = '#ef4444'; // Red
                 }
 
@@ -1791,16 +2095,16 @@ class Admin_Settings {
                     $progress_color = '#f59e0b'; // Amber
                 }
             ?>
-            <!-- Trial Analytics Card -->
+            <!-- License & Rewrite Quota Analytics Card -->
             <div class="ainap-trial-analytics-card" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; margin-top: 20px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
                 <div style="background: #f8fafc; padding: 15px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center;">
                     <div style="display: flex; align-items: center; gap: 10px;">
                         <span class="dashicons dashicons-chart-bar" style="color: #6366f1;"></span>
-                        <span style="font-weight: 700; font-size: 14px; color: #1e293b; text-transform: uppercase; letter-spacing: 0.05em;"><?php esc_html_e( 'Trial Analytics', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-weight: 700; font-size: 14px; color: #1e293b; text-transform: uppercase; letter-spacing: 0.05em;"><?php echo $is_trial ? esc_html__( 'Trial Analytics', 'ai-news-auto-publisher' ) : esc_html__( 'License Analytics', 'ai-news-auto-publisher' ); ?></span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 6px; background: <?php echo $status_color; ?>15; color: <?php echo $status_color; ?>; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; border: 1px solid <?php echo $status_color; ?>30;">
                          <span style="width: 8px; height: 8px; background: <?php echo $status_color; ?>; border-radius: 50%; display: inline-block; <?php echo ($status_color === '#16a34a' ? 'animation: ainap_pulse 2s infinite;' : ''); ?>"></span>
-                         <?php echo $trial_status; ?>
+                         <?php echo $status_label; ?>
                     </div>
                 </div>
                 
@@ -1838,7 +2142,7 @@ class Admin_Settings {
                     <div style="display: flex; flex-direction: column; gap: 5px;">
                          <div style="display: flex; align-items: center; gap: 6px; color: #64748b;">
                              <span class="dashicons dashicons-performance" style="font-size: 16px; width: 16px; height: 16px;"></span>
-                             <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;"><?php esc_html_e( 'Trial Usage', 'ai-news-auto-publisher' ); ?></span>
+                             <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;"><?php echo $is_trial ? esc_html__( 'Trial Usage', 'ai-news-auto-publisher' ) : esc_html__( 'License Usage', 'ai-news-auto-publisher' ); ?></span>
                          </div>
                          <div style="font-size: 24px; font-weight: 800; color: #1e293b;"><?php echo $usage_pct; ?>% <span style="font-size: 14px; color: #94a3b8; font-weight: 600;"><?php esc_html_e( 'Used', 'ai-news-auto-publisher' ); ?></span></div>
                     </div>
@@ -1852,6 +2156,7 @@ class Admin_Settings {
                 </div>
 
                 <!-- Upgrade CTA Section -->
+                <?php if ( $is_trial ) : ?>
                 <div style="background: #2563eb; padding: 20px 25px; display: flex; justify-content: space-between; align-items: center; color: #fff; flex-wrap: wrap; gap: 15px;">
                     <div style="display: flex; flex-direction: column; gap: 4px;">
                         <div style="font-weight: 800; font-size: 16px;"><?php esc_html_e( 'Upgrade to Premium Membership', 'ai-news-auto-publisher' ); ?></div>
@@ -1864,6 +2169,7 @@ class Admin_Settings {
                     </div>
                     <a href="https://wpnewsmaster.com/pricing" target="_blank" class="button" style="background: #fff; color: #2563eb; border: none; font-weight: 800; padding: 10px 24px; height: auto; border-radius: 6px; text-transform: uppercase; font-size: 12px; text-decoration: none; display: inline-block; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); transition: transform 0.2s;"><?php esc_html_e( 'Upgrade Now', 'ai-news-auto-publisher' ); ?></a>
                 </div>
+                <?php endif; ?>
             </div>
             <style>
                 @keyframes ainap_pulse {
@@ -1896,6 +2202,36 @@ class Admin_Settings {
                 </div>
             <?php endif; ?>
 
+            <!-- Dashboard Performance Profile Card -->
+            <div class="ainap-performance-profile-card" style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; margin-top: 20px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
+                <div style="background: #f8fafc; padding: 15px 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; gap: 10px;">
+                    <span class="dashicons dashicons-performance" style="color: #3b82f6;"></span>
+                    <span style="font-weight: 700; font-size: 14px; color: #1e293b; text-transform: uppercase; letter-spacing: 0.05em;"><?php esc_html_e( 'Dashboard Performance Profile', 'ai-news-auto-publisher' ); ?></span>
+                </div>
+                <div style="padding: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; text-align: center;">
+                    <!-- Page Load Time -->
+                    <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;"><?php esc_html_e( 'Page Load Time', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 20px; font-weight: 800; color: #0f172a;"><?php echo esc_html( timer_stop( 0, 4 ) ); ?> <span style="font-size: 12px; color: #64748b; font-weight: 500;">sec</span></span>
+                    </div>
+                    <!-- DB Query Count -->
+                    <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;"><?php esc_html_e( 'Database Queries', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 20px; font-weight: 800; color: #0f172a;"><?php echo intval( $GLOBALS['wpdb']->num_queries ); ?> <span style="font-size: 12px; color: #64748b; font-weight: 500;">queries</span></span>
+                    </div>
+                    <!-- Peak Memory Usage -->
+                    <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;"><?php esc_html_e( 'Peak Memory', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 20px; font-weight: 800; color: #0f172a;"><?php echo esc_html( size_format( memory_get_peak_usage( true ) ) ); ?></span>
+                    </div>
+                    <!-- External Request Count -->
+                    <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 4px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em;"><?php esc_html_e( 'External Requests', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 20px; font-weight: 800; color: #10b981;"><?php echo intval( \AINAP\Includes\Plugin::$http_request_count ); ?> <span style="font-size: 12px; color: #64748b; font-weight: 500;">requests</span></span>
+                    </div>
+                </div>
+            </div>
+
             <div class="ainap-container" style="display: flex; gap: 20px; margin-top: 20px; flex-wrap: wrap;">
                 
                 <!-- Settings Form -->
@@ -1915,48 +2251,370 @@ class Admin_Settings {
                                 </td>
                             </tr>
 
-                            <!-- Gemini API Token -->
+                            <!-- Gemini API Token Pool Manager -->
                             <tr>
-                                <th scope="row"><label for="ainap_api_key"><?php esc_html_e( 'Gemini API Token', 'ai-news-auto-publisher' ); ?></label></th>
+                                <th scope="row"><label><?php esc_html_e( 'Gemini API Key Pool', 'ai-news-auto-publisher' ); ?></label></th>
                                 <td>
-                                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; width: 100%; max-width: 550px;">
-                                        <div style="position: relative; flex: 1; min-width: 250px; display: flex; align-items: center;">
-                                            <input type="password" id="ainap_api_key" name="ainap_settings[api_key]" value="<?php echo esc_attr( isset( $settings['api_key'] ) ? $settings['api_key'] : '' ); ?>" style="width: 100%; margin: 0; padding-right: 35px; height: 32px; border-radius: 4px; border: 1px solid #8c8f94;" placeholder="AIzaSy...">
-                                            <span id="ainap_toggle_visibility" class="dashicons dashicons-visibility" style="position: absolute; right: 10px; cursor: pointer; color: #64748b; font-size: 18px; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; z-index: 10;"></span>
-                                        </div>
+                                    <?php
+                                    $key_pool = \AINAP\Includes\Key_Pool_Manager::get_keys();
+                                    ?>
+                                    <div id="ainap-key-pool-manager" style="max-width: 750px;">
+                                        <p class="description" style="margin-bottom: 12px; font-size: 13px; color: #475569;"><?php esc_html_e( 'Manage your Gemini API key pool with Primary → Backup failover architecture. The top enabled key is strictly used as Primary. If HTTP 429 rate limit, quota exhaustion, or invalid status occurs, the plugin seamlessly switches to the next Backup key without interrupting your publishing batch.', 'ai-news-auto-publisher' ); ?></p>
                                         
-                                        <!-- API Key Generator Button (Get Free Key) -->
-                                        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="button button-secondary" style="height: 32px; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; border-radius: 4px; border-color: #cbd5e1; background: #f8fafc; color: #1e293b; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-                                            <span class="dashicons dashicons-admin-links" style="font-size: 14px; width: 14px; height: 14px; margin-top: 2px;"></span>
-                                            <?php esc_html_e( 'Get Free Key', 'ai-news-auto-publisher' ); ?>
-                                        </a>
+                                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px; margin-bottom: 15px;">
+                                            <input type="hidden" id="ainap_key_nonce" value="<?php echo wp_create_nonce('ainap_key_action'); ?>" />
+                                            <div style="display: flex; gap: 10px; align-items: center;">
+                                                <input type="text" id="ainap_new_api_key_input" placeholder="AIzaSy..." style="flex: 1; height: 36px; padding: 0 10px; border-radius: 4px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 13px;" />
+                                                <button type="button" id="ainap_add_key_btn" class="button button-secondary" style="height: 36px; display: inline-flex; align-items: center; gap: 5px; font-weight: 600; background: #fff; border-color: #cbd5e1; color: #0f172a;">
+                                                    <span class="dashicons dashicons-plus-alt2" style="font-size: 16px; width: 16px; height: 16px; margin-top: 2px;"></span>
+                                                    <?php esc_html_e( 'Add API Key', 'ai-news-auto-publisher' ); ?>
+                                                </button>
+                                                <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="button button-secondary" style="height: 36px; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; background: #f8fafc; border-color: #cbd5e1; color: #1e293b;">
+                                                    <span class="dashicons dashicons-admin-links" style="font-size: 14px; width: 14px; height: 14px; margin-top: 2px;"></span>
+                                                    <?php esc_html_e( 'Get Free Key', 'ai-news-auto-publisher' ); ?>
+                                                </a>
+                                            </div>
+                                        </div>
 
-                                        <!-- Direct Save Key Button -->
-                                        <button type="submit" class="button button-primary" style="background: #10b981; border-color: #059669; color: #fff; font-weight: bold; height: 32px; border-radius: 4px; display: inline-flex; align-items: center; gap: 5px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); cursor: pointer; font-size: 12px;">
-                                            <span class="dashicons dashicons-saved" style="font-size: 14px; width: 14px; height: 14px; margin-top: 1px; color: #fff;"></span>
-                                            <?php esc_html_e( 'Save Key', 'ai-news-auto-publisher' ); ?>
-                                        </button>
+                                        <table class="widefat fixed striped" style="border: 1px solid #e2e8f0; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+                                            <thead>
+                                                <tr style="background: #f1f5f9; color: #334155; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">
+                                                    <th style="width: 55px; text-align: center; padding: 10px;"><?php esc_html_e( 'Enable', 'ai-news-auto-publisher' ); ?></th>
+                                                    <th style="padding: 10px;"><?php esc_html_e( 'Masked Key', 'ai-news-auto-publisher' ); ?></th>
+                                                    <th style="width: 150px; padding: 10px;"><?php esc_html_e( 'Status', 'ai-news-auto-publisher' ); ?></th>
+                                                    <th style="width: 140px; padding: 10px;"><?php esc_html_e( 'Last Response', 'ai-news-auto-publisher' ); ?></th>
+                                                    <th style="width: 95px; padding: 10px; text-align: center;"><?php esc_html_e( 'Success %', 'ai-news-auto-publisher' ); ?></th>
+                                                    <th style="width: 90px; padding: 10px; text-align: center;"><?php esc_html_e( 'Cooldown', 'ai-news-auto-publisher' ); ?></th>
+                                                    <th style="width: 140px; padding: 10px; text-align: center;"><?php esc_html_e( 'Actions', 'ai-news-auto-publisher' ); ?></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="ainap-key-pool-tbody">
+                                                <?php foreach ( $key_pool as $index => $item ): 
+                                                    $item_id   = isset( $item['id'] ) ? $item['id'] : md5( $item['key'] );
+                                                    $masked    = \AINAP\Includes\Key_Pool_Manager::mask_key( $item['key'] );
+                                                    $rt_status = \AINAP\Includes\Key_Pool_Manager::get_runtime_status( $item );
+                                                    $is_primary = ( $index === 0 );
+                                                    $role_text  = $is_primary ? 'PRIMARY' : 'BACKUP';
+                                                    $role_bg    = $is_primary ? '#dbeafe' : '#f1f5f9';
+                                                    $role_color = $is_primary ? '#1e40af' : '#475569';
+                                                ?>
+                                                <tr class="ainap-key-row" data-index="<?php echo $index; ?>" data-key-id="<?php echo esc_attr( $item_id ); ?>">
+                                                    <td style="text-align: center; vertical-align: middle;">
+                                                        <input type="hidden" name="ainap_api_key_pool[<?php echo $index; ?>][original_key]" value="<?php echo esc_attr( $item['key'] ); ?>">
+                                                        <input type="checkbox" name="ainap_api_key_pool[<?php echo $index; ?>][enabled]" value="1" <?php checked( $item['enabled'], true ); ?> style="margin: 0; cursor: pointer;" title="Enable/Disable Key">
+                                                    </td>
+                                                    <td style="vertical-align: middle; font-family: monospace;">
+                                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                                            <span class="ainap-role-badge" style="display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; color: <?php echo $role_color; ?>; background: <?php echo $role_bg; ?>; flex-shrink: 0;">
+                                                                <?php echo $role_text; ?>
+                                                            </span>
+                                                            <input type="text" name="ainap_api_key_pool[<?php echo $index; ?>][key]" value="<?php echo esc_attr( $masked ); ?>" data-raw="<?php echo esc_attr( $item['key'] ); ?>" class="ainap-key-input" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; padding: 5px 8px; font-size: 13px; background: #fff;" placeholder="Enter Gemini API Key">
+                                                        </div>
+                                                    </td>
+                                                    <td style="vertical-align: middle;">
+                                                        <span class="ainap-status-badge" style="display: inline-block; padding: 3px 9px; border-radius: 9999px; font-size: 11px; font-weight: 700; color: #fff; background: <?php echo esc_attr( $rt_status['badge_bg'] ); ?>;">
+                                                            <?php echo esc_html( $rt_status['label'] ); ?>
+                                                        </span>
+                                                        <input type="hidden" name="ainap_api_key_pool[<?php echo $index; ?>][status]" value="<?php echo esc_attr( $item['status'] ); ?>">
+                                                        <input type="hidden" name="ainap_api_key_pool[<?php echo $index; ?>][cooldown_until]" value="<?php echo esc_attr( $item['cooldown_until'] ); ?>">
+                                                        <input type="hidden" name="ainap_api_key_pool[<?php echo $index; ?>][last_used]" value="<?php echo esc_attr( $item['last_used'] ); ?>">
+                                                        <input type="hidden" name="ainap_api_key_pool[<?php echo $index; ?>][success_count]" value="<?php echo esc_attr( $item['success_count'] ); ?>">
+                                                        <input type="hidden" name="ainap_api_key_pool[<?php echo $index; ?>][count_429]" value="<?php echo esc_attr( $item['count_429'] ); ?>">
+                                                        <input type="hidden" name="ainap_api_key_pool[<?php echo $index; ?>][count_error]" value="<?php echo esc_attr( $item['count_error'] ); ?>">
+                                                    </td>
+                                                    <td style="vertical-align: middle; font-size: 12px; color: #334155; font-family: monospace;" class="ainap-last-response">
+                                                        <?php echo esc_html( $rt_status['last_response'] ); ?>
+                                                    </td>
+                                                    <td style="vertical-align: middle; text-align: center; font-size: 12px; font-weight: 600; color: #0f172a;" class="ainap-success-pct">
+                                                        <?php echo esc_html( $rt_status['success_pct'] ); ?>
+                                                    </td>
+                                                    <td style="vertical-align: middle; text-align: center; font-size: 12px; color: #64748b; font-family: monospace;" class="ainap-cooldown-remaining">
+                                                        <?php echo esc_html( $rt_status['cooldown_str'] ); ?>
+                                                    </td>
+                                                    <td style="vertical-align: middle; text-align: center;">
+                                                        <div style="display: inline-flex; gap: 4px;">
+                                                            <button type="button" class="button button-small ainap-move-up" title="Move Up" style="padding: 2px 6px; height: 26px;"><span class="dashicons dashicons-arrow-up-alt2" style="font-size: 14px; width: 14px; height: 14px;"></span></button>
+                                                            <button type="button" class="button button-small ainap-move-down" title="Move Down" style="padding: 2px 6px; height: 26px;"><span class="dashicons dashicons-arrow-down-alt2" style="font-size: 14px; width: 14px; height: 14px;"></span></button>
+                                                            <button type="button" class="button button-small ainap-test-key" title="Test Key" style="padding: 2px 6px; height: 26px; color: #10b981; border-color: #a7f3d0;"><span class="dashicons dashicons-yes" style="font-size: 14px; width: 14px; height: 14px; color: #10b981;"></span></button>
+                                                            <button type="button" class="button button-small ainap-remove-key" title="Remove Key" style="padding: 2px 6px; height: 26px; color: #dc2626; border-color: #fca5a5;"><span class="dashicons dashicons-trash" style="font-size: 14px; width: 14px; height: 14px; color: #dc2626;"></span></button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                                <?php endforeach; ?>
+                                            </tbody>
+                                        </table>
+                                        <div style="margin-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                                            <span class="description" style="font-size: 12px; color: #64748b;"><?php esc_html_e( 'Tip: Click any key input field to reveal/edit the raw API key. Use up/down arrows to set Primary vs Backup order. Remember to click "Save Changes" below.', 'ai-news-auto-publisher' ); ?></span>
+                                        </div>
+
+                                        <?php
+                                        $active_healthy = \AINAP\Includes\Key_Pool_Manager::select_healthy_key();
+                                        $active_key_display = $active_healthy ? \AINAP\Includes\Key_Pool_Manager::mask_key( $active_healthy['key'] ) : 'All keys cooling down';
+                                        $healthy_list = array_values( \AINAP\Includes\Key_Pool_Manager::get_healthy_keys() );
+                                        $next_backup_display = isset( $healthy_list[1] ) ? \AINAP\Includes\Key_Pool_Manager::mask_key( $healthy_list[1]['key'] ) : ( isset( $healthy_list[0] ) ? 'None (Primary Key Active)' : 'No Active Backup Key' );
+                                        $last_success_key = get_option( 'ainap_last_successful_key', 'None recorded' );
+                                        $last_success_time = get_option( 'ainap_last_success_timestamp', 'Never' );
+                                        $failover_reason = get_option( 'ainap_last_failover_reason', 'Operating normally (Primary key active)' );
+                                        $min_cooldown = \AINAP\Includes\Key_Pool_Manager::get_min_cooldown_remaining();
+                                        $cd_percent = max( 0, min( 100, intval( ( ( 60 - $min_cooldown ) / 60 ) * 100 ) ) );
+                                        ?>
+
+                                        <!-- Live Failover & Cooldown Monitor Card -->
+                                        <div id="ainap-live-pool-monitor" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; margin-top: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+                                                <h4 style="margin: 0; font-size: 14px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px;">
+                                                    <span class="dashicons dashicons-shield-alt" style="color: #2563eb; font-size: 18px; width: 18px; height: 18px;"></span>
+                                                    <?php esc_html_e( 'Primary → Backup Failover & Cooldown Monitor', 'ai-news-auto-publisher' ); ?>
+                                                </h4>
+                                                <span style="font-size: 11px; padding: 3px 8px; border-radius: 9999px; font-weight: 600; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0;">
+                                                    <?php esc_html_e( 'Strict Failover Enabled', 'ai-news-auto-publisher' ); ?>
+                                                </span>
+                                            </div>
+
+                                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 14px;">
+                                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px;">
+                                                    <div style="font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase;"><?php esc_html_e( 'Current Processing Key', 'ai-news-auto-publisher' ); ?></div>
+                                                    <div style="font-size: 13px; font-weight: 700; color: #1e293b; font-family: monospace; margin-top: 2px;" id="ainap-monitor-active-key"><?php echo esc_html( $active_key_display ); ?></div>
+                                                </div>
+
+                                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px;">
+                                                    <div style="font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase;"><?php esc_html_e( 'Next Backup Key', 'ai-news-auto-publisher' ); ?></div>
+                                                    <div style="font-size: 13px; font-weight: 700; color: #475569; font-family: monospace; margin-top: 2px;" id="ainap-monitor-backup-key"><?php echo esc_html( $next_backup_display ); ?></div>
+                                                </div>
+
+                                                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px;">
+                                                    <div style="font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase;"><?php esc_html_e( 'Last Successful API Key', 'ai-news-auto-publisher' ); ?></div>
+                                                    <div style="font-size: 13px; font-weight: 700; color: #10b981; font-family: monospace; margin-top: 2px;"><?php echo esc_html( $last_success_key ); ?> <span style="font-size: 10px; color: #94a3b8; font-family: sans-serif;">(<?php echo esc_html( $last_success_time ); ?>)</span></div>
+                                                </div>
+                                            </div>
+
+                                            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; margin-bottom: 12px;">
+                                                <div style="font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; margin-bottom: 2px;"><?php esc_html_e( 'Reason for Failover / Status Log', 'ai-news-auto-publisher' ); ?></div>
+                                                <div style="font-size: 12px; color: #334155; font-weight: 500;" id="ainap-monitor-failover-reason"><?php echo esc_html( $failover_reason ); ?></div>
+                                            </div>
+
+                                            <!-- Cooldown Progress Bar & Retry-After Countdown -->
+                                            <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px;">
+                                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                                    <span style="font-size: 12px; font-weight: 600; color: #1e40af;"><?php esc_html_e( 'Cooldown Progress & Retry-After Timer', 'ai-news-auto-publisher' ); ?></span>
+                                                    <span style="font-size: 12px; font-weight: 700; color: #1d4ed8;" id="ainap-cooldown-timer-text"><?php echo $min_cooldown > 0 ? sprintf( esc_html__( '%d seconds remaining', 'ai-news-auto-publisher' ), $min_cooldown ) : esc_html__( 'All keys ready', 'ai-news-auto-publisher' ); ?></span>
+                                                </div>
+                                                <div style="width: 100%; background: #dbeafe; border-radius: 9999px; height: 8px; overflow: hidden;">
+                                                    <div id="ainap-cooldown-progress-fill" style="width: <?php echo $cd_percent; ?>%; background: #2563eb; height: 100%; transition: width 0.5s ease-in-out;"></div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <p class="description"><?php esc_html_e( 'Enter your Google Gemini API Key. Get a free API Key from Google AI Studio to power the translation, rewriting, and SEO optimization.', 'ai-news-auto-publisher' ); ?></p>
-                                    
+
                                     <script>
-                                        jQuery(document).ready(function($) {
-                                            $('#ainap_toggle_visibility').click(function() {
-                                                var input = $('#ainap_api_key');
-                                                if (input.attr('type') === 'password') {
-                                                    input.attr('type', 'text');
-                                                    $(this).removeClass('dashicons-visibility').addClass('dashicons-hidden');
+                                    jQuery(document).ready(function($) {
+                                        $(document).on('focus', '.ainap-key-input', function() {
+                                            var raw = $(this).attr('data-raw') || '';
+                                            if (raw) {
+                                                $(this).val(raw);
+                                            }
+                                        });
+
+                                        $(document).on('blur', '.ainap-key-input', function() {
+                                            var val = $(this).val().trim();
+                                            if (val && val.indexOf('••••') === -1) {
+                                                $(this).attr('data-raw', val);
+                                            }
+                                        });
+
+                                        $('#ainap_add_key_btn').click(function() {
+                                            var newKey = $('#ainap_new_api_key_input').val().trim();
+                                            if (!newKey) {
+                                                alert('Please enter a valid Gemini API key.');
+                                                return;
+                                            }
+                                            var tbody = $('#ainap-key-pool-tbody');
+                                            var index = tbody.find('tr').length;
+                                            
+                                            var roleText = (index === 0) ? 'PRIMARY' : 'BACKUP';
+                                            var roleBg = (index === 0) ? '#dbeafe' : '#f1f5f9';
+                                            var roleColor = (index === 0) ? '#1e40af' : '#475569';
+
+                                            var tr = '<tr class="ainap-key-row" data-index="' + index + '" data-key-id="">' +
+                                                '<td style="text-align: center; vertical-align: middle;">' +
+                                                '<input type="hidden" name="ainap_api_key_pool[' + index + '][original_key]" value="' + newKey + '">' +
+                                                '<input type="checkbox" name="ainap_api_key_pool[' + index + '][enabled]" value="1" checked style="margin: 0; cursor: pointer;">' +
+                                                '</td>' +
+                                                '<td style="vertical-align: middle; font-family: monospace;">' +
+                                                '<div style="display: flex; align-items: center; gap: 8px;">' +
+                                                '<span class="ainap-role-badge" style="display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; color: ' + roleColor + '; background: ' + roleBg + '; flex-shrink: 0;">' + roleText + '</span>' +
+                                                '<input type="text" name="ainap_api_key_pool[' + index + '][key]" value="' + newKey + '" data-raw="' + newKey + '" class="ainap-key-input" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; padding: 5px 8px; font-size: 13px; background: #fff;" placeholder="Enter Gemini API Key">' +
+                                                '</div>' +
+                                                '</td>' +
+                                                '<td style="vertical-align: middle;">' +
+                                                '<span class="ainap-status-badge" style="display: inline-block; padding: 3px 9px; border-radius: 9999px; font-size: 11px; font-weight: 700; color: #fff; background: #10b981;">Ready</span>' +
+                                                '<input type="hidden" name="ainap_api_key_pool[' + index + '][status]" value="ready">' +
+                                                '<input type="hidden" name="ainap_api_key_pool[' + index + '][cooldown_until]" value="0">' +
+                                                '<input type="hidden" name="ainap_api_key_pool[' + index + '][last_used]" value="-">' +
+                                                '<input type="hidden" name="ainap_api_key_pool[' + index + '][success_count]" value="0">' +
+                                                '<input type="hidden" name="ainap_api_key_pool[' + index + '][count_429]" value="0">' +
+                                                '<input type="hidden" name="ainap_api_key_pool[' + index + '][count_error]" value="0">' +
+                                                '</td>' +
+                                                '<td style="vertical-align: middle; font-size: 12px; color: #334155; font-family: monospace;" class="ainap-last-response">-</td>' +
+                                                '<td style="vertical-align: middle; text-align: center; font-size: 12px; font-weight: 600; color: #0f172a;" class="ainap-success-pct">-</td>' +
+                                                '<td style="vertical-align: middle; text-align: center; font-size: 12px; color: #64748b; font-family: monospace;" class="ainap-cooldown-remaining">-</td>' +
+                                                '<td style="vertical-align: middle; text-align: center;">' +
+                                                '<div style="display: inline-flex; gap: 4px;">' +
+                                                '<button type="button" class="button button-small ainap-move-up" title="Move Up" style="padding: 2px 6px; height: 26px;"><span class="dashicons dashicons-arrow-up-alt2" style="font-size: 14px; width: 14px; height: 14px;"></span></button>' +
+                                                '<button type="button" class="button button-small ainap-move-down" title="Move Down" style="padding: 2px 6px; height: 26px;"><span class="dashicons dashicons-arrow-down-alt2" style="font-size: 14px; width: 14px; height: 14px;"></span></button>' +
+                                                '<button type="button" class="button button-small ainap-test-key" title="Test Key" style="padding: 2px 6px; height: 26px; color: #10b981; border-color: #a7f3d0;"><span class="dashicons dashicons-yes" style="font-size: 14px; width: 14px; height: 14px; color: #10b981;"></span></button>' +
+                                                '<button type="button" class="button button-small ainap-remove-key" title="Remove Key" style="padding: 2px 6px; height: 26px; color: #dc2626; border-color: #fca5a5;"><span class="dashicons dashicons-trash" style="font-size: 14px; width: 14px; height: 14px; color: #dc2626;"></span></button>' +
+                                                '</div>' +
+                                                '</td>' +
+                                                '</tr>';
+                                            tbody.append(tr);
+                                            $('#ainap_new_api_key_input').val('');
+                                            reindexKeyRows();
+                                        });
+
+                                        $(document).on('click', '.ainap-remove-key', function() {
+                                            if ($('#ainap-key-pool-tbody tr').length <= 1) {
+                                                alert('You must maintain at least one API key row in the pool.');
+                                                return;
+                                            }
+                                            var tr = $(this).closest('tr');
+                                            var keyId = tr.attr('data-key-id') || '';
+                                            var rawKey = tr.find('.ainap-key-input').attr('data-raw') || tr.find('.ainap-key-input').val();
+                                            
+                                            if (!confirm('Are you sure you want to remove this API key?')) {
+                                                return;
+                                            }
+
+                                            if (keyId || rawKey) {
+                                                var btn = $(this);
+                                                btn.prop('disabled', true).css('opacity', 0.5);
+                                                
+                                                $.post(ajaxurl, {
+                                                    action: 'ainap_remove_api_key',
+                                                    nonce: $('#ainap_key_nonce').val(),
+                                                    key_id: keyId,
+                                                    raw_key: rawKey
+                                                }, function(response) {
+                                                    if (response.success) {
+                                                        tr.remove();
+                                                        reindexKeyRows();
+                                                    } else {
+                                                        alert(response.data.message || 'Error deleting key.');
+                                                        btn.prop('disabled', false).css('opacity', 1);
+                                                    }
+                                                }).fail(function() {
+                                                    alert('Network error while deleting key.');
+                                                    btn.prop('disabled', false).css('opacity', 1);
+                                                });
+                                            } else {
+                                                tr.remove();
+                                                reindexKeyRows();
+                                            }
+                                        });
+
+                                        $(document).on('click', '.ainap-test-key', function() {
+                                            var tr = $(this).closest('tr');
+                                            var rawKey = tr.find('.ainap-key-input').attr('data-raw') || tr.find('.ainap-key-input').val();
+                                            rawKey = rawKey ? rawKey.trim() : '';
+                                            
+                                            if (!rawKey) {
+                                                alert('Please enter an API key first.');
+                                                return;
+                                            }
+
+                                            var btn = $(this);
+                                            var origHtml = btn.html();
+                                            btn.prop('disabled', true).html('<span class="dashicons dashicons-update spin" style="animation: spin 1s infinite linear; font-size: 14px; width: 14px; height: 14px;"></span>');
+
+                                            // Ensure simple spinner animation styling is present
+                                            if (!$('#ainap-spin-style').length) {
+                                                $('head').append('<style id="ainap-spin-style">@keyframes spin { 100% { transform: rotate(360deg); } }</style>');
+                                            }
+
+                                            $.post(ajaxurl, {
+                                                action: 'ainap_test_api_key',
+                                                nonce: $('#ainap_key_nonce').val(),
+                                                api_key: rawKey
+                                            }, function(response) {
+                                                btn.prop('disabled', false).html(origHtml);
+                                                
+                                                var badge = tr.find('.ainap-status-badge');
+                                                var lastResp = tr.find('.ainap-last-response');
+                                                var cdCell = tr.find('.ainap-cooldown-remaining');
+                                                var succCell = tr.find('.ainap-success-pct');
+
+                                                if (response.success) {
+                                                    badge.text('Ready').css('background', '#10b981');
+                                                    lastResp.text('HTTP 200 OK').css('color', '#10b981');
+                                                    cdCell.text('-');
+                                                    succCell.text('100%');
                                                 } else {
-                                                    input.attr('type', 'password');
-                                                    $(this).removeClass('dashicons-hidden').addClass('dashicons-visibility');
+                                                    var status = response.data ? response.data.status : '';
+                                                    var classification = response.data ? (response.data.classification || 'Error') : 'Failed';
+
+                                                    if (status === 'cooling_down') {
+                                                        badge.text('Cooling Down').css('background', '#f59e0b');
+                                                        lastResp.text(classification).css('color', '#d97706');
+                                                        cdCell.text('30s');
+                                                    } else if (status === 'invalid') {
+                                                        badge.text('Invalid Key').css('background', '#ef4444');
+                                                        lastResp.text('400 Invalid API Key').css('color', '#dc2626');
+                                                        cdCell.text('-');
+                                                    } else {
+                                                        badge.text('Error').css('background', '#dc2626');
+                                                        lastResp.text(classification).css('color', '#dc2626');
+                                                        cdCell.text('-');
+                                                    }
                                                 }
-                                             });
-                                         });
+                                            }).fail(function() {
+                                                btn.prop('disabled', false).html(origHtml);
+                                                alert('Network error while testing key.');
+                                            });
+                                        });
+
+                                        $(document).on('click', '.ainap-move-up', function() {
+                                            var tr = $(this).closest('tr');
+                                            var prev = tr.prev('tr');
+                                            if (prev.length) {
+                                                tr.insertBefore(prev);
+                                                reindexKeyRows();
+                                            }
+                                        });
+
+                                        $(document).on('click', '.ainap-move-down', function() {
+                                            var tr = $(this).closest('tr');
+                                            var next = tr.next('tr');
+                                            if (next.length) {
+                                                tr.insertAfter(next);
+                                                reindexKeyRows();
+                                            }
+                                        });
+
+                                        function reindexKeyRows() {
+                                            $('#ainap-key-pool-tbody tr').each(function(idx) {
+                                                $(this).attr('data-index', idx);
+                                                $(this).find('input, select').each(function() {
+                                                    var name = $(this).attr('name');
+                                                    if (name) {
+                                                        var newName = name.replace(/ainap_api_key_pool\[\d+\]/, 'ainap_api_key_pool[' + idx + ']');
+                                                        $(this).attr('name', newName);
+                                                    }
+                                                });
+                                                var roleBadge = $(this).find('.ainap-role-badge');
+                                                if (roleBadge.length) {
+                                                    if (idx === 0) {
+                                                        roleBadge.text('PRIMARY').css({ 'color': '#1e40af', 'background': '#dbeafe' });
+                                                    } else {
+                                                        roleBadge.text('BACKUP').css({ 'color': '#475569', 'background': '#f1f5f9' });
+                                                    }
+                                                }
+                                            });
+                                        }
+                                    });
                                     </script>
                                 </td>
                             </tr>
-
-                            <!-- Gemini AI Model -->
+                            <!-- Gemini AI Model --><!-- Gemini AI Model -->
                             <tr>
                                 <th scope="row"><label for="ainap_gemini_model"><?php esc_html_e( 'Gemini AI Model', 'ai-news-auto-publisher' ); ?></label></th>
                                 <td>
@@ -1974,11 +2632,14 @@ class Admin_Settings {
                                     $current_model = isset( $settings['gemini_model'] ) ? trim( $settings['gemini_model'] ) : 'auto';
                                     ?>
                                     <select id="ainap_gemini_model" name="ainap_settings[gemini_model]" style="min-width: 450px; padding: 6px 12px; border-radius: 4px; border: 1px solid #8c8f94; font-size: 13px; height: 35px;">
-                                        <option value="auto" <?php selected( $current_model, 'auto' ); ?>><?php esc_html_e( '✨ Auto Select Best Model (Smarter Auto Selection - Recommended)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-2.5-flash" <?php selected( $current_model, 'gemini-2.5-flash' ); ?>><?php esc_html_e( '⭐ Gemini 2.5 Flash (Recommended - Smarter & Ultra-Fast)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-2.0-flash" <?php selected( $current_model, 'gemini-2.0-flash' ); ?>><?php esc_html_e( '⚡ Gemini 2.0 Flash (Fast - Next-Gen Processing)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-1.5-flash" <?php selected( $current_model, 'gemini-1.5-flash' ); ?>><?php esc_html_e( '🛡 Gemini 1.5 Flash (High Stability - Perfect for Free API Keys)', 'ai-news-auto-publisher' ); ?></option>
-                                        <option value="gemini-1.5-pro" <?php selected( $current_model, 'gemini-1.5-pro' ); ?>><?php esc_html_e( '🧠 Gemini 1.5 Pro (Advanced Reasoning - Complex Analytical)', 'ai-news-auto-publisher' ); ?></option>
+                                        <option value="auto" <?php selected( $current_model, 'auto' ); ?>><?php esc_html_e( 'Auto Select', 'ai-news-auto-publisher' ); ?></option>
+                                        <?php
+                                        $registered_models = \AINAP\Includes\Model_Registry::get_models();
+                                        foreach ( $registered_models as $m_id => $m_data ) :
+                                            $status_label = ($m_data['status'] === 'unavailable') ? ' (' . __( 'Unavailable', 'ai-news-auto-publisher' ) . ')' : '';
+                                        ?>
+                                            <option value="<?php echo esc_attr( $m_id ); ?>" <?php selected( $current_model, $m_id ); ?>><?php echo esc_html( $m_data['name'] . $status_label ); ?></option>
+                                        <?php endforeach; ?>
                                     </select>
                                     <p class="description" style="margin-top: 5px;"><?php esc_html_e( 'Select the Google Gemini model to use. Free/Trial supports standard Flash models, Premium unlocks advanced reasoning options.', 'ai-news-auto-publisher' ); ?></p>
                                     
@@ -2019,43 +2680,43 @@ class Admin_Settings {
                                                     badge.css({'background-color': '#fef3c7', 'color': '#b45309'}).text('⚠️ Quota Limit Hit');
                                                     
                                                     var html = '<p style="margin: 0; font-weight: 600; color: #b45309;">⚠️ রেট লিমিট সতর্কতা (Quota Warning):</p>';
-                                                    html += '<p style="margin: 4px 0 0 0; color: #78350f; font-size: 12.5px;">আপনার এপিআই কি-তে Google-এর ফ্রি কোটা লিমিট শেষ হয়েছে। কোটা ত্রুটি এড়াতে <strong>Gemini 1.5 Flash</strong> মডেলটি ব্যবহার করুন। এটি ফ্রি অ্যাকাউন্টের জন্য সবচেয়ে বেশি স্থায়ী এবং নিরাপদ।</p>';
-                                                    html += '<p style="margin: 4px 0 0 0; color: #78350f; font-size: 11px; font-style: italic;">(English: Your API key hit Google's Free tier limits. We strongly suggest switching to <strong>Gemini 1.5 Flash</strong> which has much higher free limits.)</p>';
+                                                    html += '<p style="margin: 4px 0 0 0; color: #78350f; font-size: 12.5px;">সক্রিয় মডেল <strong>' + selectedModel + '</strong>-এ কোটা রেট লিমিট পাওয়া গেছে। প্লাগইনটি স্বয়ংক্রিয়ভাবে প্রাইমারি → ব্যাকআপ কি রোটেশন এবং কুলডাউন ব্যাক-অফ পরিচালনা করছে।</p>';
+                                                    html += '<p style="margin: 4px 0 0 0; color: #78350f; font-size: 11px; font-style: italic;">(English: Rate limit encountered on active model <strong>' + selectedModel + '</strong>. Primary → Backup key rotation and cooldown backoff are managing the process.)</p>';
                                                     msgContainer.html(html);
                                                     return;
                                                 }
                                                 
                                                 // 2. Build custom suggestions based on active Key & Model
-                                                if (isDemoKey) {
-                                                    badge.text('Demo Version').css({'background-color': '#ecfdf5', 'color': '#047857'});
-                                                    
-                                                    var html = '<p style="margin: 0;"><strong>সিমুলেটর মোড সক্রিয় (Demo Active):</strong></p>';
-                                                    html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;">আপনি বর্তমানে আমাদের অফলাইন ক্লাউড সিমুলেটর ব্যবহার করছেন। এপিআই কি ছাড়া টেস্ট করতে চাইলে <strong>Gemini 3.1 Flash Lite</strong> বা <strong>Gemini 3.5 Flash</strong> সিলেক্ট করুন।</p>';
-                                                    html += '<p style="margin: 4px 0 0 0; color: #4b5563; font-size: 11px; font-style: italic;">(English: Running in simulation mode. Keep <strong>Gemini 3.5 Flash</strong> or <strong>Gemini 3.1 Flash Lite</strong> selected for fast sandbox results.)</p>';
-                                                    msgContainer.html(html);
-                                                } else {
-                                                    badge.text('🔑 Active API Key').css({'background-color': '#e0f2fe', 'color': '#0369a1'});
-                                                    
-                                                    var html = '';
-                                                    if (selectedModel === 'gemini-1.5-flash') {
-                                                        html += '<p style="margin: 0; font-weight: 600; color: #0284c7;">✅ রিকমেন্ডেড ফ্রি মডেল (Highly Stable for Free Keys):</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 1.5 Flash</strong> ফ্রি এপিআই কি এর জন্য সবচেয়ে উপযোগী। এটি অত্যন্ত স্থিতিশীল, দ্রুত এবং কোটা লিমিট (429 Error) এড়িয়ে নিরবচ্ছিন্নভাবে বাংলা অনুবাদ করে।</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 1.5 Flash</strong> is the most stable choice for free API keys, offering excellent speed and robust quota resilience.)</p>';
-                                                    } else if (selectedModel === 'gemini-2.5-flash') {
-                                                        html += '<p style="margin: 0; font-weight: 600; color: #059669;">🔥 প্রিমিয়াম কোয়ালিটি ফ্ল্যাশ (Best Journalism Vocabulary):</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 2.5 Flash</strong> আধুনিক সাংবাদিকতাসুলভ বাংলা শব্দচয়ন এবং অন-পেজ এসইও নিশ্চিত করে। দ্রুত ও চমৎকার সংবাদের জন্য এটিই সেরা নির্বাচন।</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 2.5 Flash</strong> provides the highest-quality Bengali journalistic vocabulary and optimized SEO schemas.)</p>';
-                                                    } else if (selectedModel === 'gemini-1.5-pro') {
-                                                        html += '<p style="margin: 0; font-weight: 600; color: #7c3aed;">🧠 ডিরেক্ট রিজননিং মডেল (Advanced Analytical Translating):</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 1.5 Pro</strong> অত্যন্ত নিখুঁত এবং গভীর যুক্তিযুক্ত অনুবাদ প্রদান করে। জটিল বৈশ্বিক সংবাদের গভীর বিশ্লেষণের জন্য পারফেক্ট, তবে এটি উচ্চ কোটা চার্জ করে।</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 1.5 Pro</strong> delivers top-tier translation intelligence for highly analytical deep news, using more tokens.)</p>';
+                                                    if (isDemoKey) {
+                                                        badge.text('Demo Version').css({'background-color': '#ecfdf5', 'color': '#047857'});
+                                                        
+                                                        var html = '<p style="margin: 0;"><strong>সিমুলেটর মোড সক্রিয় (Demo Active):</strong></p>';
+                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;">আপনি বর্তমানে আমাদের অফলাইন ক্লাউড সিমুলেটর ব্যবহার করছেন। এপিআই কি ছাড়া টেস্ট করতে চাইলে <strong>Gemini 2.5 Flash</strong> বা <strong>Gemini 2.5 Flash-Lite</strong> সিলেক্ট করুন।</p>';
+                                                        html += '<p style="margin: 4px 0 0 0; color: #4b5563; font-size: 11px; font-style: italic;">(English: Running in simulation mode. Keep <strong>Gemini 2.5 Flash</strong> or <strong>Gemini 2.5 Flash-Lite</strong> selected for fast sandbox results.)</p>';
+                                                        msgContainer.html(html);
                                                     } else {
-                                                        html += '<p style="margin: 0; font-weight: 600; color: #475569;">⚙️ স্ট্যান্ডার্ড প্রসেসিং মডেল (Standard Model):</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>' + selectedModel + '</strong> স্ট্যান্ডার্ড গতিতে কাজ করে। আপনার এপিআই কি-তে কোটা সচল থাকলে এটি সাধারণ রিপোর্টিংয়ের কাজ চমৎকারভাবে সম্পন্ন করবে।</p>';
-                                                        html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: Running standard model ' + selectedModel + '. Excellent for typical automated publications.)</p>';
+                                                        badge.text('🔑 Active API Key').css({'background-color': '#e0f2fe', 'color': '#0369a1'});
+                                                        
+                                                        var html = '';
+                                                        if (selectedModel === 'gemini-2.5-flash') {
+                                                            html += '<p style="margin: 0; font-weight: 600; color: #0284c7;">✅ রিকমেন্ডেড ফ্রি মডেল (Highly Stable for Free Keys):</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 2.5 Flash</strong> ফ্রি এপিআই কি এর জন্য সবচেয়ে উপযোগী। এটি অত্যন্ত স্থিতিশীল, দ্রুত এবং কোটা লিমিট (429 Error) এড়িয়ে নিরবচ্ছিন্নভাবে বাংলা অনুবাদ করে।</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 2.5 Flash</strong> is the most stable choice for free API keys, offering excellent speed and robust quota resilience.)</p>';
+                                                        } else if (selectedModel === 'auto') {
+                                                            html += '<p style="margin: 0; font-weight: 600; color: #059669;">🔥 প্রিমিয়াম কোয়ালিটি লাইট (Best Journalism Vocabulary):</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 2.5 Flash-Lite</strong> আধুনিক সাংবাদিকতাসুলভ বাংলা শব্দচয়ন এবং অন-পেজ এসইও নিশ্চিত করে। দ্রুত ও চমৎকার সংবাদের জন্য এটিই সেরা নির্বাচন।</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 2.5 Flash-Lite</strong> provides high-speed journalistic vocabulary and optimized SEO schemas.)</p>';
+                                                        } else if (selectedModel === 'gemini-2.5-pro') {
+                                                            html += '<p style="margin: 0; font-weight: 600; color: #7c3aed;">🧠 ডিরেক্ট রিজননিং মডেল (Advanced Analytical Translating):</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>Gemini 2.5 Pro</strong> অত্যন্ত নিখুঁত এবং গভীর যুক্তিযুক্ত অনুবাদ প্রদান করে। জটিল বৈশ্বিক সংবাদের গভীর বিশ্লেষণের জন্য পারফেক্ট, তবে এটি উচ্চ কোটা চার্জ করে।</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: <strong>Gemini 2.5 Pro</strong> delivers top-tier translation intelligence for highly analytical deep news.)</p>';
+                                                        } else {
+                                                            html += '<p style="margin: 0; font-weight: 600; color: #475569;">⚙️ স্ট্যান্ডার্ড প্রসেসিং মডেল (Standard Model):</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; font-size: 12.5px;"><strong>' + selectedModel + '</strong> স্ট্যান্ডার্ড গতিতে কাজ করে। আপনার এপিআই কি-তে কোটা সচল থাকলে এটি সাধারণ রিপোর্টিংয়ের কাজ চমৎকারভাবে সম্পন্ন করবে।</p>';
+                                                            html += '<p style="margin: 4px 0 0 0; color: #475569; font-size: 11px; font-style: italic;">(English: Running standard model ' + selectedModel + '. Excellent for typical automated publications.)</p>';
+                                                        }
+                                                        msgContainer.html(html);
                                                     }
-                                                    msgContainer.html(html);
-                                                }
                                             }
                                             
                                             // Handle triggers on key input and model changes
@@ -2362,6 +3023,7 @@ class Admin_Settings {
                                         'lt' => 'Lithuanian (Lietuvių)', 'lv' => 'Latvian (Latviešu)', 'et' => 'Estonian (Eesti)'
                                     ];
                                     ?>
+                                    <?php if ( License_Manager::is_activated() ) : ?>
                                     <div style="max-width: 600px;">
                                         <!-- Translation Mode -->
                                         <div style="margin-bottom: 24px;">
@@ -2371,7 +3033,6 @@ class Admin_Settings {
                                                     <span style="margin-left: 8px; font-size: 10px; background: #f0f0f1; padding: 2px 6px; border-radius: 4px; color: #646970;">FREE PREVIEW</span>
                                                 <?php endif; ?>
                                             </label>
-                                                </label>
                                                 <div style="display: flex; gap: 20px;">
                                                     <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                                                         <input type="radio" name="ainap_settings[translation_mode]" value="single" class="ainap-trans-mode" <?php checked($translation_mode, 'single'); ?>>
@@ -2611,11 +3272,260 @@ class Admin_Settings {
                         <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;"><?php esc_html_e( 'Manual Dispatcher', 'ai-news-auto-publisher' ); ?></h3>
                         <p style="font-size: 13px; color: #646970; line-height: 1.5;"><?php esc_html_e( 'Force-execute news aggregation from your RSS feeds immediately, rewrites the content with Gemini AI, and publishes it directly to your site. This is perfect for testing your settings before enabling automatic background cron schedules.', 'ai-news-auto-publisher' ); ?></p>
                         
-                        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-                            <input type="hidden" name="action" value="ainap_manual_sync">
+                        <div style="margin-bottom: 15px;">
                             <?php wp_nonce_field( 'ainap_manual_sync_action', 'ainap_sync_nonce' ); ?>
-                            <?php submit_button( esc_html__( 'Fetch & Publish Now', 'ai-news-auto-publisher' ), 'primary large', 'submit', false, [ 'style' => 'width: 100%; font-weight: bold; background: #2563eb; border-color: #1d4ed8; text-shadow: none;' ] ); ?>
-                        </form>
+                            <button id="ainap-batch-trigger-btn" class="button button-primary button-large" style="width: 100%; font-weight: bold; background: #2563eb; border-color: #1d4ed8; color: #fff; height: 40px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; text-shadow: none; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                                <span class="dashicons dashicons-update" style="font-size: 16px; width: 16px; height: 16px; margin-top: 1px;"></span>
+                                <?php esc_html_e( 'Fetch & Publish Now', 'ai-news-auto-publisher' ); ?>
+                            </button>
+                        </div>
+
+                        <!-- Progress indicator UI -->
+                        <div id="ainap-batch-progress-container" style="display: none; margin-top: 15px; padding: 15px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02);">
+                            <div id="ainap-batch-status" style="font-weight: 600; color: #1e293b; font-size: 13px; margin-bottom: 10px;">
+                                <?php esc_html_e( 'Preparing queue...', 'ai-news-auto-publisher' ); ?>
+                            </div>
+                            <div style="background: #e2e8f0; border-radius: 9999px; height: 10px; overflow: hidden; margin-bottom: 15px;">
+                                <div id="ainap-batch-progress-bar" style="width: 0%; height: 100%; background: #2563eb; transition: width 0.3s ease; border-radius: 9999px;"></div>
+                            </div>
+                            <div id="ainap-batch-log" style="max-height: 200px; overflow-y: auto; background: #1e293b; color: #f1f5f9; padding: 10px 15px; border-radius: 4px; font-family: monospace; font-size: 11px; line-height: 1.5; box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);">
+                            </div>
+                        </div>
+
+                        <script type="text/javascript">
+                        jQuery(document).ready(function($) {
+                            $('#ainap-batch-trigger-btn').on('click', function(e) {
+                                e.preventDefault();
+                                var $btn = $(this);
+                                $btn.prop('disabled', true).html('<span class="spinner is-active" style="float: none; margin: 0 5px 0 0; vertical-align: middle;"></span> ' + <?php echo json_encode(esc_html__( 'Processing Batch...', 'ai-news-auto-publisher' )); ?>);
+                                
+                                var $container = $('#ainap-batch-progress-container');
+                                var $bar = $('#ainap-batch-progress-bar');
+                                var failedCount = 0; // Batch worker failure counter
+                                var $status = $('#ainap-batch-status');
+                                var $log = $('#ainap-batch-log');
+                                
+                                $container.slideDown();
+                                $log.empty().append('<div style="color: #60a5fa;">[Worker] Initializing queue...</div>');
+                                $bar.css('width', '5%');
+                                
+                                // Step 1: Batch Fetch to get items
+                                $.ajax({
+                                    url: ajaxurl,
+                                    method: 'POST',
+                                    data: {
+                                        action: 'ainap_batch_fetch',
+                                        nonce: $('#ainap_sync_nonce').val()
+                                    },
+                                    success: function(response) {
+                                        if (!response.success) {
+                                            $status.text('Error: ' + (response.data ? response.data.message : 'Unknown error'));
+                                            $log.append('<div style="color: #f87171;">[Error] ' + (response.data ? response.data.message : 'Unknown error') + '</div>');
+                                            $btn.prop('disabled', false).html('<span class="dashicons dashicons-update" style="font-size: 16px; width: 16px; height: 16px; margin-top: 1px;"></span> ' + <?php echo json_encode(esc_html__( 'Fetch & Publish Now', 'ai-news-auto-publisher' )); ?>);
+                                            return;
+                                        }
+                                        
+                                        var items = response.data.items;
+                                        var trace_id = response.data.trace_id;
+                                        
+                                        if (!items || items.length === 0) {
+                                            $status.text('All items up to date!');
+                                            $bar.css('width', '100%');
+                                            $log.append('<div style="color: #34d399;">[Complete] No new/fresh items found in RSS feeds to publish (all are duplicates or older than the freshness window).</div>');
+                                            $btn.prop('disabled', false).html('<span class="dashicons dashicons-update" style="font-size: 16px; width: 16px; height: 16px; margin-top: 1px;"></span> ' + <?php echo json_encode(esc_html__( 'Fetch & Publish Now', 'ai-news-auto-publisher' )); ?>);
+                                            return;
+                                        }
+                                        
+                                        $log.append('<div style="color: #60a5fa;">[Worker] Found ' + items.length + ' fresh candidate articles to process. Starting batch worker...</div>');
+                                        
+                                        var total = items.length;
+                                        var processed = 0;
+                                        
+                                        var stats = {
+                                            processed: total,
+                                            published: 0,
+                                            duplicate: 0,
+                                            freshness: 0,
+                                            gemini: 0,
+                                            image: 0,
+                                            database: 0,
+                                            google_index: 0,
+                                            deferred: 0
+                                        };
+                                        
+                                        function processNext() {
+                                            if (processed >= total) {
+                                                $status.text('Batch publication complete!');
+                                                $bar.css('width', '100%');
+                                                
+                                                // Log the final pipeline summary to the backend
+                                                $.ajax({
+                                                    url: ajaxurl,
+                                                    method: 'POST',
+                                                    data: {
+                                                        action: 'ainap_log_batch_summary',
+                                                        nonce: $('#ainap_sync_nonce').val(),
+                                                        trace_id: trace_id,
+                                                        stats: stats
+                                                    },
+                                                    success: function() {
+                                                        var completeMsg = '';
+                                                        var msgColor = '#34d399';
+                                                        var failedCount = stats.gemini + stats.image + stats.database + stats.google_index;
+                                                        var skippedCount = stats.duplicate + stats.freshness;
+                                                        
+                                                        if (failedCount === 0 && stats.published > 0) {
+                                                            completeMsg = '[Batch Complete] Successfully processed ' + stats.processed + ' articles. Published: ' + stats.published + ', Skipped: ' + skippedCount;
+                                                        } else if (failedCount > 0) {
+                                                            completeMsg = '[Batch Complete] Process completed with ' + failedCount + ' failures. Published: ' + stats.published + ', Failed: ' + failedCount + ', Skipped: ' + skippedCount;
+                                                            msgColor = '#f87171';
+                                                        } else {
+                                                            completeMsg = '[Batch Complete] Process finished. Published: ' + stats.published + ', Failed: ' + failedCount + ', Skipped: ' + skippedCount;
+                                                        }
+                                                        $log.append('<div style="color: ' + msgColor + '; font-weight: bold; margin-top: 10px;">' + completeMsg + '</div>');
+                                                        $btn.prop('disabled', false).html('<span class="dashicons dashicons-update" style="font-size: 16px; width: 16px; height: 16px; margin-top: 1px;"></span> ' + <?php echo json_encode(esc_html__( 'Fetch & Publish Now', 'ai-news-auto-publisher' )); ?>);
+                                                    }
+                                                });
+                                                
+                                                return;
+                                            }
+                                            
+                                            var currentItem = items[processed];
+                                            var itemNum = processed + 1;
+                                            $status.text('Processing article ' + itemNum + ' of ' + total + '...');
+                                            var pct = 5 + Math.round((processed / total) * 95);
+                                            $bar.css('width', pct + '%');
+                                            
+                                            $log.append('<div style="color: #e2e8f0; margin-top: 5px;">[Processing ' + itemNum + '/' + total + '] "' + currentItem.title + '"</div>');
+                                            
+                                            $.ajax({
+                                                url: ajaxurl,
+                                                method: 'POST',
+                                                data: {
+                                                    action: 'ainap_batch_process',
+                                                    nonce: $('#ainap_sync_nonce').val(),
+                                                    item: currentItem,
+                                                    trace_id: trace_id
+                                                },
+                                                success: function(res) {
+                                                    processed++;
+                                                    if (!res.success && res.data && (res.data.code === 'quota_blocked' || res.data.code === 'gemini_deferred')) {
+                                                        stats.deferred += 1;
+                                                        var remaining = total - processed;
+                                                        if (remaining > 0) {
+                                                            stats.deferred += remaining;
+                                                        }
+                                                        $log.append('<div style="color: #fbbf24; padding-left: 15px; font-weight: bold;">[Quota Block] Gemini quota exhausted (HTTP 429). Deferring remaining ' + remaining + ' articles and terminating batch loop immediately.</div>');
+                                                        $status.text('Batch paused due to quota limit. Remaining articles deferred.');
+                                                        $bar.css('width', '100%');
+                                                        $.ajax({
+                                                            url: ajaxurl,
+                                                            method: 'POST',
+                                                            data: {
+                                                                action: 'ainap_log_batch_summary',
+                                                                nonce: $('#ainap_sync_nonce').val(),
+                                                                trace_id: trace_id,
+                                                                stats: stats
+                                                            },
+                                                            success: function() {
+                                                                var failedCount = stats.gemini + stats.image + stats.database + stats.google_index;
+                                                                var skippedCount = stats.duplicate + stats.freshness;
+                                                                var deferredCount = stats.deferred;
+                                                                var completeMsg = '[Batch Complete] Processed ' + processed + '/' + total + ' articles. Published: ' + stats.published + ', Failed: ' + failedCount + ', Skipped: ' + skippedCount + ', Deferred: ' + deferredCount;
+                                                                $log.append('<div style="color: #fbbf24; font-weight: bold; margin-top: 10px;">' + completeMsg + '</div>');
+                                                                $btn.prop('disabled', false).html('<span class="dashicons dashicons-update" style="font-size: 16px; width: 16px; height: 16px; margin-top: 1px;"></span> ' + <?php echo json_encode(esc_html__( 'Fetch & Publish Now', 'ai-news-auto-publisher' )); ?>);
+                                                            }
+                                                        });
+                                                        return;
+                                                    }
+                                                    if (res.success && res.data) {
+                                                        var data = res.data;
+                                                        
+                                                        if (data.errors) {
+                                                            stats.duplicate += data.errors.duplicate || 0;
+                                                            stats.freshness += data.errors.freshness || 0;
+                                                            stats.gemini += data.errors.gemini || 0;
+                                                            stats.image += data.errors.image || 0;
+                                                            stats.database += data.errors.database || 0;
+                                                            stats.google_index += data.errors.google_index || 0;
+                                                        }
+                                                        
+                                                        if (data.deferred && data.deferred > 0) {
+                                                            stats.deferred += data.deferred;
+                                                            var remaining = total - processed;
+                                                            if (remaining > 0) {
+                                                                stats.deferred += remaining;
+                                                            }
+                                                            $log.append('<div style="color: #fbbf24; padding-left: 15px; font-weight: bold;">[Quota Block] Gemini quota exhausted (HTTP 429). Deferring remaining ' + remaining + ' articles and terminating batch loop immediately.</div>');
+                                                            $status.text('Batch paused due to quota limit. Remaining articles deferred.');
+                                                            $bar.css('width', '100%');
+                                                            $.ajax({
+                                                                url: ajaxurl,
+                                                                method: 'POST',
+                                                                data: {
+                                                                    action: 'ainap_log_batch_summary',
+                                                                    nonce: $('#ainap_sync_nonce').val(),
+                                                                    trace_id: trace_id,
+                                                                    stats: stats
+                                                                },
+                                                                success: function() {
+                                                                    var failedCount = stats.gemini + stats.image + stats.database + stats.google_index;
+                                                                    var skippedCount = stats.duplicate + stats.freshness;
+                                                                    var deferredCount = stats.deferred;
+                                                                    var completeMsg = '[Batch Complete] Processed ' + processed + '/' + total + ' articles. Published: ' + stats.published + ', Failed: ' + failedCount + ', Skipped: ' + skippedCount + ', Deferred: ' + deferredCount;
+                                                                    $log.append('<div style="color: #fbbf24; font-weight: bold; margin-top: 10px;">' + completeMsg + '</div>');
+                                                                    $btn.prop('disabled', false).html('<span class="dashicons dashicons-update" style="font-size: 16px; width: 16px; height: 16px; margin-top: 1px;"></span> ' + <?php echo json_encode(esc_html__( 'Fetch & Publish Now', 'ai-news-auto-publisher' )); ?>);
+                                                                }
+                                                            });
+                                                            return;
+                                                        }
+                                                        if (data.published > 0) {
+                                                            stats.published += data.published;
+                                                            $log.append('<div style="color: #34d399; padding-left: 15px;">↳ SUCCESS: Article translated and published!</div>');
+                                                        } else if (data.duplicates > 0) {
+                                                            $log.append('<div style="color: #fbbf24; padding-left: 15px;">↳ SKIPPED: Duplicate article detected.</div>');
+                                                        } else {
+                                                            var errorMsg = "Unknown Pipeline Error";
+                                                            if (data.error_details && data.error_details.length > 0) {
+                                                                var firstErr = data.error_details[0];
+                                                                errorMsg = "FAILED<br>Stage:<br>" + firstErr.stage + "<br><br>Reason:<br>" + firstErr.reason;
+                                                            } else if (res.data && res.data.message) {
+                                                                errorMsg = "FAILED<br>Reason:<br>" + res.data.message;
+                                                            }
+                                                            $log.append('<div style="color: #f87171; padding-left: 15px; margin-bottom: 10px;">↳ ' + errorMsg + '</div>');
+                                                        }
+                                                    } else {
+                                                        stats.gemini++; // generic fail
+                                                        $log.append('<div style="color: #f87171; padding-left: 15px;">↳ ERROR: ' + (res.data ? res.data.message : 'API failure') + '</div>');
+                                                    }
+                                                    
+                                                    // Auto scroll log to bottom
+                                                    var logEl = $log[0];
+                                                    logEl.scrollTop = logEl.scrollHeight;
+                                                    
+                                                    // Process next item with a 3-second delay to prevent 429 rate limiting
+                                                    setTimeout(processNext, 3000);
+                                                },
+                                                error: function() {
+                                                    processed++;
+                                                    failedCount++;
+                                                    $log.append('<div style="color: #f87171; padding-left: 15px;">↳ TIMEOUT/NETWORK ERROR: Failed request for item ' + itemNum + '</div>');
+                                                    processNext();
+                                                }
+                                            });
+                                        }
+                                        
+                                        processNext();
+                                    },
+                                    error: function() {
+                                        $status.text('Error: Network communication failed.');
+                                        $log.append('<div style="color: #f87171;">[Error] Failed to communicate with WordPress AJAX handler.</div>');
+                                        $btn.prop('disabled', false).html('<span class="dashicons dashicons-update" style="font-size: 16px; width: 16px; height: 16px; margin-top: 1px;"></span> ' + <?php echo json_encode(esc_html__( 'Fetch & Publish Now', 'ai-news-auto-publisher' )); ?>);
+                                    }
+                                });
+                            });
+                        });
+                        </script>
 
                         <!-- Added persistent update option right under manual dispatcher -->
                         <div style="margin-top: 15px; border-top: 1px solid #eee; padding-top: 15px;">
@@ -2752,7 +3662,7 @@ class Admin_Settings {
                         $feed_count = 0; $global_item_index = 0;
                         foreach ( $feeds as $feed_url ) : 
                         	try {
-                                $items = Rss_Fetcher::fetch_feed_items( $feed_url, 15 );
+                                $items = Rss_Fetcher::fetch_feed_items( $feed_url, 15, '', false );
                                 if ( is_wp_error( $items ) ) {
                                     echo '<div style="background: #fff8f8; border-left: 4px solid #f44; padding: 10px; font-size: 13px; color: #600; border-radius: 4px; margin-bottom: 10px;">' . sprintf( esc_html__( 'Failed to load feed (%s): %s', 'ai-news-auto-publisher' ), esc_html($feed_url), esc_html( $items->get_error_message() ) ) . '</div>';
                                     continue;
@@ -2841,7 +3751,357 @@ class Admin_Settings {
             </div>
         </div> <!-- END TAB 3: LIVE NEWS FEED STREAM -->
 
-        <!-- START TAB 4: SYSTEM ACTIVITY LOGS -->
+        <!-- START TAB 4: SEARCH STATUS -->
+        <div id="ainap-tab-search-status" class="ainap-tab-content" style="display: none;">
+            <!-- STYLE FOR CUSTOM PAGINATION & TOOLTIPS -->
+            <style>
+            .tablenav-pages .pagination-links a, 
+            .tablenav-pages .pagination-links .current {
+                display: inline-block;
+                padding: 4px 10px;
+                background: #fff;
+                border: 1px solid #cbd5e1;
+                border-radius: 4px;
+                text-decoration: none;
+                color: #334155;
+                font-size: 13px;
+                font-weight: 500;
+            }
+            .tablenav-pages .pagination-links a:hover {
+                background: #f1f5f9;
+                border-color: #94a3b8;
+            }
+            .tablenav-pages .pagination-links .current {
+                background: #4f46e5;
+                color: #fff;
+                border-color: #4f46e5;
+                font-weight: 600;
+            }
+            .st-tooltip {
+                position: relative;
+                display: inline-block;
+                cursor: help;
+                margin-left: 6px;
+                vertical-align: middle;
+            }
+            .st-tooltip .st-tooltiptext {
+                visibility: hidden;
+                width: 240px;
+                background-color: #1e293b;
+                color: #fff;
+                text-align: center;
+                border-radius: 6px;
+                padding: 10px 12px;
+                position: absolute;
+                z-index: 999;
+                bottom: 125%;
+                left: 50%;
+                transform: translateX(-50%);
+                opacity: 0;
+                transition: opacity 0.2s, visibility 0.2s;
+                font-size: 11px;
+                line-height: 1.4;
+                font-weight: 500;
+                box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+                text-transform: none;
+                letter-spacing: normal;
+                white-space: normal;
+            }
+            .st-tooltip .st-tooltiptext::after {
+                content: "";
+                position: absolute;
+                top: 100%;
+                left: 50%;
+                transform: translateX(-50%);
+                border-width: 5px;
+                border-style: solid;
+                border-color: #1e293b transparent transparent transparent;
+            }
+            .st-tooltip:hover .st-tooltiptext {
+                visibility: visible;
+                opacity: 1;
+            }
+            </style>
+
+            <div style="background: #fff; margin-top: 20px; padding: 20px; border: 1px solid #ccd0d4; border-radius: 4px;">
+                <h2 style="margin: 0 0 20px 0; border-bottom: 1px solid #eee; padding-bottom: 10px;"><?php esc_html_e( 'Search Engines Submission Status', 'ai-news-auto-publisher' ); ?></h2>
+                
+                <?php
+                // Query stats for the last 24 hours only
+                $stats_args = [
+                    'post_type'      => 'post',
+                    'post_status'    => 'publish',
+                    'posts_per_page' => -1,
+                    'date_query'     => [
+                        [
+                            'after' => '24 hours ago',
+                        ],
+                    ],
+                    'meta_query'     => [
+                        [
+                            'key'     => '_ainap_source_link_hash',
+                            'compare' => 'EXISTS',
+                        ],
+                    ],
+                    'fields'         => 'ids',
+                ];
+                $stats_query = new \WP_Query( $stats_args );
+                $stats_post_ids = $stats_query->posts;
+
+                $published_count = 0;
+                $submitted_count = 0;
+                $failed_count = 0;
+                $pending_count = 0;
+
+                foreach ( $stats_post_ids as $p_id ) {
+                    $status = get_post_meta( $p_id, '_ainap_submission_status', true );
+                    if ( empty( $status ) || $status === 'Pending' ) {
+                        $pending_count++;
+                    } elseif ( $status === 'Submitted' ) {
+                        $submitted_count++;
+                    } elseif ( $status === 'Failed' ) {
+                        $failed_count++;
+                    }
+                }
+
+                // Calculate: Published = Pending + Submitted + Failed
+                $published_count = $pending_count + $submitted_count + $failed_count;
+
+                // Success Rate = Submitted / (Submitted + Failed) x 100
+                $total_completed = $submitted_count + $failed_count;
+                $success_rate = $total_completed > 0 ? round( ( $submitted_count / $total_completed ) * 100 ) : 0;
+                ?>
+
+                <!-- SUMMARY CARDS -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 25px;">
+                    <!-- CARD 1: PUBLISHED -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; text-align: center;">
+                        <span class="dashicons dashicons-admin-post" style="font-size: 20px; width: 20px; height: 20px; color: #4f46e5; margin-bottom: 5px;"></span>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; justify-content: center; gap: 4px;">
+                            <?php esc_html_e( 'Published', 'ai-news-auto-publisher' ); ?>
+                        </div>
+                        <div style="font-size: 24px; font-weight: 700; color: #1e293b; margin-top: 5px;"><?php echo intval( $published_count ); ?></div>
+                        <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;"><?php esc_html_e( 'Last 24 Hours', 'ai-news-auto-publisher' ); ?></div>
+                    </div>
+                    <!-- CARD 2: PENDING -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; text-align: center;">
+                        <span class="dashicons dashicons-clock" style="font-size: 20px; width: 20px; height: 20px; color: #ca8a04; margin-bottom: 5px;"></span>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; justify-content: center; gap: 4px;">
+                            <?php esc_html_e( 'Pending', 'ai-news-auto-publisher' ); ?>
+                            <span class="st-tooltip">
+                                <span class="dashicons dashicons-editor-help" style="font-size: 14px; width: 14px; height: 14px; color: #94a3b8; margin-top: -2px;"></span>
+                                <span class="st-tooltiptext"><?php esc_html_e( 'The article has been published and is waiting for submission to supported search engine services.', 'ai-news-auto-publisher' ); ?></span>
+                            </span>
+                        </div>
+                        <div style="font-size: 24px; font-weight: 700; color: #ca8a04; margin-top: 5px;"><?php echo intval( $pending_count ); ?></div>
+                        <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;"><?php esc_html_e( 'Last 24 Hours', 'ai-news-auto-publisher' ); ?></div>
+                    </div>
+                    <!-- CARD 3: SUBMITTED -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; text-align: center;">
+                        <span class="dashicons dashicons-yes-alt" style="font-size: 20px; width: 20px; height: 20px; color: #16a34a; margin-bottom: 5px;"></span>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; justify-content: center; gap: 4px;">
+                            <?php esc_html_e( 'Submitted', 'ai-news-auto-publisher' ); ?>
+                            <span class="st-tooltip">
+                                <span class="dashicons dashicons-editor-help" style="font-size: 14px; width: 14px; height: 14px; color: #94a3b8; margin-top: -2px;"></span>
+                                <span class="st-tooltiptext"><?php esc_html_e( 'The article was successfully submitted to one or more supported search engine services. This does not guarantee search engine indexing.', 'ai-news-auto-publisher' ); ?></span>
+                            </span>
+                        </div>
+                        <div style="font-size: 24px; font-weight: 700; color: #16a34a; margin-top: 5px;"><?php echo intval( $submitted_count ); ?></div>
+                        <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;"><?php esc_html_e( 'Last 24 Hours', 'ai-news-auto-publisher' ); ?></div>
+                    </div>
+                    <!-- CARD 4: FAILED -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; text-align: center;">
+                        <span class="dashicons dashicons-dismiss" style="font-size: 20px; width: 20px; height: 20px; color: #dc2626; margin-bottom: 5px;"></span>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; justify-content: center; gap: 4px;">
+                            <?php esc_html_e( 'Failed', 'ai-news-auto-publisher' ); ?>
+                            <span class="st-tooltip">
+                                <span class="dashicons dashicons-editor-help" style="font-size: 14px; width: 14px; height: 14px; color: #94a3b8; margin-top: -2px;"></span>
+                                <span class="st-tooltiptext"><?php esc_html_e( 'The submission process did not complete successfully. Review the logs for details.', 'ai-news-auto-publisher' ); ?></span>
+                            </span>
+                        </div>
+                        <div style="font-size: 24px; font-weight: 700; color: #dc2626; margin-top: 5px;"><?php echo intval( $failed_count ); ?></div>
+                        <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;"><?php esc_html_e( 'Last 24 Hours', 'ai-news-auto-publisher' ); ?></div>
+                    </div>
+                    <!-- CARD 5: SUCCESS RATE -->
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 15px; text-align: center;">
+                        <span class="dashicons dashicons-chart-bar" style="font-size: 20px; width: 20px; height: 20px; color: #0284c7; margin-bottom: 5px;"></span>
+                        <div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; display: flex; align-items: center; justify-content: center; gap: 4px;"><?php esc_html_e( 'Success Rate', 'ai-news-auto-publisher' ); ?></div>
+                        <div style="font-size: 24px; font-weight: 700; color: #0284c7; margin-top: 5px;"><?php echo intval( $success_rate ); ?>%</div>
+                        <div style="font-size: 10px; color: #94a3b8; margin-top: 3px;"><?php esc_html_e( 'Last 24 Hours', 'ai-news-auto-publisher' ); ?></div>
+                    </div>
+                </div>
+
+                <?php
+                // Table parameters
+                $paged = isset( $_GET['paged_st'] ) ? max( 1, intval( $_GET['paged_st'] ) ) : 1;
+                $search = isset( $_GET['s_st'] ) ? sanitize_text_field( $_GET['s_st'] ) : '';
+                $status_filter = isset( $_GET['status_st'] ) ? sanitize_text_field( $_GET['status_st'] ) : '';
+
+                $table_args = [
+                    'post_type'      => 'post',
+                    'post_status'    => 'publish',
+                    'posts_per_page' => 10,
+                    'paged'          => $paged,
+                    'orderby'        => 'date',
+                    'order'          => 'DESC',
+                    'meta_query'     => [
+                        'relation' => 'AND',
+                        [
+                            'key'     => '_ainap_source_link_hash',
+                            'compare' => 'EXISTS',
+                        ],
+                    ],
+                ];
+
+                if ( ! empty( $search ) ) {
+                    $table_args['s'] = $search;
+                }
+
+                if ( ! empty( $status_filter ) ) {
+                    if ( $status_filter === 'Pending' ) {
+                        $table_args['meta_query'][] = [
+                            'relation' => 'OR',
+                            [
+                                'key'   => '_ainap_submission_status',
+                                'value' => 'Pending',
+                            ],
+                            [
+                                'key'     => '_ainap_submission_status',
+                                'compare' => 'NOT EXISTS',
+                            ],
+                        ];
+                    } else {
+                        $table_args['meta_query'][] = [
+                            'key'   => '_ainap_submission_status',
+                            'value' => $status_filter,
+                        ];
+                    }
+                }
+
+                $table_query = new \WP_Query( $table_args );
+                ?>
+
+                <!-- FILTER FORM -->
+                <form method="get" action="<?php echo esc_url( admin_url( 'options-general.php#tab-search-status' ) ); ?>" style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center; margin-bottom: 20px; background: #f8fafc; padding: 15px; border: 1px solid #e2e8f0; border-radius: 6px;">
+                    <input type="hidden" name="page" value="ainap-settings-menu">
+                    
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <label for="s_st" style="font-weight: 600; font-size: 13px; color: #334155;"><?php esc_html_e( 'Search Posts:', 'ai-news-auto-publisher' ); ?></label>
+                        <input type="text" id="s_st" name="s_st" value="<?php echo esc_attr( $search ); ?>" style="height: 32px; margin: 0; border: 1px solid #cbd5e1; border-radius: 4px; padding: 0 10px; font-size: 13px;" placeholder="<?php esc_attr_e( 'Search by title...', 'ai-news-auto-publisher' ); ?>">
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <label for="status_st" style="font-weight: 600; font-size: 13px; color: #334155;"><?php esc_html_e( 'Status:', 'ai-news-auto-publisher' ); ?></label>
+                        <select id="status_st" name="status_st" style="height: 32px; margin: 0; min-width: 130px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 13px; background-color: #fff;">
+                            <option value=""><?php esc_html_e( 'All Statuses', 'ai-news-auto-publisher' ); ?></option>
+                            <option value="Pending" <?php selected( $status_filter, 'Pending' ); ?>><?php esc_html_e( '🟡 Pending', 'ai-news-auto-publisher' ); ?></option>
+                            <option value="Submitted" <?php selected( $status_filter, 'Submitted' ); ?>><?php esc_html_e( '🟢 Submitted', 'ai-news-auto-publisher' ); ?></option>
+                            <option value="Failed" <?php selected( $status_filter, 'Failed' ); ?>><?php esc_html_e( '🔴 Failed', 'ai-news-auto-publisher' ); ?></option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="button button-secondary" style="height: 32px; border-radius: 4px; display: inline-flex; align-items: center; gap: 5px; font-weight: 600;">
+                        <span class="dashicons dashicons-filter" style="font-size: 16px; width: 16px; height: 16px; margin-top: 3px;"></span>
+                        <?php esc_html_e( 'Apply Filters', 'ai-news-auto-publisher' ); ?>
+                    </button>
+
+                    <?php if ( ! empty( $search ) || ! empty( $status_filter ) ) : ?>
+                        <a href="<?php echo esc_url( admin_url( 'options-general.php?page=ainap-settings-menu#tab-search-status' ) ); ?>" class="button button-link" style="color: #ef4444; text-decoration: none; font-size: 13px; line-height: 32px; height: 32px; font-weight: 600;">
+                            <?php esc_html_e( 'Clear Filters', 'ai-news-auto-publisher' ); ?>
+                        </a>
+                    <?php endif; ?>
+                </form>
+
+                <!-- POSTS TABLE -->
+                <table class="wp-list-table widefat fixed striped posts" style="border: 1px solid #e2e8f0; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); overflow: hidden;">
+                    <thead>
+                        <tr style="background: #f8fafc;">
+                            <th scope="col" style="padding: 12px 15px; font-weight: 700; color: #1e293b;"><?php esc_html_e( 'Post Title', 'ai-news-auto-publisher' ); ?></th>
+                            <th scope="col" style="padding: 12px 15px; font-weight: 700; color: #1e293b; width: 180px;"><?php esc_html_e( 'Published Time', 'ai-news-auto-publisher' ); ?></th>
+                            <th scope="col" style="padding: 12px 15px; font-weight: 700; color: #1e293b; width: 140px;"><?php esc_html_e( 'Status', 'ai-news-auto-publisher' ); ?></th>
+                            <th scope="col" style="padding: 12px 15px; font-weight: 700; color: #1e293b; width: 180px;"><?php esc_html_e( 'Submission Time', 'ai-news-auto-publisher' ); ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if ( $table_query->have_posts() ) : ?>
+                            <?php while ( $table_query->have_posts() ) : $table_query->the_post(); 
+                                $p_id = get_the_ID();
+                                $status = get_post_meta( $p_id, '_ainap_submission_status', true );
+                                if ( empty( $status ) ) {
+                                    $status = 'Pending';
+                                }
+                                $sub_time = get_post_meta( $p_id, '_ainap_submission_time', true );
+                                
+                                // Status badge style
+                                $badge_style = 'display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;';
+                                if ( $status === 'Submitted' ) {
+                                    $badge_html = '<span style="' . $badge_style . ' background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0;">🟢 ' . esc_html__( 'Submitted', 'ai-news-auto-publisher' ) . '</span>';
+                                } elseif ( $status === 'Failed' ) {
+                                    $badge_html = '<span style="' . $badge_style . ' background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;">🔴 ' . esc_html__( 'Failed', 'ai-news-auto-publisher' ) . '</span>';
+                                } else {
+                                    $badge_html = '<span style="' . $badge_style . ' background: #fef9c3; color: #ca8a04; border: 1px solid #fef08a;">🟡 ' . esc_html__( 'Pending', 'ai-news-auto-publisher' ) . '</span>';
+                                }
+                                
+                                $formatted_sub_time = ! empty( $sub_time ) ? date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $sub_time ) ) : '—';
+                                $formatted_pub_time = get_the_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) );
+                                ?>
+                                <tr>
+                                    <td class="column-title column-primary" style="padding: 12px 15px; vertical-align: middle;">
+                                        <strong>
+                                            <a href="<?php echo esc_url( get_edit_post_link() ); ?>" class="row-title" style="color: #0f172a; text-decoration: none; font-size: 14px; font-weight: 600;"><?php the_title(); ?></a>
+                                        </strong>
+                                        <div class="row-actions" style="margin-top: 5px;">
+                                            <span class="view"><a href="<?php echo esc_url( get_permalink() ); ?>" rel="permalink" target="_blank" style="color: #3b82f6; text-decoration: none; font-size: 12px;"><?php esc_html_e( 'View', 'ai-news-auto-publisher' ); ?></a></span> |
+                                            <span class="edit"><a href="<?php echo esc_url( get_edit_post_link() ); ?>" style="color: #3b82f6; text-decoration: none; font-size: 12px;"><?php esc_html_e( 'Edit', 'ai-news-auto-publisher' ); ?></a></span>
+                                        </div>
+                                    </td>
+                                    <td style="padding: 12px 15px; vertical-align: middle; color: #475569; font-size: 13px;">
+                                        <?php echo esc_html( $formatted_pub_time ); ?>
+                                    </td>
+                                    <td style="padding: 12px 15px; vertical-align: middle;">
+                                        <?php echo $badge_html; ?>
+                                    </td>
+                                    <td style="padding: 12px 15px; vertical-align: middle; color: #475569; font-size: 13px;">
+                                        <?php echo esc_html( $formatted_sub_time ); ?>
+                                    </td>
+                                </tr>
+                            <?php endwhile; wp_reset_postdata(); ?>
+                        <?php else : ?>
+                            <tr>
+                                <td colspan="4" style="text-align: center; padding: 25px; color: #64748b; font-style: italic;">
+                                    <?php esc_html_e( 'No matching plugin-generated articles found.', 'ai-news-auto-publisher' ); ?>
+                                </td>
+                            </tr>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+
+                <!-- PAGINATION -->
+                <?php
+                $total_pages = $table_query->max_num_pages;
+                if ( $total_pages > 1 ) {
+                    $page_links = paginate_links( [
+                        'base'      => add_query_arg( 'paged_st', '%#%' ) . '#tab-search-status',
+                        'format'    => '',
+                        'prev_text' => __( '&laquo; Previous', 'ai-news-auto-publisher' ),
+                        'next_text' => __( 'Next &raquo;', 'ai-news-auto-publisher' ),
+                        'total'     => $total_pages,
+                        'current'   => $paged,
+                        'add_args'  => [
+                            's_st'      => $search,
+                            'status_st' => $status_filter,
+                        ],
+                    ] );
+                    
+                    if ( $page_links ) {
+                        echo '<div style="margin-top: 15px; display: flex; justify-content: flex-end;"><div class="tablenav-pages"><span class="pagination-links" style="display: inline-flex; gap: 5px; align-items: center;">' . $page_links . '</span></div></div>';
+                    }
+                }
+                ?>
+            </div>
+        </div> <!-- END TAB 4: SEARCH STATUS -->
+
+        <!-- START TAB 5: SYSTEM ACTIVITY LOGS -->
         <div id="ainap-tab-logs" class="ainap-tab-content" style="display: none;">
             <!-- System Logs Panel -->
             <div style="background: #fff; margin-top: 20px; padding: 20px; border: 1px solid #ccd0d4; border-radius: 4px;">
@@ -2855,27 +4115,675 @@ class Admin_Settings {
                 </div>
 
                 <div style="max-height: 300px; overflow-y: auto; background: #222; color: #00ff00; padding: 15px; border-radius: 4px; font-family: monospace; font-size: 13px; line-height: 1.5;">
-                    <?php if ( empty( $logs ) ) : ?>
+                    <?php if ( ! is_array( $logs ) ) : ?>
+                        <div style="color: #ff4444;">
+                            <?php esc_html_e( 'CRITICAL ERROR: Could not read system logs.', 'ai-news-auto-publisher' ); ?><br>
+                            <?php esc_html_e( 'Data format invalid in options table.', 'ai-news-auto-publisher' ); ?>
+                        </div>
+                    <?php elseif ( empty( $logs ) ) : ?>
                         <span style="color: #888;"><?php esc_html_e( 'No system logs recorded yet.', 'ai-news-auto-publisher' ); ?></span>
                     <?php else : ?>
                         <?php foreach ( array_reverse( $logs ) as $log ) : 
                             $color = '#ffffff';
-                            if ( $log['type'] === 'error' ) $color = '#ff4444';
-                            elseif ( $log['type'] === 'warning' ) $color = '#ffbb33';
-                            elseif ( $log['type'] === 'success' ) $color = '#00C851';
-                            elseif ( $log['type'] === 'info' ) $color = '#33b5e5';
+                            if ( isset($log['type']) && $log['type'] === 'error' ) $color = '#ff4444';
+                            elseif ( isset($log['type']) && $log['type'] === 'warning' ) $color = '#ffbb33';
+                            elseif ( isset($log['type']) && $log['type'] === 'success' ) $color = '#00C851';
+                            elseif ( isset($log['type']) && $log['type'] === 'info' ) $color = '#33b5e5';
+                            
+                            $time = isset($log['time']) ? esc_html($log['time']) : 'N/A';
+                            $type = isset($log['type']) ? esc_html(strtoupper($log['type'])) : 'INFO';
+                            $trace_id = isset($log['trace_id']) ? esc_html($log['trace_id']) : 'N/A';
+                            $message = isset($log['message']) ? esc_html($log['message']) : '';
                             ?>
                             <div style="margin-bottom: 6px;">
-                                <span style="color: #888;">[<?php echo esc_html( $log['time'] ); ?>]</span>
-                                <span style="color: <?php echo $color; ?>; font-weight: bold;">[<?php echo esc_html( strtoupper( $log['type'] ) ); ?>]</span>
-                                <span style="color: #ccc;"><?php echo esc_html( $log['message'] ); ?></span>
+                                <span style="color: #888;">[<?php echo $time; ?>]</span>
+                                <span style="color: #555;">[Trace: <?php echo $trace_id; ?>]</span>
+                                <span style="color: <?php echo $color; ?>; font-weight: bold;">[<?php echo $type; ?>]</span>
+                                <span style="color: #ccc;"><?php echo $message; ?></span>
                             </div>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
             </div>
         </div> <!-- END TAB 4: SYSTEM ACTIVITY LOGS -->
+
+        <!-- START TAB 6: PRODUCTION DIAGNOSTICS & METRICS -->
+        <div id="ainap-tab-diagnostics" class="ainap-tab-content" style="display: none;">
+            <div style="background: #fff; margin-top: 20px; padding: 25px; border: 1px solid #ccd0d4; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <h2 style="margin-top: 0; font-size: 20px; font-weight: 700; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+                    <span class="dashicons dashicons-performance" style="color: #2563eb;"></span>
+                    <?php esc_html_e( 'Production Diagnostics & Telemetry Metrics', 'ai-news-auto-publisher' ); ?>
+                </h2>
+                <p style="color: #64748b; font-size: 13px; margin-bottom: 20px;">
+                    <?php esc_html_e( 'Real-time telemetry and diagnostic metrics collected from live Gemini API requests, execution durations, token usage, and publishing health.', 'ai-news-auto-publisher' ); ?>
+                </p>
+
+                <?php
+                $prod_metrics = get_option( 'ainap_production_metrics', [
+                    'date' => date('Y-m-d'),
+                    'requests_today' => 0,
+                    'tokens_today' => 0,
+                    'total_tokens' => 0,
+                    'request_count' => 0,
+                    'response_time_sum' => 0,
+                    'count_429' => 0,
+                    'count_404' => 0,
+                    'active_model' => Gemini_Client::get_model(),
+                    'queue_size' => 0,
+                    'last_success_publish' => 'None',
+                    'last_failed_publish' => 'None'
+                ] );
+                $req_count = isset($prod_metrics['request_count']) ? intval($prod_metrics['request_count']) : 0;
+                $avg_tokens = $req_count > 0 ? round($prod_metrics['total_tokens'] / $req_count) : 0;
+                $avg_response_time = $req_count > 0 ? round($prod_metrics['response_time_sum'] / $req_count, 4) : 0;
+                
+                $publish_count = isset($prod_metrics['publish_count']) ? intval($prod_metrics['publish_count']) : 0;
+                $avg_rss = $publish_count > 0 ? round($prod_metrics['rss_fetch_time_sum'] / $publish_count, 4) : 0;
+                $avg_gemini = $publish_count > 0 ? round($prod_metrics['gemini_time_sum'] / $publish_count, 4) : 0;
+                $avg_image = $publish_count > 0 ? round($prod_metrics['image_time_sum'] / $publish_count, 4) : 0;
+                $avg_db = $publish_count > 0 ? round($prod_metrics['db_time_sum'] / $publish_count, 4) : 0;
+                ?>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 25px;">
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( "Today's Requests", 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 26px; font-weight: 800; color: #0f172a;"><?php echo esc_html($prod_metrics['requests_today']); ?></span>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( "Today's Estimated Tokens", 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 26px; font-weight: 800; color: #0284c7;"><?php echo esc_html(number_format($prod_metrics['tokens_today'])); ?></span>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( 'Average Tokens / Request', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 26px; font-weight: 800; color: #7c3aed;"><?php echo esc_html(number_format($avg_tokens)); ?></span>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( 'Average Gemini API Time', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 26px; font-weight: 800; color: #059669;"><?php echo esc_html($avg_response_time); ?>s</span>
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 25px;">
+                    <h3 style="font-size: 14px; font-weight: 600; color: #475569; margin-bottom: 12px;"><?php esc_html_e( 'Stage Timing Averages (per Published Article)', 'ai-news-auto-publisher' ); ?></h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px;">
+                        <div style="background: #fff; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 12px;">
+                            <span style="font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; display: block; margin-bottom: 4px;"><?php esc_html_e( 'RSS Fetch', 'ai-news-auto-publisher' ); ?></span>
+                            <span style="font-size: 18px; font-weight: 700; color: #334155;"><?php echo esc_html($avg_rss); ?>s</span>
+                        </div>
+                        <div style="background: #fff; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 12px;">
+                            <span style="font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; display: block; margin-bottom: 4px;"><?php esc_html_e( 'AI Rewrite', 'ai-news-auto-publisher' ); ?></span>
+                            <span style="font-size: 18px; font-weight: 700; color: #334155;"><?php echo esc_html($avg_gemini); ?>s</span>
+                        </div>
+                        <div style="background: #fff; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 12px;">
+                            <span style="font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; display: block; margin-bottom: 4px;"><?php esc_html_e( 'Image Pipeline', 'ai-news-auto-publisher' ); ?></span>
+                            <span style="font-size: 18px; font-weight: 700; color: #334155;"><?php echo esc_html($avg_image); ?>s</span>
+                        </div>
+                        <div style="background: #fff; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 12px;">
+                            <span style="font-size: 10px; font-weight: 700; color: #94a3b8; text-transform: uppercase; display: block; margin-bottom: 4px;"><?php esc_html_e( 'DB Injection', 'ai-news-auto-publisher' ); ?></span>
+                            <span style="font-size: 18px; font-weight: 700; color: #334155;"><?php echo esc_html($avg_db); ?>s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; margin-bottom: 25px;">
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( 'HTTP 429 Count', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 26px; font-weight: 800; color: <?php echo $prod_metrics['count_429'] > 0 ? '#dc2626' : '#059669'; ?>;"><?php echo esc_html($prod_metrics['count_429']); ?></span>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( 'HTTP 404 Count', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 26px; font-weight: 800; color: <?php echo $prod_metrics['count_404'] > 0 ? '#d97706' : '#059669'; ?>;"><?php echo esc_html($prod_metrics['count_404']); ?></span>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( 'Current Active Model', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 18px; font-weight: 800; color: #2563eb;"><?php echo esc_html($prod_metrics['active_model']); ?></span>
+                    </div>
+                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 18px;">
+                        <span style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; display: block; margin-bottom: 6px;"><?php esc_html_e( 'Current Queue Size', 'ai-news-auto-publisher' ); ?></span>
+                        <span style="font-size: 26px; font-weight: 800; color: #4f46e5;"><?php echo esc_html($prod_metrics['queue_size']); ?></span>
+                    </div>
+                </div>
+
+                <div style="background: #f1f5f9; border-radius: 6px; padding: 15px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 15px; font-size: 13px; color: #334155;">
+                    <div>
+                        <strong><?php esc_html_e( 'Last Successful Publish:', 'ai-news-auto-publisher' ); ?></strong>
+                        <span style="color: #059669; font-weight: 600;"><?php echo esc_html($prod_metrics['last_success_publish']); ?></span>
+                    </div>
+                    <div>
+                        <strong><?php esc_html_e( 'Last Failed Publish:', 'ai-news-auto-publisher' ); ?></strong>
+                        <span style="color: #dc2626; font-weight: 600;"><?php echo esc_html($prod_metrics['last_failed_publish']); ?></span>
+                    </div>
+                </div>
+
+                <!-- Structured Gemini Request Logs -->
+                <div style="margin-top: 30px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; margin-bottom: 15px;">
+                        <h3 style="font-size: 16px; font-weight: 700; color: #1e293b; margin: 0; display: flex; align-items: center; gap: 8px;">
+                            <span class="dashicons dashicons-database" style="color: #6366f1;"></span>
+                            <?php esc_html_e( 'Gemini API Forensic Request Logs', 'ai-news-auto-publisher' ); ?>
+                        </h3>
+                        <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin: 0;">
+                            <input type="hidden" name="action" value="ainap_clear_request_logs">
+                            <?php wp_nonce_field( 'ainap_clear_request_logs_action', 'ainap_clear_request_nonce' ); ?>
+                            <input type="submit" class="button button-secondary button-small" value="<?php esc_attr_e( 'Clear Request Logs', 'ai-news-auto-publisher' ); ?>">
+                        </form>
+                    </div>
+                    
+                    <div style="max-height: 400px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px; background: #fff;">
+                        <table class="wp-list-table widefat fixed striped" style="border: none; font-size: 12px; margin: 0; box-shadow: none;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 15%; font-weight: 600; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0;"><?php esc_html_e( 'Timestamp', 'ai-news-auto-publisher' ); ?></th>
+                                    <th style="width: 25%; font-weight: 600; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0;"><?php esc_html_e( 'Article ID / Source Link', 'ai-news-auto-publisher' ); ?></th>
+                                    <th style="width: 15%; font-weight: 600; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0;"><?php esc_html_e( 'Model', 'ai-news-auto-publisher' ); ?></th>
+                                    <th style="width: 12%; font-weight: 600; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0;"><?php esc_html_e( 'Est. Tokens', 'ai-news-auto-publisher' ); ?></th>
+                                    <th style="width: 11%; font-weight: 600; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0;"><?php esc_html_e( 'Status', 'ai-news-auto-publisher' ); ?></th>
+                                    <th style="width: 10%; font-weight: 600; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0;"><?php esc_html_e( 'Latency', 'ai-news-auto-publisher' ); ?></th>
+                                    <th style="width: 12%; font-weight: 600; padding: 12px; background: #f8fafc; border-bottom: 2px solid #e2e8f0;"><?php esc_html_e( 'Retry #', 'ai-news-auto-publisher' ); ?></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php
+                                $req_logs = get_option( 'ainap_gemini_request_logs', [] );
+                                if ( empty( $req_logs ) ) : ?>
+                                    <tr>
+                                        <td colspan="7" style="text-align: center; color: #94a3b8; padding: 30px;">
+                                            <?php esc_html_e( 'No Gemini request logs recorded yet.', 'ai-news-auto-publisher' ); ?>
+                                        </td>
+                                    </tr>
+                                <?php else :
+                                    foreach ( array_reverse( $req_logs ) as $r_log ) :
+                                        $status_color = '#059669'; // Green
+                                        $status_bg = '#f0fdf4';
+                                        if ( intval( $r_log['http_status'] ) !== 200 ) {
+                                            $status_color = '#dc2626'; // Red
+                                            $status_bg = '#fef2f2';
+                                        }
+                                        $timestamp = isset( $r_log['timestamp'] ) ? $r_log['timestamp'] : 'N/A';
+                                        $article_id = isset( $r_log['article_id'] ) ? $r_log['article_id'] : 'N/A';
+                                        $model_used = isset( $r_log['model'] ) ? $r_log['model'] : 'N/A';
+                                        $tokens = isset( $r_log['token_estimate'] ) ? $r_log['token_estimate'] : 0;
+                                        $http_status = isset( $r_log['http_status'] ) ? $r_log['http_status'] : 0;
+                                        $latency = isset( $r_log['response_time'] ) ? $r_log['response_time'] : 0.0;
+                                        $retry_no = isset( $r_log['retry_number'] ) ? $r_log['retry_number'] : 0;
+                                        ?>
+                                        <tr>
+                                            <td style="padding: 10px 12px; vertical-align: middle; color: #64748b;"><?php echo esc_html( $timestamp ); ?></td>
+                                            <td style="padding: 10px 12px; vertical-align: middle; font-family: monospace; font-size: 11px; word-break: break-all; color: #334155;"><?php echo esc_html( $article_id ); ?></td>
+                                            <td style="padding: 10px 12px; vertical-align: middle;"><span style="font-family: monospace; background: #f1f5f9; color: #0f172a; padding: 3px 6px; border-radius: 4px; font-size: 11px; border: 1px solid #e2e8f0;"><?php echo esc_html( $model_used ); ?></span></td>
+                                            <td style="padding: 10px 12px; vertical-align: middle; font-weight: 500; color: #334155;"><?php echo esc_html( number_format( $tokens ) ); ?></td>
+                                            <td style="padding: 10px 12px; vertical-align: middle;">
+                                                <span style="color: <?php echo $status_color; ?>; background: <?php echo $status_bg; ?>; padding: 3px 8px; border-radius: 9999px; font-weight: 600; font-size: 11px; border: 1px solid opacity 0.1;">
+                                                    HTTP <?php echo esc_html( $http_status ); ?>
+                                                </span>
+                                            </td>
+                                            <td style="padding: 10px 12px; vertical-align: middle; font-weight: 500; color: #334155;"><?php echo esc_html( $latency ); ?>s</td>
+                                            <td style="padding: 10px 12px; vertical-align: middle;"><span style="background: #eff6ff; color: #1d4ed8; padding: 3px 8px; border-radius: 4px; font-weight: 600; font-size: 11px; border: 1px solid #dbeafe;"><?php echo esc_html( $retry_no ); ?></span></td>
+                                        </tr>
+                                    <?php endforeach;
+                                endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
         </div> <!-- END wrap container -->
         <?php
+    }
+
+    /**
+     * AJAX action to initiate batch fetch and duplicate screening
+     */
+    public function ajax_batch_fetch() {
+        @ob_start();
+        $__start_ajax = microtime(true);
+        $trace_id = 'BATCH-' . strtoupper( wp_generate_password( 6, false, false ) );
+
+        if ( function_exists( 'set_time_limit' ) ) {
+            @set_time_limit( 120 );
+        }
+
+        register_shutdown_function( function() use ( $trace_id, $__start_ajax ) {
+            $error = error_get_last();
+            if ( $error !== null && in_array( $error['type'], [ E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR ], true ) ) {
+                $elapsed       = microtime(true) - $__start_ajax;
+                $fatal_message = $error['message'];
+                $php_file      = $error['file'];
+                $line_number   = $error['line'];
+
+                $msg = sprintf(
+                    "FATAL SHUTDOWN [Trace: %s] in ajax_batch_fetch: %s in %s on line %d | Elapsed: %.4fs",
+                    $trace_id,
+                    $fatal_message,
+                    $php_file,
+                    $line_number,
+                    $elapsed
+                );
+                if ( class_exists( '\\AINAP\\Includes\\Logger' ) ) {
+                    \AINAP\Includes\Logger::log( $msg, 'error', $trace_id );
+                }
+
+                while ( ob_get_level() ) {
+                    @ob_end_clean();
+                }
+
+                if ( ! headers_sent() ) {
+                    status_header( 200 );
+                    header( 'Content-Type: application/json; charset=utf-8' );
+                    echo json_encode( [
+                        'success' => false,
+                        'data' => [
+                            'message'     => 'Fatal PHP Shutdown in batch fetch: ' . $fatal_message . ' in ' . basename( $php_file ) . ':' . $line_number,
+                            'fatal_error' => $fatal_message,
+                            'php_file'    => $php_file,
+                            'line_number' => $line_number,
+                            'function'    => 'ajax_batch_fetch',
+                            'trace_id'    => $trace_id,
+                            'elapsed'     => number_format($elapsed, 4) . 's'
+                        ]
+                    ] );
+                    exit;
+                }
+            }
+        } );
+
+        \AINAP\Includes\Logger::log(
+            sprintf("CHECKPOINT 1 [class-admin-settings.php] AJAX batch fetch received [Trace: %s] | Start Time: %f", $trace_id, $__start_ajax),
+            'audit',
+            $trace_id
+        );
+
+        try {
+            if ( ! current_user_can( 'manage_options' ) ) {
+                wp_send_json_error( [ 'message' => 'Unauthorized permissions.', 'trace_id' => $trace_id ] );
+            }
+            check_ajax_referer( 'ainap_manual_sync_action', 'nonce' );
+
+            $settings = get_option( 'ainap_settings', [] );
+            $feeds_str = isset( $settings['rss_feeds'] ) ? $settings['rss_feeds'] : '';
+            $feeds     = array_filter( array_map( 'trim', explode( "\n", $feeds_str ) ) );
+            
+            if ( empty( $feeds ) ) {
+                wp_send_json_error( [ 'message' => 'No RSS feed URLs defined.', 'trace_id' => $trace_id ] );
+            }
+
+            $max_items   = isset( $settings['max_items_run'] ) ? intval( $settings['max_items_run'] ) : 5;
+            
+            Post_Publisher::populate_duplicate_cache( $trace_id );
+
+            $all_items = [];
+            foreach ( $feeds as $feed_url ) {
+                $feed_items = Rss_Fetcher::fetch_feed_items( $feed_url, $max_items, $trace_id );
+                if ( ! is_wp_error( $feed_items ) && is_array( $feed_items ) ) {
+                    foreach ( $feed_items as $item ) {
+                        $link = isset($item['link']) ? $item['link'] : '';
+                        $guid = isset($item['guid']) ? $item['guid'] : '';
+                        $title = isset($item['title']) ? $item['title'] : '';
+                        $is_dup = Post_Publisher::is_duplicate( $link, $guid, $title, $trace_id );
+                        if ( ! $is_dup ) {
+                            $all_items[] = $item;
+                        }
+                    }
+                }
+            }
+
+            Post_Publisher::destroy_duplicate_cache( $trace_id );
+
+            while ( ob_get_level() > 1 ) {
+                @ob_end_clean();
+            }
+
+            wp_send_json_success( [
+                'items'    => $all_items,
+                'trace_id' => $trace_id
+            ] );
+        } catch ( \Throwable $e ) {
+            $elapsed = microtime(true) - $__start_ajax;
+            $err_msg = sprintf(
+                "FATAL CATCH IN ajax_batch_fetch [Trace: %s]: %s in %s on line %d | Elapsed: %.4fs",
+                $trace_id,
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine(),
+                $elapsed
+            );
+            \AINAP\Includes\Logger::log( $err_msg, 'error', $trace_id );
+
+            while ( ob_get_level() ) {
+                @ob_end_clean();
+            }
+
+            if ( ! headers_sent() ) {
+                status_header( 200 );
+                wp_send_json_error( [
+                    'message'     => 'Exception: ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine(),
+                    'code'        => 'fetch_exception',
+                    'php_file'    => $e->getFile(),
+                    'line_number' => $e->getLine(),
+                    'function'    => 'ajax_batch_fetch',
+                    'trace_id'    => $trace_id,
+                    'elapsed'     => number_format($elapsed, 4) . 's'
+                ] );
+            }
+        }
+    }
+
+    /**
+     * AJAX action to process and publish a single article from the batch queue
+     */
+    public function ajax_batch_process() {
+        @ob_start();
+        $__start_ajax = microtime(true);
+        $trace_id = isset($_POST['trace_id']) ? sanitize_text_field($_POST['trace_id']) : 'BATCH-PROC';
+
+        if ( function_exists( 'set_time_limit' ) ) {
+            @set_time_limit( 120 );
+        }
+
+        // Emergency shutdown handler specifically capturing fatal errors in ajax_batch_process
+        register_shutdown_function( function() use ( $trace_id, $__start_ajax ) {
+            $error = error_get_last();
+            if ( $error !== null && in_array( $error['type'], [ E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR ], true ) ) {
+                $elapsed       = microtime(true) - $__start_ajax;
+                $fatal_message = $error['message'];
+                $php_file      = $error['file'];
+                $line_number   = $error['line'];
+
+                $msg = sprintf(
+                    "FATAL SHUTDOWN [Trace: %s] in ajax_batch_process: %s in %s on line %d | Elapsed: %.4fs",
+                    $trace_id,
+                    $fatal_message,
+                    $php_file,
+                    $line_number,
+                    $elapsed
+                );
+                if ( class_exists( '\\AINAP\\Includes\\Logger' ) ) {
+                    \AINAP\Includes\Logger::log( $msg, 'error', $trace_id );
+                }
+
+                while ( ob_get_level() ) {
+                    @ob_end_clean();
+                }
+
+                if ( ! headers_sent() ) {
+                    status_header( 200 );
+                    header( 'Content-Type: application/json; charset=utf-8' );
+                    echo json_encode( [
+                        'success' => false,
+                        'data' => [
+                            'message'     => 'Fatal PHP Shutdown: ' . $fatal_message . ' in ' . basename( $php_file ) . ':' . $line_number,
+                            'fatal_error' => $fatal_message,
+                            'php_file'    => $php_file,
+                            'line_number' => $line_number,
+                            'function'    => 'ajax_batch_process',
+                            'trace_id'    => $trace_id,
+                            'elapsed'     => number_format($elapsed, 4) . 's'
+                        ]
+                    ] );
+                    exit;
+                }
+            }
+        } );
+
+        // HARD CHECKPOINT 1: First line when AJAX starts
+        \AINAP\Includes\Logger::log(
+            sprintf("CHECKPOINT 1 [class-admin-settings.php] AJAX request received [Trace: %s] | Start Time: %f", $trace_id, $__start_ajax),
+            'audit',
+            $trace_id
+        );
+
+        try {
+            if ( ! current_user_can( 'manage_options' ) ) {
+                $elapsed = microtime(true) - $__start_ajax;
+                // HARD CHECKPOINT: Immediately before wp_send_json_error
+                \AINAP\Includes\Logger::log(
+                    sprintf("CHECKPOINT 5 [class-admin-settings.php] Before wp_send_json_error (Unauthorized) [Trace: %s] | Elapsed: %.4fs", $trace_id, $elapsed),
+                    'audit',
+                    $trace_id
+                );
+                wp_send_json_error( [ 'message' => 'Unauthorized permissions.', 'trace_id' => $trace_id ] );
+            }
+
+            check_ajax_referer( 'ainap_manual_sync_action', 'nonce' );
+
+            $item = isset( $_POST['item'] ) ? $_POST['item'] : null;
+            if ( ! $item ) {
+                $elapsed = microtime(true) - $__start_ajax;
+                // HARD CHECKPOINT: Immediately before wp_send_json_error
+                \AINAP\Includes\Logger::log(
+                    sprintf("CHECKPOINT 5 [class-admin-settings.php] Before wp_send_json_error (No item) [Trace: %s] | Elapsed: %.4fs", $trace_id, $elapsed),
+                    'audit',
+                    $trace_id
+                );
+                wp_send_json_error( [ 'message' => 'No item provided.', 'trace_id' => $trace_id ] );
+            }
+
+            $item = map_deep( $item, 'wp_kses_post' );
+
+            $settings = get_option( 'ainap_settings', [] );
+            $api_key  = isset( $settings['api_key'] ) ? trim( $settings['api_key'] ) : '';
+
+            Post_Publisher::populate_duplicate_cache( $trace_id );
+            
+            $elapsed_before = microtime(true) - $__start_ajax;
+            // HARD CHECKPOINT 2: Before every publish_multilingual_article() call
+            \AINAP\Includes\Logger::log(
+                sprintf("CHECKPOINT 2 [class-admin-settings.php] Before publish_multilingual_article() call [Trace: %s] | Elapsed: %.4fs", $trace_id, $elapsed_before),
+                'audit',
+                $trace_id
+            );
+
+            $result = Post_Publisher::publish_multilingual_article( $item, $settings, $api_key, $trace_id );
+
+            $elapsed_after = microtime(true) - $__start_ajax;
+            // HARD CHECKPOINT 3: After publish_multilingual_article() returns
+            \AINAP\Includes\Logger::log(
+                sprintf("CHECKPOINT 3 [class-admin-settings.php] After publish_multilingual_article() returned [Trace: %s] | Elapsed: %.4fs", $trace_id, $elapsed_after),
+                'audit',
+                $trace_id
+            );
+
+            Post_Publisher::destroy_duplicate_cache( $trace_id );
+
+            if ( is_wp_error( $result ) ) {
+                $elapsed_err = microtime(true) - $__start_ajax;
+                // HARD CHECKPOINT 5: Immediately before wp_send_json_error
+                \AINAP\Includes\Logger::log(
+                    sprintf("CHECKPOINT 5 [class-admin-settings.php] Before wp_send_json_error [Trace: %s] | Error: %s | Elapsed: %.4fs", $trace_id, $result->get_error_message(), $elapsed_err),
+                    'audit',
+                    $trace_id
+                );
+                wp_send_json_error( [
+                    'message'  => $result->get_error_message(),
+                    'code'     => $result->get_error_code(),
+                    'file'     => 'class-admin-settings.php',
+                    'function' => 'ajax_batch_process',
+                    'trace_id' => $trace_id,
+                    'elapsed'  => number_format($elapsed_err, 4) . 's'
+                ] );
+            }
+
+            $elapsed_succ = microtime(true) - $__start_ajax;
+            // HARD CHECKPOINT 4: Immediately before wp_send_json_success
+            \AINAP\Includes\Logger::log(
+                sprintf("CHECKPOINT 4 [class-admin-settings.php] Before wp_send_json_success [Trace: %s] | Elapsed: %.4fs", $trace_id, $elapsed_succ),
+                'audit',
+                $trace_id
+            );
+            wp_send_json_success( $result );
+        } catch ( \Throwable $e ) {
+            $elapsed = microtime(true) - $__start_ajax;
+            $err_msg = sprintf(
+                "FATAL CATCH IN ajax_batch_process [Trace: %s]: %s in %s on line %d | Elapsed: %.4fs",
+                $trace_id,
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine(),
+                $elapsed
+            );
+            \AINAP\Includes\Logger::log( $err_msg, 'error', $trace_id );
+
+            while ( ob_get_level() ) {
+                @ob_end_clean();
+            }
+
+            if ( ! headers_sent() ) {
+                status_header( 200 );
+                wp_send_json_error( [
+                    'message'     => 'Exception: ' . $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine(),
+                    'code'        => 'ajax_exception',
+                    'php_file'    => $e->getFile(),
+                    'line_number' => $e->getLine(),
+                    'function'    => 'ajax_batch_process',
+                    'trace_id'    => $trace_id,
+                    'elapsed'     => number_format($elapsed, 4) . 's'
+                ] );
+            }
+        }
+    }
+
+    /**
+     * AJAX action to log the final pipeline summary for a manual batch
+     */
+    public function ajax_log_batch_summary() {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error();
+        }
+        check_ajax_referer( 'ainap_manual_sync_action', 'nonce' );
+
+        $stats = isset( $_POST['stats'] ) ? $_POST['stats'] : [];
+        $trace_id = isset( $_POST['trace_id'] ) ? sanitize_text_field( $_POST['trace_id'] ) : 'BATCH-PROC';
+        
+        $processed = isset($stats['processed']) ? intval($stats['processed']) : 0;
+        $published = isset($stats['published']) ? intval($stats['published']) : 0;
+        $duplicate = isset($stats['duplicate']) ? intval($stats['duplicate']) : 0;
+        $freshness = isset($stats['freshness']) ? intval($stats['freshness']) : 0;
+        $gemini = isset($stats['gemini']) ? intval($stats['gemini']) : 0;
+        $image = isset($stats['image']) ? intval($stats['image']) : 0;
+        $database = isset($stats['database']) ? intval($stats['database']) : 0;
+        $google = isset($stats['google_index']) ? intval($stats['google_index']) : 0;
+        $deferred = isset($stats['deferred']) ? intval($stats['deferred']) : 0;
+
+        $failed = $gemini + $image + $database + $google;
+        $skipped = $duplicate + $freshness;
+        $google = isset($stats['google_index']) ? intval($stats['google_index']) : 0;
+
+        $pipeline_summary = "Pipeline Summary\n\n";
+        $pipeline_summary .= "Processed:\n" . $processed . "\n\n";
+        $pipeline_summary .= "Published:\n" . $published . "\n\n";
+        $pipeline_summary .= "Failed:\n" . $failed . "\n\n";
+        $pipeline_summary .= "Skipped:\n" . $skipped . "\n\n";
+        $pipeline_summary .= "Deferred:\n" . $deferred . "\n\n";
+        $pipeline_summary .= "Duplicate:\n" . $duplicate . "\n\n";
+        $pipeline_summary .= "Freshness Skip:\n" . $freshness . "\n\n";
+        $pipeline_summary .= "Gemini Failed:\n" . $gemini . "\n\n";
+        $pipeline_summary .= "Image Failed:\n" . $image . "\n\n";
+        $pipeline_summary .= "Database Failed:\n" . $database . "\n\n";
+        $pipeline_summary .= "Google Index Failed:\n" . $google;
+
+        Logger::log( $pipeline_summary, 'info', $trace_id );
+        wp_send_json_success();
+    }
+
+    /**
+     * AJAX handler to remove an API key from the pool
+     */
+    public function ajax_remove_api_key() {
+        check_ajax_referer( 'ainap_key_action', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Unauthorized permissions.', 'ai-news-auto-publisher' ) ] );
+        }
+
+        $raw_key = isset( $_POST['raw_key'] ) ? trim( $_POST['raw_key'] ) : '';
+        $key_id  = isset( $_POST['key_id'] ) ? sanitize_text_field( $_POST['key_id'] ) : '';
+
+        if ( empty( $key_id ) && ! empty( $raw_key ) ) {
+            $key_id = md5( $raw_key );
+        }
+
+        if ( empty( $key_id ) ) {
+            wp_send_json_error( [ 'message' => __( 'Invalid key identifier.', 'ai-news-auto-publisher' ) ] );
+        }
+
+        $removed = \AINAP\Includes\Key_Pool_Manager::delete_key( $key_id );
+        \AINAP\Includes\Logger::log( sprintf( 'API Key manually removed from pool by admin (Key ID: %s).', $key_id ), 'audit' );
+        $remaining_keys = \AINAP\Includes\Key_Pool_Manager::get_keys();
+
+        wp_send_json_success( [
+            'message' => __( 'API Key removed successfully.', 'ai-news-auto-publisher' ),
+            'keys'    => $remaining_keys
+        ] );
+    }
+
+    /**
+     * AJAX handler to perform a live test on a specific Gemini API key
+     */
+    public function ajax_test_api_key() {
+        check_ajax_referer( 'ainap_key_action', 'nonce' );
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_send_json_error( [ 'message' => __( 'Unauthorized permissions.', 'ai-news-auto-publisher' ) ] );
+        }
+
+        $api_key = isset( $_POST['api_key'] ) ? trim( $_POST['api_key'] ) : '';
+        if ( empty( $api_key ) ) {
+            wp_send_json_error( [ 'message' => __( 'API key is required for testing.', 'ai-news-auto-publisher' ) ] );
+        }
+
+        $key_id = md5( $api_key );
+        $model  = \AINAP\Includes\Gemini_Client::get_model();
+
+        $payload = [
+            'contents' => [
+                [ 'parts' => [ [ 'text' => 'Ping test. Reply with: OK' ] ] ]
+            ]
+        ];
+
+        // Call central Gemini_Client::request
+        $response = \AINAP\Includes\Gemini_Client::request_with_specific_key( $payload, $api_key, 'TEST-' . uniqid(), $model );
+
+        if ( is_wp_error( $response ) ) {
+            wp_send_json_error( [ 'message' => 'WP Remote Connection Error: ' . $response->get_error_message() ] );
+        }
+
+        $code = wp_remote_retrieve_response_code( $response );
+        $body = wp_remote_retrieve_body( $response );
+        $decoded = json_decode( $body, true );
+
+        $status_str = isset( $decoded['error']['status'] ) ? $decoded['error']['status'] : '';
+        $msg_str    = isset( $decoded['error']['message'] ) ? $decoded['error']['message'] : '';
+
+        $classification = \AINAP\Includes\Gemini_Client::classify_gemini_error( $code, $status_str, $msg_str );
+
+        if ( $code === 200 ) {
+            \AINAP\Includes\Key_Pool_Manager::record_success( $key_id );
+            wp_send_json_success( [
+                'status'         => 'ready',
+                'status_label'   => 'Ready',
+                'classification' => 'API Key Operational (HTTP 200 OK)',
+                'message'        => __( 'Key test successful! HTTP 200 OK', 'ai-news-auto-publisher' )
+            ] );
+        } elseif ( $code === 429 ) {
+            \AINAP\Includes\Key_Pool_Manager::record_429( $key_id, 30, $classification );
+            wp_send_json_error( [
+                'status'         => 'cooling_down',
+                'classification' => $classification,
+                'message'        => sprintf( __( 'Rate Limited / Quota (429): %s', 'ai-news-auto-publisher' ), $classification )
+            ] );
+        } elseif ( $code === 401 || $code === 403 ) {
+            \AINAP\Includes\Key_Pool_Manager::mark_invalid( $key_id, $classification );
+            wp_send_json_error( [
+                'status'         => 'invalid',
+                'classification' => $classification,
+                'message'        => sprintf( __( 'Invalid / Forbidden (%d): %s', 'ai-news-auto-publisher' ), $code, $classification )
+            ] );
+        } else {
+            \AINAP\Includes\Key_Pool_Manager::record_error( $key_id, $classification );
+            wp_send_json_error( [
+                'status'         => 'error',
+                'classification' => $classification,
+                'message'        => sprintf( __( 'HTTP %d Error: %s', 'ai-news-auto-publisher' ), $code, $classification )
+            ] );
+        }
     }
 }

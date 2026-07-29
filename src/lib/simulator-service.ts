@@ -262,31 +262,6 @@ export function generateOfficialWPMSLicense(planId: string): string {
 }
 
 export const SimulatorService = {
-  getPluginVersionSettings: async () => {
-    const docRef = doc(db, "settings", "pluginVersions");
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-      return docSnap.data();
-    }
-    // Defaults
-    return {
-      gracePeriodEnabled: true,
-      gracePeriodDays: 30,
-      gracePeriodExpiresAt: "",
-      minSupportedVersion: "1.0.0",
-      latestVersion: "1.0.0"
-    };
-  },
-
-  updatePluginVersionSettings: async (settings: any) => {
-    await ensureAdminAuth();
-    const docRef = doc(db, "settings", "pluginVersions");
-    await setDoc(docRef, {
-      ...settings,
-      updatedAt: new Date().toISOString()
-    }, { merge: true });
-  },
-
   getPlans: async (includeDeleted: boolean = false) => {
     try {
       const querySnapshot = await getDocs(collection(db, "plans"));
@@ -980,98 +955,7 @@ export const SimulatorService = {
     return querySnapshot.docs.map(doc => ({ uid: doc.id, ...doc.data() }));
   },
 
-  normalizeDomain: (domain: string): string => {
-    if (!domain) return "";
-    let d = domain.toLowerCase().trim();
-    d = d.replace(/^https?:\/\//, "");
-    d = d.replace(/^www\./, "");
-    d = d.split('/')[0];
-    return d;
-  },
-
-  calculateExpiry: (planId: string, activatedAtDate: Date): Date | null => {
-    const expiresAt = new Date(activatedAtDate);
-    const p = planId.toLowerCase();
-    if (p.includes("3day") || p.includes("trial")) expiresAt.setDate(expiresAt.getDate() + 3);
-    else if (p.includes("1mon")) expiresAt.setMonth(expiresAt.getMonth() + 1);
-    else if (p.includes("3mon")) expiresAt.setMonth(expiresAt.getMonth() + 3);
-    else if (p.includes("6mon")) expiresAt.setMonth(expiresAt.getMonth() + 6);
-    else if (p.includes("1yer") || p.includes("yearly")) expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-    else if (p.includes("3yer")) expiresAt.setFullYear(expiresAt.getFullYear() + 3);
-    else if (p.includes("life")) return null; // never expires
-    else expiresAt.setMonth(expiresAt.getMonth() + 1); // default 1 month
-    return expiresAt;
-  },
-
-  compareVersions: (v1: string, v2: string): number => {
-    if (!v1 || !v2) return 0;
-    const parts1 = v1.split('.').map(Number);
-    const parts2 = v2.split('.').map(Number);
-    const len = Math.max(parts1.length, parts2.length);
-    for (let i = 0; i < len; i++) {
-      const p1 = parts1[i] || 0;
-      const p2 = parts2[i] || 0;
-      if (p1 > p2) return 1;
-      if (p1 < p2) return -1;
-    }
-    return 0;
-  },
-
-  checkPluginVersion: async (pluginVersion: string): Promise<{ allowed: boolean, updateRequired: boolean, warningMessage?: string }> => {
-    // If not provided, we might allow it or fail. Let's allow but warn.
-    if (!pluginVersion || pluginVersion === 'legacy' || pluginVersion === 'unknown') {
-      pluginVersion = "0.0.0";
-    }
-
-    const settings = await SimulatorService.getPluginVersionSettings();
-    if (!settings) return { allowed: true, updateRequired: false };
-
-    const minVersion = settings.minSupportedVersion || "1.0.0";
-    const gracePeriodEnabled = settings.gracePeriodEnabled !== false;
-    const graceExpiresAt = settings.gracePeriodExpiresAt ? new Date(settings.gracePeriodExpiresAt) : null;
-    const latestVersion = settings.latestVersion || minVersion;
-
-    const isBelowMin = SimulatorService.compareVersions(pluginVersion, minVersion) < 0;
-
-    if (isBelowMin) {
-      if (gracePeriodEnabled && graceExpiresAt && graceExpiresAt > new Date()) {
-        return {
-          allowed: true,
-          updateRequired: false,
-          warningMessage: `You are using an outdated version of WP NewsMaster (v${pluginVersion}). Please update to v${latestVersion} before ${graceExpiresAt.toLocaleDateString()} to avoid service interruption.`
-        };
-      } else {
-        return {
-          allowed: false,
-          updateRequired: true,
-          warningMessage: `UPDATE_REQUIRED: Your WP NewsMaster plugin (v${pluginVersion}) is no longer supported. Please update to v${latestVersion} to continue using the service.`
-        };
-      }
-    }
-
-    return { allowed: true, updateRequired: false };
-  },
-
-  logFailedActivation: async (orderDoc: any, domain: string, ip: string, reason: string, pluginVersion: string) => {
-    const history = orderDoc.data().failedAttemptsLog || [];
-    history.unshift({
-      timestamp: new Date().toISOString(),
-      domain,
-      ip,
-      reason,
-      pluginVersion
-    });
-    await updateDoc(doc(db, "orders", orderDoc.id), {
-      failedAttemptsLog: history.slice(0, 50)
-    });
-  },
-
-  bindLicenseDomain: async (licenseKey: string, domain: string) => {
-    // Wrapper for App.tsx compatibility
-    return await SimulatorService.activateLicense(licenseKey, domain, "2.0.7", "127.0.0.1");
-  },
-
-  activateLicense: async (licenseKey: string, domain: string, pluginVersion: string, ip: string): Promise<{ success: boolean; data?: any; error?: string, warning?: string }> => {
+  bindLicenseDomain: async (licenseKey: string, domain: string): Promise<{ success: boolean; error?: string }> => {
     try {
       const ordersQ = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
       const orderSnap = await getDocs(ordersQ);
@@ -1082,149 +966,35 @@ export const SimulatorService = {
       
       const orderDoc = orderSnap.docs[0];
       const orderData = orderDoc.data();
-      const normalizedDomain = SimulatorService.normalizeDomain(domain);
-
-      const versionCheck = await SimulatorService.checkPluginVersion(pluginVersion);
-      if (!versionCheck.allowed) {
-        await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, "Unsupported plugin version", pluginVersion);
-        return { success: false, error: versionCheck.warningMessage };
+      
+      if (orderData.status !== "approved") {
+        return { success: false, error: "License key is pending approval." };
       }
       
-      if (orderData.status !== "approved" && orderData.status !== "active") {
-        await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, "License not approved", pluginVersion);
-        return { success: false, error: "License key is not active or pending approval." };
-      }
-      
-      const now = new Date();
-      let activatedAt = orderData.activatedAt;
-      let expiresAt = orderData.expiresAt;
-      
-      if (!orderData.boundDomain) {
-        if (!activatedAt) {
-          activatedAt = now.toISOString();
+      if (orderData.boundDomain) {
+        if (orderData.boundDomain.toLowerCase() === domain.toLowerCase()) {
+           await updateDoc(doc(db, "orders", orderDoc.id), {
+             lastSeen: serverTimestamp()
+           });
+           return { success: true };
+        } else {
+           return { 
+             success: false, 
+             error: `This license is already activated on another website.\n\nRegistered Domain:\n${orderData.boundDomain}\n\nA single WP NewsMaster license can only be used on one website.\n\nIf you need to move your license to another website, please deactivate it from the current website first or contact support.`
+           };
         }
-        
-        if (!expiresAt) {
-          const expiryDate = SimulatorService.calculateExpiry(orderData.planId || "1mon", new Date(activatedAt));
-          expiresAt = expiryDate ? expiryDate.toISOString() : "Lifetime";
-        }
-        
+      } else {
         await updateDoc(doc(db, "orders", orderDoc.id), {
-          boundDomain: normalizedDomain,
-          activatedAt: activatedAt,
-          expiresAt: expiresAt,
+          boundDomain: domain,
+          siteUrl: `https://${domain}`,
           status: "active",
-          lastSeen: now.toISOString(),
-          lastValidatedAt: now.toISOString(),
-          pluginVersion: pluginVersion || "unknown"
+          activatedAt: serverTimestamp(),
+          lastSeen: serverTimestamp()
         });
-        
-        return { 
-          success: true, 
-          warning: versionCheck.warningMessage,
-          data: { 
-            status: "active", 
-            expiresAt, 
-            activatedAt, 
-            boundDomain: normalizedDomain,
-            planName: orderData.planName || orderData.planId
-          } 
-        };
-      }
-      
-      const storedDomain = SimulatorService.normalizeDomain(orderData.boundDomain);
-      if (storedDomain === normalizedDomain) {
-         await updateDoc(doc(db, "orders", orderDoc.id), {
-           lastSeen: now.toISOString(),
-           lastValidatedAt: now.toISOString(),
-           pluginVersion: pluginVersion || orderData.pluginVersion || "unknown"
-         });
-         return { 
-           success: true, 
-           warning: versionCheck.warningMessage,
-           data: { 
-             status: "active", 
-             expiresAt: orderData.expiresAt || "Lifetime", 
-             activatedAt: orderData.activatedAt, 
-             boundDomain: storedDomain,
-             planName: orderData.planName || orderData.planId
-           } 
-         };
-      } else {
-         await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, `Domain mismatch. Bound to ${orderData.boundDomain}`, pluginVersion);
-         return {
-            success: false,
-            error: `This license is already activated on another website.\n\nRegistered Domain:\n${orderData.boundDomain}\n\nA single WP NewsMaster license can only be used on one website.\n\nIf you need to move your license to another website, please deactivate it from the current website first or contact support.`
-         };
+        return { success: true };
       }
     } catch (err: any) {
-      console.error("Activation error:", err);
-      return { success: false, error: err.message };
-    }
-  },
-
-  validateLicense: async (licenseKey: string, domain: string, pluginVersion: string, ip: string): Promise<{ success: boolean; data?: any; error?: string, warning?: string }> => {
-    try {
-      const ordersQ = query(collection(db, "orders"), where("licenseKey", "==", licenseKey));
-      const orderSnap = await getDocs(ordersQ);
-      
-      if (orderSnap.empty) {
-        return { success: false, error: "License key not found or invalid." };
-      }
-      
-      const orderDoc = orderSnap.docs[0];
-      const orderData = orderDoc.data();
-      const normalizedDomain = SimulatorService.normalizeDomain(domain);
-
-      const versionCheck = await SimulatorService.checkPluginVersion(pluginVersion);
-      if (!versionCheck.allowed) {
-        await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, "Unsupported plugin version (validate)", pluginVersion);
-        return { success: false, error: versionCheck.warningMessage };
-      }
-      
-      if (orderData.status !== "active") {
-        return { success: false, error: `License status is ${orderData.status}` };
-      }
-      
-      if (!orderData.boundDomain) {
-         return { success: false, error: "License is not bound to any domain." };
-      }
-      
-      const storedDomain = SimulatorService.normalizeDomain(orderData.boundDomain);
-      if (storedDomain !== normalizedDomain) {
-         await SimulatorService.logFailedActivation(orderDoc, normalizedDomain, ip, `Validation failed due to domain mismatch`, pluginVersion);
-         return { success: false, error: `Domain mismatch. This license is bound to ${orderData.boundDomain}.` };
-      }
-      
-      if (orderData.expiresAt && orderData.expiresAt !== "Lifetime") {
-        if (new Date(orderData.expiresAt) < new Date()) {
-          await updateDoc(doc(db, "orders", orderDoc.id), {
-            status: "expired",
-            lastSeen: new Date().toISOString()
-          });
-          return { success: false, error: "License has expired." };
-        }
-      }
-      
-      await updateDoc(doc(db, "orders", orderDoc.id), {
-        lastSeen: new Date().toISOString(),
-        lastValidatedAt: new Date().toISOString(),
-        pluginVersion: pluginVersion || orderData.pluginVersion || "unknown"
-      });
-      
-      return { 
-        success: true, 
-        warning: versionCheck.warningMessage,
-        data: { 
-          status: "active", 
-          expiresAt: orderData.expiresAt, 
-          activatedAt: orderData.activatedAt, 
-          boundDomain: storedDomain,
-          planName: orderData.planName || orderData.planId
-        } 
-      };
-      
-    } catch (err: any) {
+      console.error("Binding error:", err);
       return { success: false, error: err.message };
     }
   },
@@ -1266,30 +1036,6 @@ export const SimulatorService = {
       return newCount;
     }
     return null;
-  },
-
-  resetLicenseBinding: async (orderId: string) => {
-    await ensureAdminAuth();
-    const orderRef = doc(db, "orders", orderId);
-    const snap = await getDoc(orderRef);
-    if (snap.exists()) {
-      const orderData = snap.data();
-      const oldDomain = orderData.boundDomain;
-      await updateDoc(orderRef, {
-        boundDomain: null,
-        updatedAt: new Date().toISOString()
-      });
-
-      // Audit Log
-      await addDoc(collection(db, "audit-logs"), {
-        event: "License Deactivated",
-        licenseKey: orderData.licenseKey,
-        email: orderData.email || "Unknown",
-        details: `Domain ${oldDomain} unbound from license by administrator. Ready for transfer.`,
-        timestamp: new Date().toISOString(),
-        server_authoritative: true
-      });
-    }
   },
 
   resetLicense: async (userId: string) => {
@@ -1399,16 +1145,6 @@ export const SimulatorService = {
         rss: false,
         scheduler: false,
         categories: false
-      },
-      license_metrics: {
-        total_active: 842,
-        total_expired: 124,
-        total_suspended: 15,
-        version_distribution: {
-          "5.0.0": 650,
-          "4.9.5": 142,
-          "4.8.0": 50
-        }
       }
     };
   },

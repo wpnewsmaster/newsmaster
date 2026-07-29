@@ -33,37 +33,10 @@ async function startServer() {
     }
   });
 
-  app.post("/api/license/activate", async (req, res) => {
-    const { license_key, domain, plugin_version } = req.body;
-    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
-    console.log(`License Activation Attempt: Key=${license_key}, Domain=${domain}, Version=${plugin_version}, IP=${ip}`);
-    try {
-      const result = await SimulatorService.activateLicense(license_key, domain, plugin_version, ip as string);
-      console.log(`Activation Result for ${license_key}:`, result.success ? "SUCCESS" : `FAILED: ${result.error}`);
-      res.json(result);
-    } catch (error: any) {
-      console.error(`Activation Error:`, error);
-      res.json({ success: false, error: error.message });
-    }
-  });
-
-  app.post("/api/license/validate", async (req, res) => {
-    const { license_key, domain, plugin_version } = req.body;
-    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
-    try {
-      const result = await SimulatorService.validateLicense(license_key, domain, plugin_version, ip as string);
-      res.json(result);
-    } catch (error: any) {
-      res.json({ success: false, error: error.message });
-    }
-  });
-
-  // Legacy fallback
   app.post("/api/license/register-cron", async (req, res) => {
-    const { license_key, domain, plugin_version } = req.body;
-    const ip = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown";
+    const { license_key, domain } = req.body;
     try {
-      const result = await SimulatorService.activateLicense(license_key, domain, plugin_version || "legacy", ip as string);
+      const result = await SimulatorService.bindLicenseDomain(license_key, domain);
       res.json(result);
     } catch (error: any) {
       res.status(400).json({ success: false, error: error.message });
@@ -73,6 +46,7 @@ async function startServer() {
   app.post("/api/license/unregister-cron", async (req, res) => {
     const { license_key, domain } = req.body;
     try {
+      // For simulator, we just log it or we could unbind
       console.log(`Unregistering cron for ${license_key} on ${domain}`);
       res.json({ success: true });
     } catch (error: any) {

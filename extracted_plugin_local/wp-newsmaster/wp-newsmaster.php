@@ -3,7 +3,7 @@
  * Plugin Name:       Wp NewsMaster
  * Plugin URI:        https://github.com/example/wp-newsmaster
  * Description:       Automatically fetch news from RSS feeds, rewrite using Gemini AI to generate original, non-plagiarized Bengali summaries with SEO-friendly titles, and auto-publish them in WordPress.
- * Version:           2.0.7
+ * Version:           2.0.13
  * Author:            Md Ziarul Islam Jeehad (Full Stack Digital Solution Expert)
  * License:           Apache-2.0
  * Text Domain:       wp-newsmaster
@@ -28,8 +28,8 @@ if ( ! function_exists( 'mb_strpos' ) ) {
 }
 
 // Define plugin constants
-define( 'AINAP_VERSION', '2.0.7' );
-define( 'AINAP_UPDATE_SERVER_URL', 'https://ais-pre-xtfcjofsbxglfzqeyabt2v-284245979662.asia-southeast1.run.app/' );
+define( 'AINAP_VERSION', '2.0.13' );
+define( 'AINAP_UPDATE_SERVER_URL', 'https://wpnewsmaster.netlify.app/' );
 define( 'AINAP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AINAP_URL', plugin_dir_url( __FILE__ ) );
 define( 'AINAP_BASENAME', plugin_basename( __FILE__ ) );
@@ -75,12 +75,12 @@ spl_autoload_register( function ( $class ) {
  * Run Activation Hook
  */
 register_activation_hook( __FILE__, function() {
+    // Create local queue database table
+    \AINAP\Includes\Queue_Manager::create_table();
+
     // Schedule the WP-Cron event if not already scheduled
     if ( ! wp_next_scheduled( 'ainap_cron_fetch_news_event' ) ) {
         wp_schedule_event( time(), 'thirty_minutes', 'ainap_cron_fetch_news_event' );
-    }
-    if ( ! wp_next_scheduled( 'ainap_cron_validate_license' ) ) {
-        wp_schedule_event( time(), 'daily', 'ainap_cron_validate_license' );
     }
 
     // Ensure license status is always inactive on activation; no trials auto-activated
@@ -112,7 +112,7 @@ https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
         'indexnow_api'     => 'yes',
         'xml_sitemap'      => 'yes',
         'cron_interval'    => 'daily',
-        'gemini_model'     => 'gemini-3.1-flash-lite',
+        'gemini_model'     => 'gemini-2.5-flash',
         'freshness_window_hours' => 24,
         'target_lang1'     => 'same',
         'target_lang2'     => 'none',
@@ -149,7 +149,6 @@ https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
 register_deactivation_hook( __FILE__, function() {
     // Clear the WP-Cron schedule
     wp_clear_scheduled_hook( 'ainap_cron_fetch_news_event' );
-    wp_clear_scheduled_hook( 'ainap_cron_validate_license' );
     
     // Write a deactivation log directly to the options table safely without requiring any classes
     $logs = get_option( 'ainap_system_logs', [] );
@@ -174,7 +173,15 @@ add_action( 'plugins_loaded', function() {
     // Load text domain for localization
     load_plugin_textdomain( 'ai-news-auto-publisher', false, dirname( AINAP_BASENAME ) . '/languages' );
     
-    // Start the main plugin class instance
+    // Add explicit pipeline initialization log
+    if ( ! get_transient( 'ainap_pipeline_active_logged' ) ) {
+        \AINAP\Includes\Logger::log( '=== WP NEWSMASTER IMAGE PIPELINE v2.0.12 ACTIVE ===', 'audit' );
+        set_transient( 'ainap_pipeline_active_logged', true, DAY_IN_SECONDS );
+    }
+
+    require_once AINAP_PATH . "includes/class-seo-validator.php";
+    require_once AINAP_PATH . "includes/class-seo-schema.php";
+    require_once AINAP_PATH . "includes/class-seo-compat.php";
     \AINAP\Includes\Plugin::get_instance();
 } );
 
@@ -186,3 +193,4 @@ add_filter( 'plugin_action_links_' . AINAP_BASENAME, function( $links ) {
     array_unshift( $links, $settings_link );
     return $links;
 } );
+

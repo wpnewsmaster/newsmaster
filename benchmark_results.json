@@ -1,0 +1,57 @@
+[
+  {
+    "run": 1,
+    "title": "Global Technology Infrastructure Expands as Next-Gen Cloud Data Centers Reach Full Operational Scale",
+    "srcWords": 69,
+    "outWords": 65,
+    "payloadChars": 1393,
+    "responseTimeSec": "6.586",
+    "durationMs": 6586,
+    "apiCalls": 1,
+    "status": "Success"
+  },
+  {
+    "run": 2,
+    "title": "International Renewable Energy Grid Achieves Record Output in Q2 Power Generation Metrics",
+    "srcWords": 59,
+    "outWords": 57,
+    "payloadChars": 1249,
+    "responseTimeSec": "5.902",
+    "durationMs": 5902,
+    "apiCalls": 1,
+    "status": "Success"
+  },
+  {
+    "run": 3,
+    "title": "Automotive Industry Accelerates Autonomous Driving Safety Standards and Fleet Deployments",
+    "srcWords": 45,
+    "outWords": 37,
+    "payloadChars": 1174,
+    "responseTimeSec": "4.411",
+    "durationMs": 4411,
+    "apiCalls": 1,
+    "status": "Success"
+  },
+  {
+    "run": 4,
+    "title": "Global Financial Regulatory Frameworks Adapt to Decentralized Asset Settlement Networks",
+    "srcWords": 39,
+    "outWords": 38,
+    "payloadChars": 1147,
+    "responseTimeSec": "8.142",
+    "durationMs": 8142,
+    "apiCalls": 1,
+    "status": "Success"
+  },
+  {
+    "run": 5,
+    "title": "Medical Research Breakthroughs Accelerate Targeted Gene Therapy for Rare Genetic Disorders",
+    "srcWords": 41,
+    "outWords": 38,
+    "payloadChars": 1162,
+    "responseTimeSec": "5.969",
+    "durationMs": 5969,
+    "apiCalls": 1,
+    "status": "Success"
+  }
+]

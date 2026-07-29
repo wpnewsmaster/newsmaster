@@ -1,0 +1,20 @@
+LOG: [audit] ENTER:
+File: class-gemini-translator.php
+Class: Gemini_Translator
+Method: rewrite_article
+Timestamp: 2026-07-24 20:06:57
+LOG: [info] Gemini API Attempt 1 Start | Model: gemini-2.5-flash | Time: 2026-07-24 20:06:57 [Trace: trace_123]
+LOG: [info] Gemini API Attempt 1 Result | Model: gemini-2.5-flash | Start: 2026-07-24 20:06:57 | End: 2026-07-24 20:06:58 | Duration: 0.852s | HTTP Status: 200 | Final Result: Success [Trace: trace_123]
+LOG: [success] Gemini Rewrite Success [Trace: trace_123] | HTTP: 200 | Model: gemini-2.5-flash | Latency: 0.852s | Validation: PASSED (Valid Title & Summary JSON structure)
+LOG: [audit] EXIT:
+Method: rewrite_article
+Duration: 0.865s
+LOG: [info] Gemini Freshness Decision [Trace: trace_123]
+- RSS pubDate: 2026-07-24 20:00:00
+- Current Date: 2026-07-24 20:07:00
+- AI event_status: CURRENT_EVENT
+- AI reasoning: Current news event with historical context.
+- Publish Decision: ALLOW (Fresh/Current Event or Historical Context Only)
+LOG: [success] [TRACE IMAGE_SEO] attachment_id created: 12346
+LOG: [success] Stage [image download] completed successfully. Attached Image ID: 12346
+LOG: [audit] wp_insert_post() executes. Post ID generated: 12345

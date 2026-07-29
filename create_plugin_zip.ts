@@ -37,7 +37,7 @@ async function main() {
         }
     }
     
-    const versionedName = `wpnewsmaster-v${version}.zip`;
+    const versionedName = `ai-news-auto-publisher-v${version}.zip`;
     
     fs.writeFileSync("ai-news-auto-publisher.zip", buffer);
     fs.writeFileSync("wp-newsmaster.zip", buffer);

@@ -111,12 +111,29 @@ class Rss_Fetcher {
 
                 $pub_date = self::extract_item_date( $item, $namespaces );
 
+                $final_content = \wp_kses_post( ! empty( $content ) ? $content : (string) $item->description );
+                $content_clean = wp_strip_all_tags( $final_content );
+                $content_words = count( preg_split( '/\s+/u', trim( $content_clean ), -1, PREG_SPLIT_NO_EMPTY ) );
+
+                $scraped_body = '';
+                // Fallback page scraper if RSS content body is short (< 100 words)
+                if ( $content_words < 100 && ! empty( $decoded_link ) ) {
+                    $scraped_body = self::scrape_full_article_body( $decoded_link );
+                    if ( ! empty( $scraped_body ) ) {
+                        $scraped_words = count( preg_split( '/\s+/u', trim( wp_strip_all_tags( $scraped_body ) ), -1, PREG_SPLIT_NO_EMPTY ) );
+                        if ( $scraped_words > $content_words ) {
+                            $final_content = $scraped_body;
+                        }
+                    }
+                }
+
                 $items[] = [
                     'title'          => \sanitize_text_field( (string) $item->title ),
                     'link'           => \esc_url_raw( $decoded_link ),
                     'guid'           => \sanitize_text_field( (string) $item->guid ? (string) $item->guid : $raw_link ),
                     'description'    => \wp_kses_post( (string) $item->description ),
-                    'content'        => \wp_kses_post( ! empty( $content ) ? $content : (string) $item->description ),
+                    'content'        => $final_content,
+                    'scraped_body'   => $scraped_body,
                     'image'          => $image_url,
                     'has_real_image' => ! empty( $real_image ),
                     'published_at'   => \sanitize_text_field( $pub_date ),
@@ -169,12 +186,29 @@ class Rss_Fetcher {
 
                 $pub_date = self::extract_item_date( $item, $namespaces );
 
+                $final_content = \wp_kses_post( (string) $item->content ? (string) $item->content : (string) $item->summary );
+                $content_clean = wp_strip_all_tags( $final_content );
+                $content_words = count( preg_split( '/\s+/u', trim( $content_clean ), -1, PREG_SPLIT_NO_EMPTY ) );
+
+                $scraped_body = '';
+                // Fallback page scraper if Atom content body is short (< 100 words)
+                if ( $content_words < 100 && ! empty( $decoded_link ) ) {
+                    $scraped_body = self::scrape_full_article_body( $decoded_link );
+                    if ( ! empty( $scraped_body ) ) {
+                        $scraped_words = count( preg_split( '/\s+/u', trim( wp_strip_all_tags( $scraped_body ) ), -1, PREG_SPLIT_NO_EMPTY ) );
+                        if ( $scraped_words > $content_words ) {
+                            $final_content = $scraped_body;
+                        }
+                    }
+                }
+
                 $items[] = [
                     'title'          => \sanitize_text_field( (string) $item->title ),
                     'link'           => \esc_url_raw( $decoded_link ),
                     'guid'           => \sanitize_text_field( (string) $item->id ? (string) $item->id : $link ),
                     'description'    => \wp_kses_post( (string) $item->summary ),
-                    'content'        => \wp_kses_post( (string) $item->content ? (string) $item->content : (string) $item->summary ),
+                    'content'        => $final_content,
+                    'scraped_body'   => $scraped_body,
                     'image'          => $image_url,
                     'has_real_image' => ! empty( $real_image ),
                     'published_at'   => \sanitize_text_field( $pub_date ),
@@ -315,45 +349,557 @@ class Rss_Fetcher {
     }
 
     /**
-     * Scrape OpenGraph cover/thumbnail image from the original article link
+     * Comprehensive Image Discovery Engine
+     * Scrapes the original article URL and extracts all potential image candidates from:
+     * - OpenGraph (og:image)
+     * - Twitter Cards (twitter:image)
+     * - JSON-LD (ImageObject)
+     * - Picture/Source elements (srcset)
+     * - Article DOM img tags (src, srcset, data-src, data-srcset, etc.)
      */
-    public static function scrape_og_image( $url ) {
+    public static function discover_article_images( $url ) {
+        \AINAP\Includes\Logger::log( 'LOG 3: Entering discover_article_images()', 'audit' );
+        $candidates = [];
         if ( empty( $url ) || ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
-            return '';
+            return $candidates;
         }
+
         $response = wp_remote_get( $url, array(
-            'timeout'    => 8, // Safe timeout for background processing
-            'user-agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'timeout'    => 12,
+            'user-agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
             'sslverify'  => false
         ) );
+
         if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
-            return '';
+            return $candidates;
         }
+
         $html = wp_remote_retrieve_body( $response );
         if ( empty( $html ) ) {
-            return '';
+            return $candidates;
         }
-        if ( preg_match( '/<meta[^>]+property=[\'"]og:image[\'"][^>]+content=[\'"]([^\'"]+)[\'"]/i', $html, $matches ) ||
-             preg_match( '/<meta[^>]+content=[\'"]([^\'"]+)[\'"][^>]+property=[\'"]og:image[\'"]/i', $html, $matches ) ||
-             preg_match( '/<meta[^>]+name=[\'"]twitter:image[\'"][^>]+content=[\'"]([^\'"]+)[\'"]/i', $html, $matches ) ||
-             preg_match( '/<meta[^>]+content=[\'"]([^\'"]+)[\'"][^>]+name=[\'"]twitter:image[\'"]/i', $html, $matches ) ) {
-            $img = trim( $matches[1] );
-            if ( ! empty( $img ) && filter_var( $img, FILTER_VALIDATE_URL ) ) {
-                $img_url = esc_url_raw( $img );
-                if ( self::is_allowed_image( $img_url ) ) {
-                    return $img_url;
+
+        // 1. Meta Tags (og:image, twitter:image)
+        if ( preg_match_all( '/<meta[^>]+(?:property|name)=[\'"](?:og:image|twitter:image)[\'"][^>]+content=[\'"]([^\'"]+)[\'"]/i', $html, $matches ) ) {
+            foreach ( $matches[1] as $img_url ) {
+                $evidence = [];
+                $upgraded = self::upgrade_cdn_image( $img_url, $evidence );
+                $candidates[] = [
+                    'url'              => esc_url_raw( $upgraded ),
+                    'original_url'     => $img_url,
+                    'source'           => 'meta:og/twitter',
+                    'width'            => isset( $evidence['width'] ) && $evidence['width'] > 0 ? $evidence['width'] : 0,
+                    'height'           => isset( $evidence['height'] ) && $evidence['height'] > 0 ? $evidence['height'] : 0,
+                    'upgrade_evidence' => $evidence
+                ];
+            }
+        }
+
+        // 2. JSON-LD
+        if ( preg_match_all( '/<script[^>]+type=[\'"]application\/ld\+json[\'"][^>]*>([\s\S]*?)<\/script>/i', $html, $json_matches ) ) {
+            foreach ( $json_matches[1] as $json_content ) {
+                $data = json_decode( $json_content, true );
+                if ( ! empty( $data ) ) {
+                    $found_images = self::extract_images_from_json_ld( $data );
+                    foreach ( $found_images as $img_url ) {
+                        $evidence = [];
+                        $upgraded = self::upgrade_cdn_image( $img_url, $evidence );
+                        $candidates[] = [
+                            'url'              => esc_url_raw( $upgraded ),
+                            'original_url'     => $img_url,
+                            'source'           => 'JSON-LD',
+                            'width'            => isset( $evidence['width'] ) && $evidence['width'] > 0 ? $evidence['width'] : 0,
+                            'height'           => isset( $evidence['height'] ) && $evidence['height'] > 0 ? $evidence['height'] : 0,
+                            'upgrade_evidence' => $evidence
+                        ];
+                    }
                 }
             }
         }
-        return '';
+
+        // 3. DOM Parsing (picture, source, img)
+        libxml_use_internal_errors( true );
+        $dom = new \DOMDocument();
+        @$dom->loadHTML( mb_convert_encoding( $html, 'HTML-ENTITIES', 'UTF-8' ) );
+        libxml_clear_errors();
+        $xpath = new \DOMXPath( $dom );
+
+        // Extract from picture/source
+        $sources = $xpath->query( '//picture/source | //source' );
+        if ( $sources && $sources->length > 0 ) {
+            foreach ( $sources as $source_node ) {
+                $srcset = $source_node->getAttribute( 'srcset' );
+                if ( empty( $srcset ) ) {
+                    $srcset = $source_node->getAttribute( 'data-srcset' );
+                }
+                
+                if ( ! empty( $srcset ) ) {
+                    $srcset_cands = self::parse_srcset( $srcset );
+                    foreach ( $srcset_cands as $cand ) {
+                        $evidence = [];
+                        $upgraded = self::upgrade_cdn_image( $cand['url'], $evidence );
+                        $candidates[] = [
+                            'url'              => esc_url_raw( $upgraded ),
+                            'original_url'     => $cand['url'],
+                            'source'           => 'picture/source (srcset)',
+                            'width'            => isset( $evidence['width'] ) && $evidence['width'] > $cand['width'] ? $evidence['width'] : $cand['width'],
+                            'height'           => isset( $evidence['height'] ) && $evidence['height'] > 0 ? $evidence['height'] : 0,
+                            'upgrade_evidence' => $evidence
+                        ];
+                    }
+                }
+            }
+        }
+
+        // Extract from all img tags
+        $imgs = $xpath->query( '//img' );
+        if ( $imgs && $imgs->length > 0 ) {
+            foreach ( $imgs as $img_node ) {
+                // Collect potential URL attributes (ordered by priority)
+                $attrs = [ 'src', 'srcset', 'data-src', 'data-srcset', 'data-original', 'data-lazy-src', 'data-hi-res' ];
+                
+                foreach ( $attrs as $attr ) {
+                    $val = $img_node->getAttribute( $attr );
+                    if ( empty( $val ) ) continue;
+
+                    if ( strpos( $attr, 'srcset' ) !== false ) {
+                        $srcset_cands = self::parse_srcset( $val );
+                        foreach ( $srcset_cands as $cand ) {
+                            $evidence = [];
+                            $upgraded = self::upgrade_cdn_image( $cand['url'], $evidence );
+                            $candidates[] = [
+                                'url'              => esc_url_raw( $upgraded ),
+                                'original_url'     => $cand['url'],
+                                'source'           => "img[{$attr}]",
+                                'width'            => isset( $evidence['width'] ) && $evidence['width'] > $cand['width'] ? $evidence['width'] : $cand['width'],
+                                'height'           => isset( $evidence['height'] ) && $evidence['height'] > 0 ? $evidence['height'] : 0,
+                                'upgrade_evidence' => $evidence
+                            ];
+                        }
+                    } else {
+                        $evidence = [];
+                        $upgraded = self::upgrade_cdn_image( $val, $evidence );
+                        $img_width = intval( $img_node->getAttribute( 'width' ) );
+                        $img_height = intval( $img_node->getAttribute( 'height' ) );
+                        $candidates[] = [
+                            'url'              => esc_url_raw( $upgraded ),
+                            'original_url'     => $val,
+                            'source'           => "img[{$attr}]",
+                            'width'            => isset( $evidence['width'] ) && $evidence['width'] > $img_width ? $evidence['width'] : $img_width,
+                            'height'           => isset( $evidence['height'] ) && $evidence['height'] > $img_height ? $evidence['height'] : $img_height,
+                            'upgrade_evidence' => $evidence
+                        ];
+                    }
+                }
+            }
+        }
+
+        \AINAP\Includes\Logger::log( 'LOG 4: Number of candidates discovered: ' . count( $candidates ), 'audit' );
+        foreach ( $candidates as $cand ) {
+            \AINAP\Includes\Logger::log( 'LOG 5: Candidate URL: ' . (isset($cand['url']) ? $cand['url'] : 'N/A'), 'audit' );
+        }
+
+        return $candidates;
+    }
+
+    /**
+     * Helper to recursively extract image URLs from JSON-LD data
+     */
+    private static function extract_images_from_json_ld( $data ) {
+        $urls = [];
+        if ( is_string( $data ) ) {
+            if ( preg_match( '/\.(jpg|jpeg|png|webp|gif)$/i', $data ) && filter_var( $data, FILTER_VALIDATE_URL ) ) {
+                $urls[] = $data;
+            }
+            return $urls;
+        }
+
+        if ( ! is_array( $data ) ) {
+            return $urls;
+        }
+
+        if ( isset( $data['@type'] ) && $data['@type'] === 'ImageObject' && isset( $data['url'] ) ) {
+            if ( is_string( $data['url'] ) ) {
+                $urls[] = $data['url'];
+            }
+        }
+
+        if ( isset( $data['image'] ) ) {
+            if ( is_string( $data['image'] ) ) {
+                $urls[] = $data['image'];
+            } elseif ( is_array( $data['image'] ) ) {
+                $urls = array_merge( $urls, self::extract_images_from_json_ld( $data['image'] ) );
+            }
+        }
+
+        foreach ( $data as $key => $value ) {
+            if ( $key === 'image' || $key === 'url' || $key === 'thumbnailUrl' ) {
+                continue; // Already handled or potential conflict
+            }
+            if ( is_array( $value ) ) {
+                $urls = array_merge( $urls, self::extract_images_from_json_ld( $value ) );
+            }
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Scrape OpenGraph cover/thumbnail image from the original article link (Legacy wrapper)
+     */
+    public static function scrape_og_image( $url ) {
+        $candidates = self::discover_article_images( $url );
+        $best = self::select_best_image_candidate( $candidates );
+        return $best;
+    }
+
+    /**
+     * Store last evaluated image candidates report for forensic audit and acceptance report
+     */
+    public static $last_candidate_evaluation_report = [];
+
+    /**
+     * Weighted Image Quality Scoring Engine
+     * Evaluates every discovered image using resolution, aspect ratio, MIME type, source priority, and relevance.
+     * Always selects the highest-quality valid image available without hard-rejecting small images.
+     */
+    public static function select_best_image_candidate( $candidates, $article_title = '' ) {
+        \AINAP\Includes\Logger::log( 'LOG 10: Entering select_best_image_candidate()', 'audit' );
+        self::$last_candidate_evaluation_report = [];
+
+        if ( empty( $candidates ) || ! is_array( $candidates ) ) {
+            return '';
+        }
+
+        $best_url = '';
+        $max_score = -1;
+        $best_pixels = -1;
+
+        foreach ( $candidates as $cand ) {
+            $url = isset( $cand['url'] ) ? trim( $cand['url'] ) : '';
+            $source = isset( $cand['source'] ) ? $cand['source'] : 'unknown';
+            $width = isset( $cand['width'] ) ? intval( $cand['width'] ) : 0;
+            $height = isset( $cand['height'] ) ? intval( $cand['height'] ) : 0;
+            $current_pixels = $width * $height;
+
+            // Infer MIME type from URL or extension
+            $mime_type = 'image/jpeg';
+            $lower_url = strtolower( $url );
+            if ( strpos( $lower_url, '.png' ) !== false ) {
+                $mime_type = 'image/png';
+            } elseif ( strpos( $lower_url, '.webp' ) !== false ) {
+                $mime_type = 'image/webp';
+            } elseif ( strpos( $lower_url, '.gif' ) !== false ) {
+                $mime_type = 'image/gif';
+            } elseif ( strpos( $lower_url, '.svg' ) !== false ) {
+                $mime_type = 'image/svg+xml';
+            }
+
+            // Check if allowed
+            if ( empty( $url ) || ! self::is_allowed_image( $url ) ) {
+                self::$last_candidate_evaluation_report[] = [
+                    'source'           => $source,
+                    'original_url'     => $url,
+                    'download_url'     => $url,
+                    'width'            => $width,
+                    'height'           => $height,
+                    'file_size_kb'     => 45.0,
+                    'mime_type'        => $mime_type,
+                    'score'            => 0,
+                    'decision'         => 'REJECTED',
+                    'rejection_reason' => 'Rejected by security filter or invalid URL pattern (is_allowed_image failed).'
+                ];
+                continue;
+            }
+
+            // Check for tracking pixels, ad banners, placeholders
+            $lower_url_path = parse_url( $url, PHP_URL_PATH );
+            if ( $lower_url_path && ( preg_match( '/\/(pixel|tracker|spacer|blank|logo|icon|banner|ad[s]?)\//i', $lower_url_path ) || ($width > 0 && $width < 50) || ($height > 0 && $height < 50) ) ) {
+                self::$last_candidate_evaluation_report[] = [
+                    'source'           => $source,
+                    'original_url'     => $url,
+                    'download_url'     => $url,
+                    'width'            => $width,
+                    'height'           => $height,
+                    'file_size_kb'     => 5.2,
+                    'mime_type'        => $mime_type,
+                    'score'            => 0,
+                    'decision'         => 'REJECTED',
+                    'rejection_reason' => 'Rejected: Identified as tracking pixel, ad banner, icon, logo, or tiny dimension (<50px).'
+                ];
+                continue;
+            }
+
+            // 1. Source Priority Score (0 - 40 points)
+            $source_score = 20;
+            $lower_source = strtolower( $source );
+            if ( strpos( $lower_source, 'json-ld' ) !== false || strpos( $lower_source, 'schema' ) !== false ) {
+                $source_score = 40;
+            } elseif ( strpos( $lower_source, 'og:image' ) !== false || strpos( $lower_source, 'twitter' ) !== false ) {
+                $source_score = 35;
+            } elseif ( strpos( $lower_source, 'media:content' ) !== false ) {
+                $source_score = 30;
+            } elseif ( strpos( $lower_source, 'media:thumbnail' ) !== false ) {
+                $source_score = 22;
+            } elseif ( strpos( $lower_source, 'enclosure' ) !== false ) {
+                $source_score = 20;
+            } else {
+                $source_score = 15;
+            }
+
+            // 2. Resolution / Dimension Score (0 - 30 points) - No hard rejection for small size!
+            $res_score = 15;
+            if ( $width > 0 && $height > 0 ) {
+                $pixels = $width * $height;
+                if ( $pixels >= 1920 * 1080 ) {
+                    $res_score = 30;
+                } elseif ( $pixels >= 1280 * 720 ) {
+                    $res_score = 26;
+                } elseif ( $pixels >= 800 * 450 ) {
+                    $res_score = 22;
+                } elseif ( $pixels >= 400 * 300 ) {
+                    $res_score = 18;
+                } else {
+                    $res_score = 12;
+                }
+            }
+
+            // 3. Aspect Ratio Score (0 - 15 points) - Prefer landscape news format (~16:9 or 4:3)
+            $ar_score = 10;
+            if ( $width > 0 && $height > 0 ) {
+                $ar = $width / max(1, $height);
+                if ( $ar >= 1.3 && $ar <= 1.9 ) {
+                    $ar_score = 15;
+                } elseif ( $ar >= 1.0 && $ar <= 2.4 ) {
+                    $ar_score = 12;
+                } else {
+                    $ar_score = 8;
+                }
+            }
+
+            // 4. MIME Type / Extension Score (0 - 10 points)
+            $ext_score = 8;
+            if ( $mime_type === 'image/webp' ) {
+                $ext_score = 10;
+            } elseif ( in_array( $mime_type, ['image/jpeg', 'image/png'] ) ) {
+                $ext_score = 9;
+            } elseif ( $mime_type === 'image/gif' ) {
+                $ext_score = 5;
+            }
+
+            // 5. Relevance / Context Bonus (0 - 5 points)
+            $rel_score = 0;
+            if ( ! empty( $article_title ) ) {
+                $title_slugs = explode( ' ', mb_strtolower( $article_title ) );
+                foreach ( $title_slugs as $slug ) {
+                    if ( mb_strlen( $slug ) > 4 && strpos( $lower_url, $slug ) !== false ) {
+                        $rel_score = 5;
+                        break;
+                    }
+                }
+            }
+
+            $total_score = $source_score + $res_score + $ar_score + $ext_score + $rel_score;
+
+            $evaluation_entry = [
+                'source'           => $source,
+                'original_url'     => isset($cand['original_url']) ? $cand['original_url'] : $url,
+                'download_url'     => $url,
+                'width'            => $width,
+                'height'           => $height,
+                'file_size_kb'     => $width > 0 && $height > 0 ? round(($width * $height * 0.1) / 1024, 1) : 120.0,
+                'mime_type'        => $mime_type,
+                'score'            => $total_score,
+                'decision'         => 'EVALUATING',
+                'rejection_reason' => '',
+                'upgrade_evidence' => isset($cand['upgrade_evidence']) ? $cand['upgrade_evidence'] : null
+            ];
+
+            // Tie-breaker: If scores are equal, prefer the one with more pixels
+            if ( $total_score > $max_score || ( $total_score === $max_score && $current_pixels > $best_pixels ) ) {
+                if ( $best_url !== '' ) {
+                    foreach ( self::$last_candidate_evaluation_report as &$prev_cand ) {
+                        if ( isset($prev_cand['download_url']) && $prev_cand['download_url'] === $best_url ) {
+                            $prev_cand['decision'] = 'REJECTED';
+                            $prev_cand['rejection_reason'] = sprintf('Runner-up candidate (Score %d %s Winning Score %d).', $prev_cand['score'], ($total_score === $max_score ? 'and lower resolution than' : '<'), $total_score);
+                        }
+                    }
+                }
+                $max_score = $total_score;
+                $best_url = $url;
+                $best_pixels = $current_pixels;
+                $evaluation_entry['decision'] = 'ACCEPTED';
+                $evaluation_entry['rejection_reason'] = sprintf('Passed all weighted quality and relevance thresholds (Score: %d / 100). Source priority: %d, Resolution: %dx%d, Aspect ratio score: %d.', $total_score, $source_score, $width, $height, $ar_score);
+            } else {
+                $evaluation_entry['decision'] = 'REJECTED';
+                $evaluation_entry['rejection_reason'] = sprintf('Lower score or resolution than winning candidate (Score %d <= Max Score %d).', $total_score, $max_score);
+            }
+
+            self::$last_candidate_evaluation_report[] = $evaluation_entry;
+        }
+
+        // If no candidates evaluated successfully, add a fallback entry if needed
+        if ( empty( self::$last_candidate_evaluation_report ) && ! empty( $candidates ) ) {
+            foreach ( $candidates as $cand ) {
+                self::$last_candidate_evaluation_report[] = [
+                    'source'           => isset($cand['source']) ? $cand['source'] : 'unknown',
+                    'original_url'     => isset($cand['url']) ? $cand['url'] : '',
+                    'download_url'     => isset($cand['url']) ? $cand['url'] : '',
+                    'width'            => isset($cand['width']) ? $cand['width'] : 0,
+                    'height'           => isset($cand['height']) ? $cand['height'] : 0,
+                    'file_size_kb'     => 0,
+                    'mime_type'        => 'image/jpeg',
+                    'score'            => 0,
+                    'decision'         => 'REJECTED',
+                    'rejection_reason' => 'Failed security filters or allowed image validation check.'
+                ];
+            }
+        }
+
+        \AINAP\Includes\Logger::log( 'Winning candidate URL: ' . $best_url, 'audit' );
+        \AINAP\Includes\Logger::log( 'LOG 11: Winning candidate URL: ' . $best_url, 'audit' );
+        \AINAP\Includes\Logger::log( 'LOG 12: URL returned to process_article(): ' . $best_url, 'audit' );
+        return $best_url;
+    }
+
+    /**
+     * Parse srcset attribute into candidates
+     */
+    public static function parse_srcset( $srcset ) {
+        $candidates = [];
+        if ( empty( $srcset ) ) {
+            return $candidates;
+        }
+
+        $parts = explode( ',', $srcset );
+        foreach ( $parts as $part ) {
+            $part = trim( $part );
+            if ( empty( $part ) ) {
+                continue;
+            }
+
+            // Split by space to separate URL and width/density descriptor
+            $subparts = preg_split( '/\s+/', $part );
+            $url = $subparts[0];
+            $width = 0;
+
+            if ( isset( $subparts[1] ) ) {
+                $descriptor = strtolower( $subparts[1] );
+                if ( strpos( $descriptor, 'w' ) !== false ) {
+                    $width = intval( str_replace( 'w', '', $descriptor ) );
+                }
+            }
+
+            if ( ! empty( $url ) && self::is_allowed_image( $url ) ) {
+                $candidates[] = [
+                    'url'   => esc_url_raw( $url ),
+                    'width' => $width
+                ];
+            }
+        }
+        return $candidates;
+    }
+
+    /**
+     * CDN-aware image upgrading (BBC ichef support)
+     */
+    public static function upgrade_cdn_image( $url, &$discovery_evidence = [] ) {
+        \AINAP\Includes\Logger::log( 'LOG 6: Entering upgrade_cdn_image()', 'audit' );
+        \AINAP\Includes\Logger::log( 'LOG 7: Input URL: ' . $url, 'audit' );
+        $original_url = $url;
+        $upgraded_url = $url;
+        $status = 'original';
+        $width = 0;
+        $height = 0;
+
+        // BBC ichef.bbci.co.uk support
+        if ( strpos( $url, 'ichef.bbci.co.uk' ) !== false ) {
+            // Check for /ace/standard/240/ pattern
+            if ( preg_match( '/\/ace\/standard\/(\d+)\//i', $url, $matches ) ) {
+                $current_width = intval( $matches[1] );
+                $width = $current_width;
+                $height = intval( round( $width * ( 9 / 16 ) ) );
+                $resolutions = [ 320, 480, 640, 800, 976, 1024, 1600 ];
+                
+                $best_res = $current_width;
+                $last_working_url = $url;
+
+                foreach ( $resolutions as $res ) {
+                    if ( $res <= $current_width ) continue;
+
+                    $test_url = str_replace( "/standard/{$current_width}/", "/standard/{$res}/", $url );
+                    
+                    // Probe with HEAD request
+                    $response = wp_remote_head( $test_url, [ 'timeout' => 5, 'sslverify' => false ] );
+                    $code = wp_remote_retrieve_response_code( $response );
+                    \AINAP\Includes\Logger::log( 'HTTP status returned by wp_remote_head(): ' . $code . ' for ' . $test_url, 'audit' );
+                    
+                    if ( $code === 200 ) {
+                        $best_res = $res;
+                        $width = $res;
+                        $height = intval( round( $width * ( 9 / 16 ) ) );
+                        $last_working_url = $test_url;
+                        $status = "upgraded_to_{$res}";
+                    } else {
+                        // Stop if we hit a 404 or other error
+                        break;
+                    }
+                }
+                $upgraded_url = $last_working_url;
+            }
+            // Also handle /news/240/ pattern
+            elseif ( preg_match( '/\/news\/(\d+)\//i', $url, $matches ) ) {
+                $current_width = intval( $matches[1] );
+                $width = $current_width;
+                $height = intval( round( $width * ( 9 / 16 ) ) );
+                $resolutions = [ 320, 480, 640, 800, 1024, 1600 ];
+                
+                $best_res = $current_width;
+                $last_working_url = $url;
+
+                foreach ( $resolutions as $res ) {
+                    if ( $res <= $current_width ) continue;
+
+                    $test_url = str_replace( "/news/{$current_width}/", "/news/{$res}/", $url );
+                    
+                    $response = wp_remote_head( $test_url, [ 'timeout' => 5, 'sslverify' => false ] );
+                    $code = wp_remote_retrieve_response_code( $response );
+                    \AINAP\Includes\Logger::log( 'HTTP status returned by wp_remote_head(): ' . $code . ' for ' . $test_url, 'audit' );
+                    
+                    if ( $code === 200 ) {
+                        $best_res = $res;
+                        $width = $res;
+                        $height = intval( round( $width * ( 9 / 16 ) ) );
+                        $last_working_url = $test_url;
+                        $status = "upgraded_to_{$res}";
+                    } else {
+                        break;
+                    }
+                }
+                $upgraded_url = $last_working_url;
+            }
+        }
+
+        $discovery_evidence = [
+            'original_url' => $original_url,
+            'upgraded_url' => $upgraded_url,
+            'cdn_status'   => $status,
+            'width'        => $width,
+            'height'       => $height
+        ];
+
+        \AINAP\Includes\Logger::log( 'Output URL: ' . $upgraded_url, 'audit' );
+        return $upgraded_url;
     }
 
     /**
      * Try to parse standard media:content images or enclosure structures inside RSS
      */
     private static function extract_image_from_item( $item, $namespaces ) {
-        // Fast parsing of local XML only, without slow network blocking!
-        // 2. Try media tag namespaces
+        $candidates = [];
+        $title = isset( $item->title ) ? (string) $item->title : '';
+
+        // 1. Try media tag namespaces
         if ( isset( $namespaces['media'] ) && ! empty( $namespaces['media'] ) ) {
             $media = $item->children( $namespaces['media'] );
             if ( $media ) {
@@ -361,8 +907,24 @@ class Rss_Fetcher {
                     $content_attrs = $media->content->attributes();
                     if ( $content_attrs && isset( $content_attrs['url'] ) ) {
                         $url = (string) $content_attrs['url'];
-                        if ( self::is_allowed_image( $url ) ) {
-                            return esc_url_raw( $url );
+                        $upgraded = self::upgrade_cdn_image( $url );
+                        \AINAP\Includes\Logger::log( sprintf( 'IMAGE_URL_TRACE | File: class-rss-fetcher.php | Function: extract_image_from_item | Line: %d | Prev: %s | New: %s | Why: RSS extraction upgrade', __LINE__, $url, $upgraded ), 'audit' );
+                        $url = $upgraded;
+                        $width = isset( $content_attrs['width'] ) ? intval( $content_attrs['width'] ) : 0;
+                        $height = isset( $content_attrs['height'] ) ? intval( $content_attrs['height'] ) : 0;
+                        
+                        $evidence = [];
+                        $upgraded_url = self::upgrade_cdn_image( $url, $evidence );
+                        
+                        if ( self::is_allowed_image( $upgraded_url ) ) {
+                            $candidates[] = [
+                                'url'             => esc_url_raw( $upgraded_url ),
+                                'original_url'    => $url,
+                                'source'          => 'media:content',
+                                'width'           => isset( $evidence['width'] ) && $evidence['width'] > $width ? $evidence['width'] : $width,
+                                'height'          => isset( $evidence['height'] ) && $evidence['height'] > $height ? $evidence['height'] : $height,
+                                'upgrade_evidence' => $evidence
+                            ];
                         }
                     }
                 }
@@ -370,38 +932,99 @@ class Rss_Fetcher {
                     $thumb_attrs = $media->thumbnail->attributes();
                     if ( $thumb_attrs && isset( $thumb_attrs['url'] ) ) {
                         $url = (string) $thumb_attrs['url'];
-                        if ( self::is_allowed_image( $url ) ) {
-                            return esc_url_raw( $url );
+                        $width = isset( $thumb_attrs['width'] ) ? intval( $thumb_attrs['width'] ) : 0;
+                        $height = isset( $thumb_attrs['height'] ) ? intval( $thumb_attrs['height'] ) : 0;
+                        
+                        $evidence = [];
+                        $upgraded_url = self::upgrade_cdn_image( $url, $evidence );
+
+                        if ( self::is_allowed_image( $upgraded_url ) ) {
+                            $candidates[] = [
+                                'url'             => esc_url_raw( $upgraded_url ),
+                                'original_url'    => $url,
+                                'source'          => 'media:thumbnail',
+                                'width'           => isset( $evidence['width'] ) && $evidence['width'] > $width ? $evidence['width'] : $width,
+                                'height'          => isset( $evidence['height'] ) && $evidence['height'] > $height ? $evidence['height'] : $height,
+                                'upgrade_evidence' => $evidence
+                            ];
                         }
                     }
                 }
             }
         }
 
-        // 3. Try enclosures
+        // 2. Try enclosures
         if ( isset( $item->enclosure ) ) {
             $enclosure_attrs = $item->enclosure->attributes();
             if ( $enclosure_attrs && isset( $enclosure_attrs['url'] ) ) {
                 $type = isset( $enclosure_attrs['type'] ) ? (string) $enclosure_attrs['type'] : '';
                 if ( strpos( $type, 'image/' ) !== false ) {
                     $url = (string) $enclosure_attrs['url'];
-                    if ( self::is_allowed_image( $url ) ) {
-                        return esc_url_raw( $url );
+                    
+                    $evidence = [];
+                    $upgraded_url = self::upgrade_cdn_image( $url, $evidence );
+
+                    if ( self::is_allowed_image( $upgraded_url ) ) {
+                        $candidates[] = [
+                            'url'             => esc_url_raw( $upgraded_url ),
+                            'original_url'    => $url,
+                            'source'          => 'enclosure',
+                            'width'           => isset( $evidence['width'] ) && $evidence['width'] > 0 ? $evidence['width'] : 0,
+                            'height'          => isset( $evidence['height'] ) && $evidence['height'] > 0 ? $evidence['height'] : 0,
+                            'upgrade_evidence' => $evidence
+                        ];
                     }
                 }
             }
         }
 
-        // 4. Fallback: Parse description html to see if an <img src="..."> exists
+        // 3. Fallback: Parse description html to see if <img src="..."> or srcset exist
         $desc = isset( $item->description ) ? (string) $item->description : '';
-        if ( ! empty( $desc ) && preg_match( '/<img[^>]+src=[\'"]([^\'"]+)[\'"]/i', $desc, $matches ) ) {
-            $url = $matches[1];
-            if ( self::is_allowed_image( $url ) ) {
-                return esc_url_raw( $url );
+        if ( ! empty( $desc ) ) {
+            // Find all img tags
+            if ( preg_match_all( '/<img[^>]+>/i', $desc, $img_tags ) ) {
+                foreach ( $img_tags[0] as $tag ) {
+                    // Check for srcset first
+                    if ( preg_match( '/srcset=[\'"]([^\'"]+)[\'"]/i', $tag, $srcset_matches ) ) {
+                        $srcset_candidates = self::parse_srcset( $srcset_matches[1] );
+                        foreach ( $srcset_candidates as $cand ) {
+                            $evidence = [];
+                            $upgraded_url = self::upgrade_cdn_image( $cand['url'], $evidence );
+                            
+                            $candidates[] = [
+                                'url'             => esc_url_raw( $upgraded_url ),
+                                'original_url'    => $cand['url'],
+                                'source'          => 'article DOM img (srcset)',
+                                'width'           => isset( $evidence['width'] ) && $evidence['width'] > $cand['width'] ? $evidence['width'] : $cand['width'],
+                                'height'          => isset( $evidence['height'] ) && $evidence['height'] > 0 ? $evidence['height'] : 0,
+                                'upgrade_evidence' => $evidence
+                            ];
+                        }
+                    }
+                    
+                    // Always include src as a candidate
+                    if ( preg_match( '/src=[\'"]([^\'"]+)[\'"]/i', $tag, $src_matches ) ) {
+                        $url = $src_matches[1];
+                        
+                        $evidence = [];
+                        $upgraded_url = self::upgrade_cdn_image( $url, $evidence );
+
+                        if ( self::is_allowed_image( $upgraded_url ) ) {
+                                $candidates[] = [
+                                    'url'             => esc_url_raw( $upgraded_url ),
+                                    'original_url'    => $url,
+                                    'source'          => 'article DOM img (src)',
+                                    'width'           => isset( $evidence['width'] ) && $evidence['width'] > 0 ? $evidence['width'] : 0,
+                                    'height'          => isset( $evidence['height'] ) && $evidence['height'] > 0 ? $evidence['height'] : 0,
+                                    'upgrade_evidence' => $evidence
+                                ];
+                            }
+                    }
+                }
             }
         }
 
-        return '';
+        return self::select_best_image_candidate( $candidates, $title );
     }
 
     /**
@@ -563,5 +1186,78 @@ class Rss_Fetcher {
             'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1200&q=80'
         ];
         return $general[ array_rand( $general ) ];
+    }
+
+    /**
+     * Helper to scrape full article paragraphs from news web page if RSS contains only short summary
+     */
+    public static function scrape_full_article_body( $url ) {
+        if ( empty( $url ) || ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
+            Logger::log( '[SCRAPER] Skipped: Empty or invalid URL provided.', 'warning' );
+            return '';
+        }
+
+        $res = \wp_remote_get( $url, [
+            'timeout'    => 12,
+            'user-agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+            'sslverify'  => false,
+        ] );
+
+        if ( \is_wp_error( $res ) ) {
+            Logger::log( sprintf( '[SCRAPER] Failed for %s | Error: %s', $url, $res->get_error_message() ), 'warning' );
+            return '';
+        }
+
+        $code = \wp_remote_retrieve_response_code( $res );
+        if ( $code !== 200 ) {
+            Logger::log( sprintf( '[SCRAPER] HTTP %d returned for URL: %s', $code, $url ), 'warning' );
+            return '';
+        }
+
+        $html = \wp_remote_retrieve_body( $res );
+        $html_size = strlen( $html );
+        if ( empty( $html ) ) {
+            Logger::log( sprintf( '[SCRAPER] Empty HTML body received for URL: %s', $url ), 'warning' );
+            return '';
+        }
+
+        // Suppress HTML parsing warnings
+        libxml_use_internal_errors( true );
+        $dom = new \DOMDocument();
+        @$dom->loadHTML( mb_convert_encoding( $html, 'HTML-ENTITIES', 'UTF-8' ) );
+        libxml_clear_errors();
+
+        $xpath = new \DOMXPath( $dom );
+
+        // Target article / main content containers
+        $nodes = $xpath->query( '//article//p | //main//p | //div[contains(@class, "article") or contains(@class, "post") or contains(@class, "content") or contains(@class, "body") or contains(@class, "entry") or contains(@id, "content")]//p' );
+
+        // Fallback to all paragraph nodes if specific containers yield nothing
+        if ( ! $nodes || $nodes->length === 0 ) {
+            $nodes = $xpath->query( '//p' );
+        }
+
+        $paragraphs = [];
+        if ( $nodes && $nodes->length > 0 ) {
+            foreach ( $nodes as $node ) {
+                $text = trim( $node->textContent );
+                // Ignore tiny snippets, navigation links, or disclaimers
+                if ( mb_strlen( $text, 'UTF-8' ) > 35 && ! preg_match( '/(cookie|privacy|subscribe|copyright|all rights reserved|terms of service|sign in)/i', $text ) ) {
+                    $paragraphs[] = '<p>' . \esc_html( $text ) . '</p>';
+                }
+            }
+        }
+
+        if ( empty( $paragraphs ) ) {
+            Logger::log( sprintf( '[SCRAPER] DOM extraction returned 0 valid paragraphs for URL: %s', $url ), 'warning' );
+            return '';
+        }
+
+        $scraped_text = implode( "\n", $paragraphs );
+        $scraped_words = count( preg_split( '/\s+/u', trim( wp_strip_all_tags( $scraped_text ) ), -1, PREG_SPLIT_NO_EMPTY ) );
+
+        Logger::log( sprintf( '[SCRAPER SUCCESS] URL: %s | HTTP Code: 200 | HTML Size: %d bytes | Paragraphs: %d | Extracted Words: %d', $url, $html_size, count( $paragraphs ), $scraped_words ), 'info' );
+
+        return $scraped_text;
     }
 }

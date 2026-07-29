@@ -1,0 +1,50 @@
+{
+  "payload_analyzer": {
+    "system_prompt_chars": 142,
+    "rules_instruction_chars": 242,
+    "source_article_chars": 2496,
+    "json_schema_chars": 279,
+    "candidate_context_chars": 0,
+    "related_context_chars": 0,
+    "internal_links_chars": 0,
+    "total_payload_characters": 3165
+  },
+  "gemini_request_summary": {
+    "model": "gemini-2.5-flash",
+    "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+    "duration": "10.211s",
+    "finishReason": "STOP",
+    "tokens": {
+      "promptTokenCount": 543,
+      "candidatesTokenCount": 652,
+      "totalTokenCount": 2672,
+      "promptTokensDetails": [
+        {
+          "modality": "TEXT",
+          "tokenCount": 543
+        }
+      ],
+      "thoughtsTokenCount": 1477,
+      "serviceTier": "standard"
+    }
+  },
+  "exact_prompt_sent": "You are a professional news journalist. Translation: Translate and rewrite from English into Bengali. Tone: Standard objective news reporting.\n\nRULES:\n1. Rewrite the article naturally in human newsroom style in Bengali. Preserve all facts, names, and numbers accurately. Target length: ~289 words.\n2. Return ONLY a valid JSON object with no markdown syntax, fences, or extra commentary.\n\nSource Title: Global Technology Infrastructure Expands as Next-Gen Cloud Data Centers Reach Full Operational Scale\nSource Text: Major technology enterprises across North America and Europe have officially inaugurated next-generation sustainable cloud computing facilities. Designed to meet soaring global computational demand for artificial intelligence workloads, the new hyperscale infrastructure incorporates advanced liquid-cooling architectures and direct renewable energy integration to minimize operational carbon footprints.\n\nIndustry executives and chief technology officers confirmed during joint press briefings that the newly commissioned facilities represent a combined capital investment exceeding $14.5 billion. The massive expansion addresses critical bottleneck challenges faced by enterprise customers attempting to deploy large-scale machine learning models and high-frequency analytical processing.\n\n\"The computational requirements of modern artificial intelligence models are expanding exponentially compared to traditional cloud workloads,\" stated Dr. Elena Vance, Senior Vice President of Infrastructure Engineering at Global Cloud Alliance. \"Our newest data centers operate at an unprecedented power usage effectiveness ratio while utilizing zero-water evaporative cooling systems. This allows us to scale multi-gigawatt computing clusters without placing undue strain on municipal power grids or local water reserves.\"\n\nThe facilities feature specialized high-density server racks capable of delivering up to 120 kilowatts per rack, supported by microgrid solar installations and long-duration battery storage systems. Local power authorities confirmed that long-term power purchase agreements guarantee 100% clean energy supply throughout the operating lifespan of the facilities.\n\nFurthermore, economic development agencies report that the construction and operational deployment of these hyperscale centers have generated over 8,500 specialized engineering, technical support, and administrative jobs within regional technology corridors. Local governments have welcomed the development as a major stimulus for digital transformation and technical education initiatives across regional universities.\n\nGlobal market analysts project that additional facility expansions will continue through the end of the current decade as enterprise digital transformation initiatives continue to accelerate across healthcare, financial services, and automotive manufacturing sectors.\n\nJSON Format:\n{\n  \"title\": \"SEO headline in Bengali\",\n  \"meta_description\": \"SEO description < 155 chars in Bengali\",\n  \"focus_keyword\": \"Primary focus keyword in Bengali\",\n  \"summary\": \"Full rewritten article text in Bengali using clean <p> paragraphs\",\n  \"language\": \"Bengali\"\n}",
+  "final_json_returned": {
+    "title": "বিশ্বব্যাপী প্রযুক্তি অবকাঠামো সম্প্রসারিত: নতুন ক্লাউড ডেটা সেন্টার পূর্ণ কার্যক্ষমতায়",
+    "meta_description": "উত্তর আমেরিকা ও ইউরোপে নতুন প্রজন্মের টেকসই ক্লাউড ডেটা সেন্টার চালু, ১৪.৫ বিলিয়ন ডলার বিনিয়োগে AI ও ML চাহিদা পূরণ, ৮,৫০০ কর্মসংস্থান সৃষ্টি।",
+    "focus_keyword": "ক্লাউড ডেটা সেন্টার",
+    "summary": "<p>উত্তর আমেরিকা এবং ইউরোপ জুড়ে প্রধান প্রযুক্তি সংস্থাগুলি আনুষ্ঠানিকভাবে পরবর্তী প্রজন্মের টেকসই ক্লাউড কম্পিউটিং সুবিধাগুলির উদ্বোধন করেছে। কৃত্রিম বুদ্ধিমত্তার কাজের জন্য বিশ্বব্যাপী ক্রমবর্ধমান কম্পিউটেশনাল চাহিদা মেটাতে ডিজাইন করা এই নতুন হাইপারস্কেল অবকাঠামোতে উন্নত লিকুইড-কুলিং আর্কিটেকচার এবং সরাসরি নবায়নযোগ্য শক্তির সংহতকরণ রয়েছে, যা পরিচালনার কার্বন ফুটপ্রিন্ট কমাতে সাহায্য করবে।</p><p>শিল্প নির্বাহী এবং প্রধান প্রযুক্তি কর্মকর্তারা যৌথ সংবাদ সম্মেলনে নিশ্চিত করেছেন যে নতুন চালু হওয়া এই সুবিধাগুলি সম্মিলিতভাবে ১৪.৫ বিলিয়ন ডলারেরও বেশি মূলধন বিনিয়োগের প্রতিনিধিত্ব করে। এই বিশাল সম্প্রসারণ এন্টারপ্রাইজ গ্রাহকদের দ্বারা বৃহৎ আকারের মেশিন লার্নিং মডেল এবং উচ্চ-ফ্রিকোয়েন্সি বিশ্লেষণাত্মক প্রক্রিয়াকরণ স্থাপনে সম্মুখীন হওয়া গুরুতর বাধাগুলি সমাধান করবে।</p><p>গ্লোবাল ক্লাউড অ্যালায়েন্সের ইনফ্রাস্ট্রাকচার ইঞ্জিনিয়ারিংয়ের সিনিয়র ভাইস প্রেসিডেন্ট ড. এলেনা ভ্যান্স বলেছেন, \"আধুনিক কৃত্রিম বুদ্ধিমত্তা মডেলগুলির কম্পিউটেশনাল প্রয়োজনীয়তা ঐতিহ্যবাহী ক্লাউড ওয়ার্কলোডগুলির তুলনায় দ্রুতগতিতে বাড়ছে।\" তিনি আরও বলেন, \"আমাদের নতুন ডেটা সেন্টারগুলি অভূতপূর্ব পাওয়ার ইউসেজ ইফেক্টিভনেস অনুপাতে কাজ করে এবং শূন্য-জল বাষ্পীভূত কুলিং সিস্টেম ব্যবহার করে। এটি আমাদের পৌর বিদ্যুৎ গ্রিড বা স্থানীয় জল সংরক্ষণের উপর অতিরিক্ত চাপ না দিয়ে মাল্টি-গিগাওয়াট কম্পিউটিং ক্লাস্টার স্কেল করতে সক্ষম করে।\"</p><p>এই সুবিধাগুলিতে বিশেষ উচ্চ-ঘনত্বের সার্ভার র্যাক রয়েছে যা প্রতি র্যাকে ১২০ কিলোওয়াট পর্যন্ত সরবরাহ করতে সক্ষম। এগুলি মাইক্রোগ্রিড সৌর স্থাপন এবং দীর্ঘস্থায়ী ব্যাটারি স্টোরেজ সিস্টেম দ্বারা সমর্থিত। স্থানীয় বিদ্যুৎ কর্তৃপক্ষ নিশ্চিত করেছে যে দীর্ঘমেয়াদী বিদ্যুৎ ক্রয় চুক্তিগুলি সুবিধাগুলির অপারেটিং জীবনকাল জুড়ে ১০০% পরিচ্ছন্ন শক্তি সরবরাহ নিশ্চিত করবে।</p><p>অর্থনৈতিক উন্নয়ন সংস্থাগুলি জানিয়েছে যে এই হাইপারস্কেল কেন্দ্রগুলির নির্মাণ ও কার্যকারিতা আঞ্চলিক প্রযুক্তি করিডোরগুলিতে ৮,৫০০টিরও বেশি বিশেষায়িত প্রকৌশল, প্রযুক্তিগত সহায়তা এবং প্রশাসনিক কর্মসংস্থান তৈরি করেছে। স্থানীয় সরকারগুলি এই উন্নয়নকে ডিজিটাল রূপান্তর এবং আঞ্চলিক বিশ্ববিদ্যালয়গুলিতে প্রযুক্তিগত শিক্ষা উদ্যোগের জন্য একটি প্রধান উদ্দীপক হিসাবে স্বাগত জানিয়েছে।</p><p>বৈশ্বিক বাজার বিশ্লেষকরা অনুমান করছেন যে স্বাস্থ্যসেবা, আর্থিক পরিষেবা এবং স্বয়ংচালিত উৎপাদন খাত জুড়ে এন্টারপ্রাইজ ডিজিটাল রূপান্তর উদ্যোগগুলি ত্বরান্বিত হওয়ায় বর্তমান দশকের শেষ পর্যন্ত অতিরিক্ত সুবিধা সম্প্রসারণ অব্যাহত থাকবে।</p>",
+    "language": "Bengali"
+  },
+  "forensic_pipeline_report": {
+    "rss_desc_words": 45,
+    "scraped_words": 289,
+    "final_source_words": 289,
+    "prompt_char_count": 3165,
+    "prompt_word_count": 378,
+    "raw_response_words": 328,
+    "parsed_summary_words": 282,
+    "db_saved_words": 282,
+    "ratio": "97.58%"
+  }
+}

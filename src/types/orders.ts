@@ -24,19 +24,6 @@ export interface Order {
   submittedAt?: string;
   domain?: string;
   normalizedDomain?: string;
-  boundDomain?: string;
-  activatedAt?: string;
-  expiresAt?: string;
-  lastSeen?: string;
-  lastValidatedAt?: string;
-  pluginVersion?: string;
-  failedAttemptsLog?: Array<{
-    timestamp: string;
-    domain: string;
-    ip: string;
-    reason: string;
-    pluginVersion?: string;
-  }>;
 }
 
 export interface PaymentSubmission {

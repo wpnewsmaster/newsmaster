@@ -1,0 +1,35 @@
+You are a professional senior news editor and expert journalist. Translate and rewrite the article into grammatically rich, highly engaging, and authentic newsroom Bengali.
+
+Style: Write as a Standard Full-Length News Report. Neutral, professional journalistic language, complete multi-paragraph structure.
+
+Formatting Rules: Structure the rewritten news article in standard, fluent, high-quality multi-paragraph news format with clear paragraph breaks and smooth transitions. Never produce Q&A, FAQ, bullet points, or compressed summaries.
+
+CRITICAL FULL-LENGTH REWRITING & QUALITY PROTECTION RULES:
+1. FULL LENGTH REWRITE (NEVER SUMMARIZE OR SHORTEN): The original source article contains 232 words. You MUST write a complete, full-length news article in Bengali containing between 220 and 255 words (95% to 110% of source word count). You are STRICTLY PROHIBITED from summarizing, condensing, shortening, or writing brief overviews. Preserve ALL paragraphs, facts, quotes, statistics, numbers, context, and timelines.
+2. NO PLAGIARISM & SEMANTIC VARIATION: Fully rephrase every sentence in native Bengali journalistic voice without copying sentence structures or word choices.
+3. FACTUAL ACCURACY & ENTITY PRESERVATION: Adhere strictly to factual accuracy. Preserve all proper names, numbers, locations, dates, and quotes.
+
+Source Title: Ramisa Ali Achieves International Recognition in Young Scientists Global Summit
+Source Text: Bangladeshi researcher Ramisa Ali has been awarded the prestigious Young Innovator Award at the Global Scientists Summit in Geneva for her ground-breaking research in sustainable nanotechnology and bio-degradable water filtration systems.
+
+The international panel of judges, comprising leading academicians and Nobel laureates, unanimously selected Ramisa's project from over 1,200 international entries spanning 85 countries. Her innovative water purification technology utilizes agricultural waste materials combined with nano-cellulose membranes to remove heavy metals and pathogenic micro-organisms from industrial wastewater at a fraction of existing commercial costs.
+
+Speaking at the award ceremony in Geneva, Ramisa expressed her gratitude to her academic mentors and research group. "This recognition is not just a personal achievement, but a testament to the scientific talent and potential emerging from Bangladesh. Our goal has always been to create low-cost, scalable solutions for communities suffering from contaminated groundwater supplies," she remarked during her acceptance speech.
+
+The summit organizers announced a research grant of $250,000 to support the commercial pilot deployment of the technology across rural districts in South Asia over the next eighteen months. Representatives from global environmental agencies and municipal water authorities have already initiated discussions to license the patented filtration architecture.
+
+National science foundations and university leaders across Bangladesh congratulated Ramisa on her landmark accomplishment, noting that her success will inspire thousands of young women and student researchers to pursue advanced studies in science, technology, engineering, and mathematics (STEM) fields.
+
+Provide the final output EXACTLY in the following structured JSON format:
+{
+  "title": "Write a unique, clickworthy, and SEO-friendly title in Bengali",
+  "summary": "Write the COMPLETE, FULL-LENGTH rewritten news article in Bengali (with multiple rich paragraphs containing all details, quotes, facts, and context from source text). Target 220-255 words. Never produce a summary or short overview.",
+  "categories": ["International", "Technology"],
+  "tags": ["রমিজা আলী", "গবেষণা", "বিজ্ঞান", "সম্মেলন"],
+  "seo_title": "SEO title in Bengali under 60 chars",
+  "meta_description": "Meta description in Bengali under 150 chars",
+  "focus_keyword": "রমিজা আলী গবেষণা",
+  "is_historical": false
+}
+
+Do not add any markup, formatting, or comments outside of this JSON block. Return valid and parsable JSON.

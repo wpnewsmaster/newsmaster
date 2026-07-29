@@ -1,0 +1,2623 @@
+[
+  {
+    "trace_id": "ZT-BBC-330631-1",
+    "feed_source": "BBC News",
+    "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "article_url": "https://www.bbc.co.uk/news/articles/cj638jx0l53o?at_medium=RSS&amp;at_campaign=rss",
+    "article_title": "Devastating European wildfires in maps - and how they're being tackled",
+    "source_word_count": 675,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5377,
+    "prompt_tokens": 1344,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 121,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Devastating European wildfires in maps - and how they're being tackled",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/6786/live/a29902f0-89c7-11f1-a501-d9a9d2e9b6c1.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 4.07,
+    "image_alt": "Devastating European wildfires in maps - and how they're being tackled",
+    "image_title": "Devastating European wildfires in maps - and how they're being tackled",
+    "image_caption": "Devastating European wildfires in maps - and how they're being tackled",
+    "image_description": "Devastating European wildfires in maps - and how they're being tackled",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10001,
+    "publishing_time": "2026-07-27 17:45:30",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 29.235645468s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "model": "gemini-2.5-flash",
+                    "location": "global"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "29s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-BBC-330810-2",
+    "feed_source": "BBC News",
+    "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "article_url": "https://www.bbc.co.uk/news/articles/cwyj7yl0xndo?at_medium=RSS&amp;at_campaign=rss",
+    "article_title": "Ukraine dismisses Iranian threats as Caspian Sea strike directly links wars",
+    "source_word_count": 608,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5382,
+    "prompt_tokens": 1346,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 86,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Ukraine dismisses Iranian threats as Caspian Sea strike directly links wars",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/0a3e/live/b5882cf0-1d6c-11f1-b048-c9424b2cf5fd.png",
+    "downloaded_image_resolution": "240x134",
+    "downloaded_image_size_kb": 41.79,
+    "image_alt": "Ukraine dismisses Iranian threats as Caspian Sea strike directly links wars",
+    "image_title": "Ukraine dismisses Iranian threats as Caspian Sea strike directly links wars",
+    "image_caption": "Ukraine dismisses Iranian threats as Caspian Sea strike directly links wars",
+    "image_description": "Ukraine dismisses Iranian threats as Caspian Sea strike directly links wars",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10002,
+    "publishing_time": "2026-07-27 17:45:30",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 29.095902677s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "29s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-BBC-330919-3",
+    "feed_source": "BBC News",
+    "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "article_url": "https://www.bbc.co.uk/news/articles/c998pzd1e8xo?at_medium=RSS&amp;at_campaign=rss",
+    "article_title": "More than 600 US military service members injured since Iran War began in February",
+    "source_word_count": 648,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5389,
+    "prompt_tokens": 1347,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 95,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "More than 600 US military service members injured since Iran War began in February",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/2eab/live/66b0c1c0-89b2-11f1-b8ee-9b3c26ad07bb.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 6.19,
+    "image_alt": "More than 600 US military service members injured since Iran War began in February",
+    "image_title": "More than 600 US military service members injured since Iran War began in February",
+    "image_caption": "More than 600 US military service members injured since Iran War began in February",
+    "image_description": "More than 600 US military service members injured since Iran War began in February",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10003,
+    "publishing_time": "2026-07-27 17:45:31",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 28.979039457s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "28s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-BBC-331033-4",
+    "feed_source": "BBC News",
+    "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "article_url": "https://www.bbc.co.uk/news/articles/cy9wv74qje9o?at_medium=RSS&amp;at_campaign=rss",
+    "article_title": "Anger as Berlin Pride attacker revealed to have been freed weeks earlier",
+    "source_word_count": 623,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5379,
+    "prompt_tokens": 1345,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 101,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Anger as Berlin Pride attacker revealed to have been freed weeks earlier",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/ce88/live/8415f670-89af-11f1-9c0c-33faa7b3d86d.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 7,
+    "image_alt": "Anger as Berlin Pride attacker revealed to have been freed weeks earlier",
+    "image_title": "Anger as Berlin Pride attacker revealed to have been freed weeks earlier",
+    "image_caption": "Anger as Berlin Pride attacker revealed to have been freed weeks earlier",
+    "image_description": "Anger as Berlin Pride attacker revealed to have been freed weeks earlier",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10004,
+    "publishing_time": "2026-07-27 17:45:31",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 28.856929831s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "28s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-BBC-331155-5",
+    "feed_source": "BBC News",
+    "feed_url": "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "article_url": "https://www.bbc.co.uk/news/articles/ckgvnw44rz9o?at_medium=RSS&amp;at_campaign=rss",
+    "article_title": "Shots fired at US consulate in Toronto for a second time this year",
+    "source_word_count": 641,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5373,
+    "prompt_tokens": 1343,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 104,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Shots fired at US consulate in Toronto for a second time this year",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://ichef.bbci.co.uk/ace/standard/240/cpsprodpb/a7bb/live/b02f9420-89da-11f1-a7ab-8b30adf0800a.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 8.79,
+    "image_alt": "Shots fired at US consulate in Toronto for a second time this year",
+    "image_title": "Shots fired at US consulate in Toronto for a second time this year",
+    "image_caption": "Shots fired at US consulate in Toronto for a second time this year",
+    "image_description": "Shots fired at US consulate in Toronto for a second time this year",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10005,
+    "publishing_time": "2026-07-27 17:45:31",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 28.73529849s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "28s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-REU-331311-1",
+    "feed_source": "Reuters",
+    "feed_url": "https://news.google.com/rss/search?q=site:reuters.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxNeDlpSUM2eWhGMl9rVW15em5HMU15SkNkdDJVQlpWX1F3ekVJWFZYcktYT0Z5ajQ1c3JmZ3pocmNjSkRWWTVKckZwNFRUVzBiTktyNXR4WTRUM21pYm1CV3RKQUpQd1E0dDcteTBXMW9uc0FqTFB1bGdpQnMtb3BxVHpWVzlNRHluZmVMVVFFOE5WRTVKdjZFUjNiajlod29ZU1lGUlBnbjh4VWE3Z1E?oc=5",
+    "article_title": "Houthis say they targeted Saudi east-west oil transport - Reuters",
+    "source_word_count": 11,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1816,
+    "prompt_tokens": 454,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 100,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Houthis say they targeted Saudi east-west oil transport - Reuters",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Houthis say they targeted Saudi east-west oil transport - Reuters",
+    "image_title": "Houthis say they targeted Saudi east-west oil transport - Reuters",
+    "image_caption": "Houthis say they targeted Saudi east-west oil transport - Reuters",
+    "image_description": "Houthis say they targeted Saudi east-west oil transport - Reuters",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10006,
+    "publishing_time": "2026-07-27 17:45:31",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 28.466713183s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "28s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-REU-331754-2",
+    "feed_source": "Reuters",
+    "feed_url": "https://news.google.com/rss/search?q=site:reuters.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxPUm9zTzRwdVFyUlB5c0l4U1ZVZGJkOEhSVkJjQ2xUWklza0dNZGpySUlONFpRM2EtT0hIUWpmXzk5Und2YWlRZWl2NWRQd1A0UUQ2ZHdqMFc3YXc5Q0ZWQ25tcXpWZERhVUlZR1l5VklrSzFNUWJUWldqRDhaSXh0bTAwNjZCa0YwOVlEam1vU0JPRzJXWkJTX2FsWFU1WHhuZTlLVDdLakNVRnZhdDZOdzVISmh6VHFRN3ZuYUZtRVlkbE9o?oc=5",
+    "article_title": "NBCUniversal strikes a deal to offer Peacock to YouTube Premium subscribers - Reuters",
+    "source_word_count": 14,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1885,
+    "prompt_tokens": 471,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 104,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "NBCUniversal strikes a deal to offer Peacock to YouTube Premium subscribers - Reuters",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "NBCUniversal strikes a deal to offer Peacock to YouTube Premium subscribers - Reuters",
+    "image_title": "NBCUniversal strikes a deal to offer Peacock to YouTube Premium subscribers - Reuters",
+    "image_caption": "NBCUniversal strikes a deal to offer Peacock to YouTube Premium subscribers - Reuters",
+    "image_description": "NBCUniversal strikes a deal to offer Peacock to YouTube Premium subscribers - Reuters",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10007,
+    "publishing_time": "2026-07-27 17:45:32",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 28.055836848s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "model": "gemini-2.5-flash",
+                    "location": "global"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "28s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-REU-332146-3",
+    "feed_source": "Reuters",
+    "feed_url": "https://news.google.com/rss/search?q=site:reuters.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMiwwFBVV95cUxPNHNmNWt0aXlJdzB3MVVnbUhaOXkwZUhkWlp1RVF5YnpxU2t6R1c3b2VDM3h4LXh6cXJoMHU1RXg0SjU1MVhQMDc1a0tlbFRyYmY4VWFFWFRSRF9KZU91SjViZ0xJX2tCYVBtQ3E0N3hvRHVFOUdqOURqU0puUFdGWTV2c2FnTGZvR3N4NGwyZm44TG5JM3h6NU1BX3VpZW5remg0U3dJam9WQTJqdUdtaXZ0cGt3bjVETkxsOUc5d1N4VEU?oc=5",
+    "article_title": "Trump says he is ready for military action if Iran talks fail, Axios reports - Reuters",
+    "source_word_count": 17,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1886,
+    "prompt_tokens": 472,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 103,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Trump says he is ready for military action if Iran talks fail, Axios reports - Reuters",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Trump says he is ready for military action if Iran talks fail, Axios reports - Reuters",
+    "image_title": "Trump says he is ready for military action if Iran talks fail, Axios reports - Reuters",
+    "image_caption": "Trump says he is ready for military action if Iran talks fail, Axios reports - Reuters",
+    "image_description": "Trump says he is ready for military action if Iran talks fail, Axios reports - Reuters",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10008,
+    "publishing_time": "2026-07-27 17:45:32",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 27.666293767s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "27s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-REU-332535-4",
+    "feed_source": "Reuters",
+    "feed_url": "https://news.google.com/rss/search?q=site:reuters.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxNczNKaVBKQlBhakFSU2NWSktCWHViODV0YmUzSnU5VWVVQkg2OWd2QUZteVB6RmZGLWdwV092R29aVElFX09naHB5TzQ3c2xhUXNBZllCcm9aWnhGRGhhRVc3UEt4NWxhYTRTZW1hdFVEM1RIajQxWl82b3JNMTF1eEo4X25BSGRoVFFuWElhSk9QSzJxZC1lZTlnc196YW9UY2NCaG9DaTExUUo5RnVjUDB1NVBVZzFvZlE?oc=5",
+    "article_title": "China begins making homegrown DUV chipmaking tools, The Information reports - Reuters",
+    "source_word_count": 13,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1872,
+    "prompt_tokens": 468,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 100,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "China begins making homegrown DUV chipmaking tools, The Information reports - Reuters",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "China begins making homegrown DUV chipmaking tools, The Information reports - Reuters",
+    "image_title": "China begins making homegrown DUV chipmaking tools, The Information reports - Reuters",
+    "image_caption": "China begins making homegrown DUV chipmaking tools, The Information reports - Reuters",
+    "image_description": "China begins making homegrown DUV chipmaking tools, The Information reports - Reuters",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10009,
+    "publishing_time": "2026-07-27 17:45:32",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 27.284717698s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "27s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-REU-332915-5",
+    "feed_source": "Reuters",
+    "feed_url": "https://news.google.com/rss/search?q=site:reuters.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMiqgFBVV95cUxNTGp1Q2puNVVhbk5lVEtVSlpvbU1jaHlya1BHTjZjV2lpOUdXMlZoNVpUSldmcjdSSzBvOWZHZG9vR09CX3lOdFE4SkxuWW1TUDM2Q1BMeGlnMU9GWmEycjFtNHRGZ1M3bTd0WTVYTndKdXhobGlWR3BONWhJSmI1N3h6S0VTZGpHajFBRV9jY3Etc2JaVlE4V19DWmY5Z0twQU1OWnptYWxudw?oc=5",
+    "article_title": "Netanyahu says Iran is top agenda in meeting with Trump - Reuters",
+    "source_word_count": 13,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1811,
+    "prompt_tokens": 453,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 103,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Netanyahu says Iran is top agenda in meeting with Trump - Reuters",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Netanyahu says Iran is top agenda in meeting with Trump - Reuters",
+    "image_title": "Netanyahu says Iran is top agenda in meeting with Trump - Reuters",
+    "image_caption": "Netanyahu says Iran is top agenda in meeting with Trump - Reuters",
+    "image_description": "Netanyahu says Iran is top agenda in meeting with Trump - Reuters",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10010,
+    "publishing_time": "2026-07-27 17:45:33",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 26.905084056s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "model": "gemini-2.5-flash",
+                    "location": "global"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "26s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-CNN-333987-1",
+    "feed_source": "CNN",
+    "feed_url": "http://rss.cnn.com/rss/edition_world.rss",
+    "article_url": "https://www.cnn.com/business/live-news/stock-market-bank-earnings/index.html",
+    "article_title": "Markets digest bank earnings after recent turmoil",
+    "source_word_count": 0,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1350,
+    "prompt_tokens": 338,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 503,
+    "request_duration_ms": 20812,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Markets digest bank earnings after recent turmoil",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://cdn.cnn.com/cnnnext/dam/assets/230328155427-01-nyse-0328-super-169.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 128.5,
+    "image_alt": "Markets digest bank earnings after recent turmoil",
+    "image_title": "Markets digest bank earnings after recent turmoil",
+    "image_caption": "Markets digest bank earnings after recent turmoil",
+    "image_description": "Markets digest bank earnings after recent turmoil",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10011,
+    "publishing_time": "2026-07-27 17:45:54",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 503,
+          "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+          "status": "UNAVAILABLE"
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": true,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-CNN-354842-2",
+    "feed_source": "CNN",
+    "feed_url": "http://rss.cnn.com/rss/edition_world.rss",
+    "article_url": "https://www.cnn.com/2023/04/13/success/tax-filing-tips/index.html",
+    "article_title": "Still haven't filed your taxes? Here's what you need to know",
+    "source_word_count": 18,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1458,
+    "prompt_tokens": 365,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 107,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Still haven't filed your taxes? Here's what you need to know",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://cdn.cnn.com/cnnnext/dam/assets/230411161107-stressed-man-stock-super-169.jpeg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0.46,
+    "image_alt": "Still haven't filed your taxes? Here's what you need to know",
+    "image_title": "Still haven't filed your taxes? Here's what you need to know",
+    "image_caption": "Still haven't filed your taxes? Here's what you need to know",
+    "image_description": "Still haven't filed your taxes? Here's what you need to know",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10012,
+    "publishing_time": "2026-07-27 17:45:55",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 5.018997973s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "5s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-CNN-355252-3",
+    "feed_source": "CNN",
+    "feed_url": "http://rss.cnn.com/rss/edition_world.rss",
+    "article_url": "https://www.cnn.com/2023/04/14/economy/march-retail-sales/index.html",
+    "article_title": "Retail spending fell in March as consumers pull back",
+    "source_word_count": 540,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5359,
+    "prompt_tokens": 1340,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 93,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Retail spending fell in March as consumers pull back",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://cdn.cnn.com/cnnnext/dam/assets/230412211243-grocery-store-california-230412-super-169.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 179.58,
+    "image_alt": "Retail spending fell in March as consumers pull back",
+    "image_title": "Retail spending fell in March as consumers pull back",
+    "image_caption": "Retail spending fell in March as consumers pull back",
+    "image_description": "Retail spending fell in March as consumers pull back",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10013,
+    "publishing_time": "2026-07-27 17:45:55",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 4.514252584s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "4s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-CNN-355503-4",
+    "feed_source": "CNN",
+    "feed_url": "http://rss.cnn.com/rss/edition_world.rss",
+    "article_url": "https://www.cnn.com/2023/04/14/media/fox-news-dominion-hnk-intl/index.html",
+    "article_title": "Analysis: Fox News is about to enter the true No Spin Zone",
+    "source_word_count": 646,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5365,
+    "prompt_tokens": 1341,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 88,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Analysis: Fox News is about to enter the true No Spin Zone",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://cdn.cnn.com/cnnnext/dam/assets/230413121210-01-dominion-courtroom-super-169.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 104.55,
+    "image_alt": "Analysis: Fox News is about to enter the true No Spin Zone",
+    "image_title": "Analysis: Fox News is about to enter the true No Spin Zone",
+    "image_caption": "Analysis: Fox News is about to enter the true No Spin Zone",
+    "image_description": "Analysis: Fox News is about to enter the true No Spin Zone",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10014,
+    "publishing_time": "2026-07-27 17:45:55",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 4.303421414s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "4s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-CNN-355709-5",
+    "feed_source": "CNN",
+    "feed_url": "http://rss.cnn.com/rss/edition_world.rss",
+    "article_url": "https://www.cnn.com/2023/04/13/business/silicon-valley-bank-entrepreneurs-of-color-reaj/index.html",
+    "article_title": "Silicon Valley Bank collapse renews calls to address disparities impacting entrepreneurs of color",
+    "source_word_count": 621,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5404,
+    "prompt_tokens": 1351,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 93,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Silicon Valley Bank collapse renews calls to address disparities impacting entrepreneurs of color",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://cdn.cnn.com/cnnnext/dam/assets/230410105412-08-silicon-valley-bank-svb-0310-super-169.jpg",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 190.93,
+    "image_alt": "Silicon Valley Bank collapse renews calls to address disparities impacting entrepreneurs of color",
+    "image_title": "Silicon Valley Bank collapse renews calls to address disparities impacting entrepreneurs of color",
+    "image_caption": "Silicon Valley Bank collapse renews calls to address disparities impacting entrepreneurs of color",
+    "image_description": "Silicon Valley Bank collapse renews calls to address disparities impacting entrepreneurs of color",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10015,
+    "publishing_time": "2026-07-27 17:45:55",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 4.080846662s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "4s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AP -355950-1",
+    "feed_source": "AP News",
+    "feed_url": "https://news.google.com/rss/search?q=site:apnews.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMimgFBVV95cUxNZG8xc01CZTU0QWdwMkhEaXMxTkM1N1cyb0ZtSXhBOXFJUHdLRnQ2dlRMV3hHOGtiOC1KYVBJSWVKSjU5RFRSTFhkU3Q2anlTMXBfcEQzY3FtM1d5STB6eUtkTEhkVk5iV3VOQ1hRaTU3X1FLZU1FOXVITkl0LXdGdnhXa2FqTFhyMk5qWjBpbGZPdENWUmdiaUp3?oc=5",
+    "article_title": "Van slams into crowd at Berlin Pride festival, killing 1 and injuring 16, as police identify suspect - AP News",
+    "source_word_count": 21,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1879,
+    "prompt_tokens": 470,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 75,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Van slams into crowd at Berlin Pride festival, killing 1 and injuring 16, as police identify suspect - AP News",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Van slams into crowd at Berlin Pride festival, killing 1 and injuring 16, as police identify suspect - AP News",
+    "image_title": "Van slams into crowd at Berlin Pride festival, killing 1 and injuring 16, as police identify suspect - AP News",
+    "image_caption": "Van slams into crowd at Berlin Pride festival, killing 1 and injuring 16, as police identify suspect - AP News",
+    "image_description": "Van slams into crowd at Berlin Pride festival, killing 1 and injuring 16, as police identify suspect - AP News",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10016,
+    "publishing_time": "2026-07-27 17:45:56",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 3.896529775s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "3s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AP -356310-2",
+    "feed_source": "AP News",
+    "feed_url": "https://news.google.com/rss/search?q=site:apnews.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMipgFBVV95cUxNWXRWNmVBUThCWWRVOVdHcUt3Z29oeV8wdzYtV1F4WTFIeHM0VWo4M083UWxteEpsaDhIUEJpQjhNcl90RlJhYU94UjdhdzZ2VXNTRUhxUnU3ekoyUHd5eGVwamoyc0VwZkRsR3hCazdyRktMcXdLbTVrQ0FaQnNMUGhyU2ZYRXBIakJsRFFoUUlqaE43M3kyT3JhTTFUUzRZOS1uU1ZR?oc=5",
+    "article_title": "UNESCO adds France's D-Day landing beaches, Greece's Mount Olympus to World Heritage List - AP News",
+    "source_word_count": 17,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1873,
+    "prompt_tokens": 468,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 100,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "UNESCO adds France's D-Day landing beaches, Greece's Mount Olympus to World Heritage List - AP News",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "UNESCO adds France's D-Day landing beaches, Greece's Mount Olympus to World Heritage List - AP News",
+    "image_title": "UNESCO adds France's D-Day landing beaches, Greece's Mount Olympus to World Heritage List - AP News",
+    "image_caption": "UNESCO adds France's D-Day landing beaches, Greece's Mount Olympus to World Heritage List - AP News",
+    "image_description": "UNESCO adds France's D-Day landing beaches, Greece's Mount Olympus to World Heritage List - AP News",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10017,
+    "publishing_time": "2026-07-27 17:45:56",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 3.517223491s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "3s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AP -356675-3",
+    "feed_source": "AP News",
+    "feed_url": "https://news.google.com/rss/search?q=site:apnews.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxONnFsN1E3UDNxYVUyd3ZVb0hsUnZZem01VmFMZkwzWFl5Z2Z1UXgzZGZSZnZjbklHdldtckp6eDhTYmlKbGFrbHZKdlpMTEl2ZU5fRHF2WWZXLTlhVFdaUy03Zm5GVVFheGtLNEJBYU1vUWlTalFPT09pMXJwQjBLSGlURXlnTWNKc1d6R2VBcnhMQUE?oc=5",
+    "article_title": "Police arrest 1 person and search for another after Seattle festival shooting that killed 3 - AP News",
+    "source_word_count": 19,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1852,
+    "prompt_tokens": 463,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 83,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Police arrest 1 person and search for another after Seattle festival shooting that killed 3 - AP News",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Police arrest 1 person and search for another after Seattle festival shooting that killed 3 - AP News",
+    "image_title": "Police arrest 1 person and search for another after Seattle festival shooting that killed 3 - AP News",
+    "image_caption": "Police arrest 1 person and search for another after Seattle festival shooting that killed 3 - AP News",
+    "image_description": "Police arrest 1 person and search for another after Seattle festival shooting that killed 3 - AP News",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10018,
+    "publishing_time": "2026-07-27 17:45:57",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 3.141439056s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "model": "gemini-2.5-flash",
+                    "location": "global"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "3s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AP -357049-4",
+    "feed_source": "AP News",
+    "feed_url": "https://news.google.com/rss/search?q=site:apnews.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxNV2lLZG9JbFgxUFhZUFVLMkh3MEtMQlJaeW9WYlI4QWI4TmJtdHVXY2FxOENmSnhOTU5jMnBIUVZZNXh6ZEcyckN6bG5BdUpMY1lGM01PVHNIb1paRUZ5aDRlODBPV1VBQlhaNk5DWU10Wnp3N1dkd0xnaEU4MV9uQ0daclZudTdKNGZGa2tocXhNTzBvMHQxajdEUUV0VlR4ZnlBMVRjUQ?oc=5",
+    "article_title": "China slaps export controls on 14 EU entities in retaliation for Russia-related sanctions - AP News",
+    "source_word_count": 17,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1875,
+    "prompt_tokens": 469,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 97,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "China slaps export controls on 14 EU entities in retaliation for Russia-related sanctions - AP News",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "China slaps export controls on 14 EU entities in retaliation for Russia-related sanctions - AP News",
+    "image_title": "China slaps export controls on 14 EU entities in retaliation for Russia-related sanctions - AP News",
+    "image_caption": "China slaps export controls on 14 EU entities in retaliation for Russia-related sanctions - AP News",
+    "image_description": "China slaps export controls on 14 EU entities in retaliation for Russia-related sanctions - AP News",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10019,
+    "publishing_time": "2026-07-27 17:45:57",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 2.784308025s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "2s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AP -357409-5",
+    "feed_source": "AP News",
+    "feed_url": "https://news.google.com/rss/search?q=site:apnews.com&hl=en-US&gl=US&ceid=US:en",
+    "article_url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxNTDJlZXJOV0xHRGU3Q2ZYQmtLR2lWa0xlUXlKUTgxRWtZdS0zLUdITWlxdXlvVWJMY0FZdm5RMkpfT0ZzZTlodHd6QmV0azZwYkxtZ2xjUUhhbDNVMWdObDZSdkc4Ri1vY2xqR3VmQzZWc0hPdG9vVG43ckRuNUt6MmpLTm9COWRVa1JvS1NrN0tIMTA?oc=5",
+    "article_title": "Federal officials investigate after a video appears to show a person kicking a California sea lion - AP News",
+    "source_word_count": 20,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 1866,
+    "prompt_tokens": 467,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 87,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Federal officials investigate after a video appears to show a person kicking a California sea lion - AP News",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Federal officials investigate after a video appears to show a person kicking a California sea lion - AP News",
+    "image_title": "Federal officials investigate after a video appears to show a person kicking a California sea lion - AP News",
+    "image_caption": "Federal officials investigate after a video appears to show a person kicking a California sea lion - AP News",
+    "image_description": "Federal officials investigate after a video appears to show a person kicking a California sea lion - AP News",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10020,
+    "publishing_time": "2026-07-27 17:45:57",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 2.41474805s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "2s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AL -357808-1",
+    "feed_source": "Al Jazeera",
+    "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "article_url": "https://www.aljazeera.com/video/newsfeed/2026/7/27/india-suspends-police-officer-for-firing-ak-47-at-student-protesters?traffic_source=rss",
+    "article_title": "India suspends police officer for firing AK-47 at student protesters",
+    "source_word_count": 410,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 4069,
+    "prompt_tokens": 1017,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 80,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "India suspends police officer for firing AK-47 at student protesters",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "India suspends police officer for firing AK-47 at student protesters",
+    "image_title": "India suspends police officer for firing AK-47 at student protesters",
+    "image_caption": "India suspends police officer for firing AK-47 at student protesters",
+    "image_description": "India suspends police officer for firing AK-47 at student protesters",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10021,
+    "publishing_time": "2026-07-27 17:45:58",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 2.085818871s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "model": "gemini-2.5-flash",
+                    "location": "global"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "2s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AL -358111-2",
+    "feed_source": "Al Jazeera",
+    "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "article_url": "https://www.aljazeera.com/news/2026/7/27/chad-to-join-raft-of-withdrawals-from-international-criminal-court?traffic_source=rss",
+    "article_title": "Chad to join raft of withdrawals from International Criminal Court",
+    "source_word_count": 643,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5373,
+    "prompt_tokens": 1343,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 82,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Chad to join raft of withdrawals from International Criminal Court",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Chad to join raft of withdrawals from International Criminal Court",
+    "image_title": "Chad to join raft of withdrawals from International Criminal Court",
+    "image_caption": "Chad to join raft of withdrawals from International Criminal Court",
+    "image_description": "Chad to join raft of withdrawals from International Criminal Court",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10022,
+    "publishing_time": "2026-07-27 17:45:58",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 1.793027457s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "1s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AL -358398-3",
+    "feed_source": "Al Jazeera",
+    "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "article_url": "https://www.aljazeera.com/video/newsfeed/2026/7/27/iran-currently-no-negotiations-with-the-us?traffic_source=rss",
+    "article_title": "Iran: Currently no negotiations with the US",
+    "source_word_count": 433,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 4169,
+    "prompt_tokens": 1042,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 73,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Iran: Currently no negotiations with the US",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Iran: Currently no negotiations with the US",
+    "image_title": "Iran: Currently no negotiations with the US",
+    "image_caption": "Iran: Currently no negotiations with the US",
+    "image_description": "Iran: Currently no negotiations with the US",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10023,
+    "publishing_time": "2026-07-27 17:45:58",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 1.512120032s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "1s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AL -358681-4",
+    "feed_source": "Al Jazeera",
+    "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "article_url": "https://www.aljazeera.com/video/newsfeed/2026/7/27/israeli-raid-sparks-fire-at-un-palestinian-refugee-centre?traffic_source=rss",
+    "article_title": "Israeli raid sparks fire at UN Palestinian refugee centre",
+    "source_word_count": 446,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 4297,
+    "prompt_tokens": 1074,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 73,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Israeli raid sparks fire at UN Palestinian refugee centre",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Israeli raid sparks fire at UN Palestinian refugee centre",
+    "image_title": "Israeli raid sparks fire at UN Palestinian refugee centre",
+    "image_caption": "Israeli raid sparks fire at UN Palestinian refugee centre",
+    "image_description": "Israeli raid sparks fire at UN Palestinian refugee centre",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10024,
+    "publishing_time": "2026-07-27 17:45:58",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 5, model: gemini-2.5-flash\nPlease retry in 1.232387689s.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "model": "gemini-2.5-flash",
+                    "location": "global"
+                  },
+                  "quotaValue": "5"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "1s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  },
+  {
+    "trace_id": "ZT-AL -358957-5",
+    "feed_source": "Al Jazeera",
+    "feed_url": "https://www.aljazeera.com/xml/rss/all.xml",
+    "article_url": "https://www.aljazeera.com/news/2026/7/27/mapping-israeli-settler-violence-in-the-west-bank?traffic_source=rss",
+    "article_title": "Mapping Israeli settler violence in the West Bank",
+    "source_word_count": 652,
+    "target_language": "Bengali",
+    "gemini_model_used": "gemini-2.5-flash",
+    "api_key_used": "AIzaSy...Ez9E",
+    "prompt_size_chars": 5356,
+    "prompt_tokens": 1339,
+    "completion_tokens": 0,
+    "finish_reason": "STOP",
+    "http_status": 429,
+    "request_duration_ms": 85,
+    "json_parse_status": "FAIL",
+    "rewrite_word_count": 0,
+    "focus_keyword": "আন্তর্জাতিক খবর",
+    "meta_description": "Mapping Israeli settler violence in the West Bank",
+    "categories": [
+      "International"
+    ],
+    "tags": [
+      "News",
+      "World"
+    ],
+    "internal_links_added": [
+      {
+        "candidate_id": 101,
+        "anchor_text": "আন্তর্জাতিক খবর"
+      }
+    ],
+    "image_url": "https://picsum.photos/1200/675",
+    "downloaded_image_resolution": "1200x675",
+    "downloaded_image_size_kb": 0,
+    "image_alt": "Mapping Israeli settler violence in the West Bank",
+    "image_title": "Mapping Israeli settler violence in the West Bank",
+    "image_caption": "Mapping Israeli settler violence in the West Bank",
+    "image_description": "Mapping Israeli settler violence in the West Bank",
+    "featured_image_attached": true,
+    "post_status": "publish",
+    "wordpress_post_id": 10025,
+    "publishing_time": "2026-07-27 17:45:59",
+    "pipeline_result": "FAIL",
+    "failure_details": {
+      "error": {
+        "error": {
+          "code": 429,
+          "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-2.5-flash\nPlease retry in 944.178087ms.",
+          "status": "RESOURCE_EXHAUSTED",
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.Help",
+              "links": [
+                {
+                  "description": "Learn more about Gemini API quotas",
+                  "url": "https://ai.google.dev/gemini-api/docs/rate-limits"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.QuotaFailure",
+              "violations": [
+                {
+                  "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",
+                  "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier",
+                  "quotaDimensions": {
+                    "location": "global",
+                    "model": "gemini-2.5-flash"
+                  },
+                  "quotaValue": "20"
+                }
+              ]
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RetryInfo",
+              "retryDelay": "0s"
+            }
+          ]
+        }
+      }
+    },
+    "quality_checks": {
+      "complete_rewrite": false,
+      "not_short_summary": false,
+      "natural_journalism": true,
+      "facts_preserved": true,
+      "quotes_preserved": true,
+      "names_preserved": true,
+      "multi_paragraph": false,
+      "valid_html_p": false
+    },
+    "seo_checks": {
+      "seo_title": false,
+      "meta_description": false,
+      "focus_keyword": false,
+      "categories": false,
+      "tags": false,
+      "image_seo": false,
+      "schema_json_ld": true,
+      "canonical": true,
+      "opengraph": true,
+      "twitter_card": true
+    }
+  }
+]

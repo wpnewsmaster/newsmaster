@@ -21,7 +21,6 @@ import { AdminOrderManager } from "./AdminOrderManager";
 import { AdminPaymentSettings } from "./AdminPaymentSettings";
 import { AdminCustomerRegistry } from "./AdminCustomerRegistry";
 import { AdminSeoSettings } from "./AdminSeoSettings";
-import { AdminPluginSettings } from "./AdminPluginSettings";
 import { UserOrderHistory } from "./UserOrderHistory";
 import { CustomerDashboardPortal } from "./CustomerDashboardPortal";
 import { CustomerUser } from "../lib/auth-service";
@@ -332,8 +331,6 @@ export function DashboardConsole({
   const [isAuditLogsLoading, setIsAuditLogsLoading] = useState<boolean>(false);
   const [auditLogsFilter, setAuditLogsFilter] = useState<string>("all");
 
-  const [pluginSettings, setPluginSettings] = useState<any>(null);
-
   useEffect(() => {
     const adminOnlyTabs = [
       "health",
@@ -428,8 +425,6 @@ export function DashboardConsole({
       loadCronSites();
     } else if (activeTab === "audit-logs" && role === "admin") {
       loadAuditLogs();
-    } else if (activeTab === "control" && role === "admin") {
-      SimulatorService.getPluginVersionSettings().then(setPluginSettings);
     }
   }, [role, activeTab]);
 
@@ -957,32 +952,6 @@ export function DashboardConsole({
     }
   };
 
-  const handleUnbindSite = async (domain: string) => {
-    if (!window.confirm(`Are you sure you want to FORCE UNBIND ${domain}? This will deactivate the plugin on that site and allow the license to be reused.`)) return;
-    
-    try {
-      const { query, collection, where, getDocs } = await import("firebase/firestore");
-      const { db } = await import("../lib/firebase");
-      const ordersQ = query(collection(db, "orders"), where("boundDomain", "==", domain), where("status", "==", "approved"));
-      const snap = await getDocs(ordersQ);
-      
-      if (!snap.empty) {
-        await SimulatorService.resetLicenseBinding(snap.docs[0].id);
-        setSiteSuccessMsg(`Domain ${domain} unbound successfully. License is now floating.`);
-        // Refresh site registry
-        const updatedSites = await SimulatorService.getLicenseSites();
-        setSites(updatedSites);
-      } else {
-        setSiteSuccessMsg(`Site record ${domain} detached.`);
-        // Just delete from simulated list if no order found
-        const updatedSites = sites.filter(s => s.domain !== domain);
-        setSites(updatedSites);
-      }
-    } catch (e: any) {
-      setSiteErrorMsg(e.message);
-    }
-  };
-
   const handleTestSiteUpload = async (id: string, targetStatus: "success" | "error", customError?: string) => {
     setTestingSiteId(id);
     setSiteSuccessMsg("");
@@ -1385,18 +1354,6 @@ export function DashboardConsole({
                 SEO Settings
               </button>
               <button
-                onClick={() => setActiveTab("plugin-versions-admin")}
-                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
-                  activeTab === "plugin-versions-admin"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                }`}
-                id="tab-btn-plugin-versions-admin"
-              >
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
-                Plugin Versions
-              </button>
-              <button
                 onClick={() => setActiveTab("cron-manager")}
                 className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "cron-manager"
@@ -1458,60 +1415,6 @@ export function DashboardConsole({
         {role === "admin" && activeTab === "control" && (
           /* Controls view */
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-6" id="simulator-settings-panel">
-            {/* NEW: Plugin Version & Licensing Control Section */}
-            <div className="p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl space-y-4">
-               <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
-                 <h4 className="text-xs font-black text-indigo-950 flex items-center gap-2 uppercase tracking-wider">
-                   <ShieldCheck className="w-4 h-4 text-indigo-600" />
-                   Plugin Version & Grace Period
-                 </h4>
-                 <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold text-slate-500">v{pluginSettings?.latestVersion || '2.0.7'}</span>
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                 </div>
-               </div>
-
-               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-bold text-slate-500 uppercase">Min Supported Version</label>
-                    <input 
-                      type="text"
-                      className="w-full text-xs font-bold px-2 py-1.5 bg-white border border-indigo-100 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-                      value={pluginSettings?.minSupportedVersion || ''}
-                      onChange={(e) => setPluginSettings({...pluginSettings, minSupportedVersion: e.target.value})}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[9px] font-bold text-slate-500 uppercase">Grace Period Days</label>
-                    <select 
-                      className="w-full text-xs font-bold px-2 py-1.5 bg-white border border-indigo-100 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
-                      value={pluginSettings?.gracePeriodDays || 30}
-                      onChange={(e) => setPluginSettings({...pluginSettings, gracePeriodDays: parseInt(e.target.value)})}
-                    >
-                      <option value={15}>15 Days</option>
-                      <option value={30}>30 Days</option>
-                      <option value={60}>60 Days</option>
-                      <option value={90}>90 Days</option>
-                    </select>
-                  </div>
-                  <div className="flex items-end">
-                    <button 
-                      onClick={async () => {
-                        try {
-                          await SimulatorService.updatePluginVersionSettings(pluginSettings);
-                          alert("Version settings updated!");
-                        } catch (e: any) {
-                          alert(e.message);
-                        }
-                      }}
-                      className="w-full py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-all"
-                    >
-                      Apply Enforcement
-                    </button>
-                  </div>
-               </div>
-            </div>
-
             <div className="flex justify-between items-center border-b border-slate-100 pb-3">
               <div className="space-y-0.5">
                 <h4 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
@@ -1522,7 +1425,7 @@ export function DashboardConsole({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono font-black bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md border border-slate-200 shadow-2xs">
-                  VERSION: v{settings.plugin_version || "2.0.7"}
+                  VERSION: v{settings.plugin_version || "1.0.1"}
                 </span>
                 {onUpdatePlugin && (
                   <button
@@ -1531,7 +1434,7 @@ export function DashboardConsole({
                     className={`px-3 py-1.5 rounded-md text-[11px] font-bold text-white shadow-xs flex items-center gap-1.5 transition-all cursor-pointer ${
                       isUpdatingPlugin 
                         ? "bg-slate-400 cursor-not-allowed" 
-                        : settings.plugin_version === "2.0.7"
+                        : settings.plugin_version === "1.0.2"
                         ? "bg-emerald-600 hover:bg-emerald-700"
                         : "bg-blue-600 hover:bg-blue-700"
                     }`}
@@ -1544,7 +1447,7 @@ export function DashboardConsole({
                         </svg>
                         Updating...
                       </>
-                    ) : settings.plugin_version === "2.0.7" ? (
+                    ) : settings.plugin_version === "1.0.2" ? (
                       "Re-install Plugin"
                     ) : (
                       "Update Plugin"
@@ -3164,14 +3067,6 @@ Instructions:
                                     Suspended
                                   </span>
                                 )}
-                                <button 
-                                  onClick={() => handleUnbindSite(site.domain)}
-                                  className="ml-auto text-[9px] font-black text-rose-600 hover:text-rose-700 uppercase flex items-center gap-1"
-                                  title="Unbind Domain / Transfer License"
-                                >
-                                  <Lock className="w-2.5 h-2.5" />
-                                  Unbind & Transfer
-                                </button>
                               </div>
                               
                               <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-500">
@@ -4049,12 +3944,6 @@ Instructions:
         {role === "admin" && activeTab === "seo-admin" && (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
             <AdminSeoSettings />
-          </div>
-        )}
-
-        {role === "admin" && activeTab === "plugin-versions-admin" && (
-          <div className="mb-6">
-            <AdminPluginSettings />
           </div>
         )}
 

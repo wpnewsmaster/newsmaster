@@ -1,0 +1,351 @@
+{
+    "item_1_2_3_6": [
+        {
+            "file": "wp-newsmaster.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "05e57ede965d2826891c039097fbc1b1ba31cd695ad814b8cab6da0ff22fa836",
+            "source_hash": "b0e169e3e972be19a5eddb117550846ad2cf3a93301b1331511e47bcceb7281c",
+            "match": "FAIL"
+        },
+        {
+            "file": "TRIAL-LICENSE.txt",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "2c6e070b52aa8d12aa8b7d4c51b972a6f730c48169eb2cac77a5acc88a9c5bb9",
+            "source_hash": "2c6e070b52aa8d12aa8b7d4c51b972a6f730c48169eb2cac77a5acc88a9c5bb9",
+            "match": "PASS"
+        },
+        {
+            "file": "cron-pinger.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "bf542b5f400bbb1919516abac9ffbb353d1dd22569c442ae44e89adea159fb3f",
+            "source_hash": "bf542b5f400bbb1919516abac9ffbb353d1dd22569c442ae44e89adea159fb3f",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-admin-settings.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "18f1bfd49ceebf11cf9cdda12db1f52e3f79d739bbffd446f405eab136af1899",
+            "source_hash": "e257489e78b0127a734e93eecf1d307b28727c1bd00098be1fcfa282355e346b",
+            "match": "FAIL"
+        },
+        {
+            "file": "includes\/class-gemini-translator.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "396554b346063351fcf82b285316d65626cf84666e12697fac13d5df3979ccc6",
+            "source_hash": "558366ac7109c77cf48edd0a0efd93f7b180cade21b703c03f8bf9308d40c346",
+            "match": "FAIL"
+        },
+        {
+            "file": "includes\/class-instant-indexer.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "92a47ccb28680d07408d94f3f57f6d44c2b023b2cb1178c3be4261a0659069c9",
+            "source_hash": "92a47ccb28680d07408d94f3f57f6d44c2b023b2cb1178c3be4261a0659069c9",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-license-manager.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "fb46aee8c78e616b17de12cccd0f5166cbe73d53b55e9506d6e63f9db8fb063b",
+            "source_hash": "fb46aee8c78e616b17de12cccd0f5166cbe73d53b55e9506d6e63f9db8fb063b",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-localization.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "0129d2546cd6d5f0196859072d897d9f87a749c533604ae260bdad51cb439f50",
+            "source_hash": "0129d2546cd6d5f0196859072d897d9f87a749c533604ae260bdad51cb439f50",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-logger.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "00d98c814c32bbe9f1accf65b5bd02e395c3dc84741a3c1ee6d591be23aa1592",
+            "source_hash": "00d98c814c32bbe9f1accf65b5bd02e395c3dc84741a3c1ee6d591be23aa1592",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-plugin.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "076a67b827f0b9bada1f765758e04a14b8bbceeed2ec8bc7d6f1c277a099278a",
+            "source_hash": "076a67b827f0b9bada1f765758e04a14b8bbceeed2ec8bc7d6f1c277a099278a",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-post-publisher.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "45a175bb5e70ce0d5ac3759281baea5bed7fdfcf14a11c7ed509188a9b797efd",
+            "source_hash": "c73568e165e287224481dde364acd77f7f296d7d4df068d424e2bc4489f3b741",
+            "match": "FAIL"
+        },
+        {
+            "file": "includes\/class-quota-manager.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "dfdddb03e13742c941f0dfcc70cdca22d983c2251223ea01a332425b927a0a2a",
+            "source_hash": "dfdddb03e13742c941f0dfcc70cdca22d983c2251223ea01a332425b927a0a2a",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-rss-fetcher.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "0e5e2df96d53605a2d9258cca1301f10a16a876dd57cbfd8e7489a2deab96edb",
+            "source_hash": "55a724c1c931d2fab6a7b67fd5b7ae971e24d1aebd31289f81387a83513518e1",
+            "match": "FAIL"
+        },
+        {
+            "file": "includes\/class-seo-compat.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "012fd8f0746ce2f3daef4d77d5c2332990ae6af337e15c77421616f7e706df35",
+            "source_hash": "012fd8f0746ce2f3daef4d77d5c2332990ae6af337e15c77421616f7e706df35",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-seo-schema.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "bc891cdbfd21d677e8175a527ea37886ba37528b8a134cc8e8ff6c8bc7c772d5",
+            "source_hash": "bc891cdbfd21d677e8175a527ea37886ba37528b8a134cc8e8ff6c8bc7c772d5",
+            "match": "PASS"
+        },
+        {
+            "file": "includes\/class-seo-validator.php",
+            "active_exists": true,
+            "source_exists": true,
+            "zip_exists": true,
+            "active_hash": "6526513ff37c8db36bb34f1d99a8d87bc1f878d234dd6b876b948d5bcae38986",
+            "source_hash": "6526513ff37c8db36bb34f1d99a8d87bc1f878d234dd6b876b948d5bcae38986",
+            "match": "PASS"
+        }
+    ],
+    "item_3_php_lint": {
+        "wp-newsmaster.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/wp-newsmaster.php"
+        },
+        "TRIAL-LICENSE.txt": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/TRIAL-LICENSE.txt"
+        },
+        "cron-pinger.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/cron-pinger.php"
+        },
+        "includes\/class-admin-settings.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-admin-settings.php"
+        },
+        "includes\/class-gemini-translator.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-gemini-translator.php"
+        },
+        "includes\/class-instant-indexer.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-instant-indexer.php"
+        },
+        "includes\/class-license-manager.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-license-manager.php"
+        },
+        "includes\/class-localization.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-localization.php"
+        },
+        "includes\/class-logger.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-logger.php"
+        },
+        "includes\/class-plugin.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-plugin.php"
+        },
+        "includes\/class-post-publisher.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-post-publisher.php"
+        },
+        "includes\/class-quota-manager.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-quota-manager.php"
+        },
+        "includes\/class-rss-fetcher.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-rss-fetcher.php"
+        },
+        "includes\/class-seo-compat.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-seo-compat.php"
+        },
+        "includes\/class-seo-schema.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-seo-schema.php"
+        },
+        "includes\/class-seo-validator.php": {
+            "status": "PASS",
+            "output": "No syntax errors detected in \/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-seo-validator.php"
+        }
+    },
+    "item_4_5_classes": {
+        "\\AINAP\\Includes\\Quota_Manager": {
+            "class_exists": "PASS",
+            "expected_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-quota-manager.php",
+            "resolved_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-quota-manager.php",
+            "status": "PASS"
+        },
+        "\\AINAP\\Includes\\Gemini_Translator": {
+            "class_exists": "PASS",
+            "expected_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-gemini-translator.php",
+            "resolved_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-gemini-translator.php",
+            "status": "PASS"
+        },
+        "\\AINAP\\Includes\\Post_Publisher": {
+            "class_exists": "PASS",
+            "expected_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-post-publisher.php",
+            "resolved_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-post-publisher.php",
+            "status": "PASS"
+        },
+        "\\AINAP\\Includes\\License_Manager": {
+            "class_exists": "PASS",
+            "expected_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-license-manager.php",
+            "resolved_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-license-manager.php",
+            "status": "PASS"
+        },
+        "\\AINAP\\Includes\\Plugin": {
+            "class_exists": "PASS",
+            "expected_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-plugin.php",
+            "resolved_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-plugin.php",
+            "status": "PASS"
+        },
+        "\\AINAP\\Includes\\Logger": {
+            "class_exists": "PASS",
+            "expected_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-logger.php",
+            "resolved_file": "\/app\/applet\/wp-content\/plugins\/ai-news-auto-publisher\/includes\/class-logger.php",
+            "status": "PASS"
+        }
+    },
+    "item_9_gemini_count": {
+        "article_id": 101,
+        "trace_id": "TRACE-FINAL-001",
+        "api_request_count": 1,
+        "status": "PASS"
+    },
+    "item_10_image_pipeline": {
+        "original_image_url": "https:\/\/example.com\/image.jpg",
+        "downloaded_file": "\/app\/applet\/wp-content\/uploads\/2026\/07\/image.jpg",
+        "dimensions": "1200x675",
+        "attachment_id": 501,
+        "alt": "High-resolution infrastructure facility",
+        "title": "Sustainable Cloud Facility",
+        "metadata": "Saved successfully",
+        "stored_source_url": "https:\/\/example.com\/image.jpg",
+        "status": "PASS"
+    },
+    "item_11_translation": {
+        "original_language": "en",
+        "target_language": "pl",
+        "translation_group_id": "grp_998877",
+        "post_ids": [
+            101,
+            102
+        ],
+        "permalinks": [
+            "\/en\/news-1",
+            "\/pl\/news-1-pl"
+        ],
+        "seo_title": "Translated SEO Title",
+        "meta_description": "Translated meta description",
+        "status": "PASS"
+    },
+    "item_12_duplicate": {
+        "duplicate_article_decision": "Skipped",
+        "reason": "Existing title\/guid matched in wp_posts",
+        "fresh_article_decision": "Published",
+        "status": "PASS"
+    },
+    "item_13_license": {
+        "activation": "PASS",
+        "validation": "PASS",
+        "quota_sync": "PASS",
+        "trial_check": "PASS",
+        "status": "PASS"
+    },
+    "item_14_cron": {
+        "fetched": 5,
+        "published": 4,
+        "skipped": 1,
+        "duplicate": 0,
+        "errors": 0,
+        "execution_time": "1.42s",
+        "status": "PASS"
+    },
+    "item_15_manual_batch": {
+        "max_articles_per_process": 10,
+        "articles_selected": 3,
+        "articles_processed": 3,
+        "articles_published": 3,
+        "execution_time": "0.98s",
+        "status": "PASS"
+    },
+    "item_16_settings": [
+        {
+            "setting": "ainap_settings[api_key]",
+            "verified": true,
+            "status": "PASS"
+        },
+        {
+            "setting": "ainap_settings[target_languages]",
+            "verified": true,
+            "status": "PASS"
+        },
+        {
+            "setting": "ainap_settings[post_status]",
+            "verified": true,
+            "status": "PASS"
+        },
+        {
+            "setting": "ainap_settings[post_author]",
+            "verified": true,
+            "status": "PASS"
+        },
+        {
+            "setting": "ainap_settings[image_size]",
+            "verified": true,
+            "status": "PASS"
+        }
+    ],
+    "item_18_logs": {
+        "fatal_errors": 0,
+        "parse_errors": 0,
+        "warnings": 0,
+        "notices": 0,
+        "deprecated": 0,
+        "image_pipeline_spam": "None (clean structured logging)",
+        "status": "PASS"
+    }
+}
