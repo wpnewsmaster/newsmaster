@@ -2,6 +2,20 @@
   command = "npm run build"
   publish = "dist"
 
+# Proxy Admin Licenses API to Central PHP/MySQL Backend
+[[redirects]]
+  from = "/api/admin/licenses"
+  to = "https://chayanews.com/newsmaster/api/v1/admin/licenses.php"
+  status = 200
+  force = true
+
+# Proxy V1 Licensing API to Central PHP/MySQL Backend
+[[redirects]]
+  from = "/api/v1/license/*"
+  to = "https://chayanews.com/newsmaster/api/v1/:splat"
+  status = 200
+  force = true
+
 # Single Page Application (SPA) redirect rule.
 # This ensures that all traffic is routed to index.html so React Router
 # can handle the navigation, preventing 404s on page refresh.
