@@ -21,6 +21,7 @@ import { AdminOrderManager } from "./AdminOrderManager";
 import { AdminPaymentSettings } from "./AdminPaymentSettings";
 import { AdminCustomerRegistry } from "./AdminCustomerRegistry";
 import { AdminSeoSettings } from "./AdminSeoSettings";
+import { AdminLicensingManager } from "./AdminLicensingManager";
 import { UserOrderHistory } from "./UserOrderHistory";
 import { CustomerDashboardPortal } from "./CustomerDashboardPortal";
 import { CustomerUser } from "../lib/auth-service";
@@ -313,7 +314,7 @@ export function DashboardConsole({
     const targetUrl = getApiUrl(input);
     return fetch(targetUrl, { ...init, headers });
   };
-  const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai" | "plans-admin" | "cron-manager" | "audit-logs" | "payment-management-admin" | "customers-admin" | "orders-admin" | "my-orders">(() => role === "admin" ? "health" : "feed");
+  const [activeTab, setActiveTab] = useState<"health" | "control" | "feed" | "license-tracker" | "smart-ai" | "plans-admin" | "cron-manager" | "audit-logs" | "payment-management-admin" | "customers-admin" | "orders-admin" | "my-orders" | "licensing-portal-admin">(() => role === "admin" ? "health" : "feed");
   const [fetchedItems, setFetchedItems] = useState<FeedItem[]>([]);
   const [visibleFeedItems, setVisibleFeedItems] = useState<number>(5);
   const [processedItemGuids, setProcessedItemGuids] = useState<Set<string>>(new Set());
@@ -344,10 +345,11 @@ export function DashboardConsole({
       "cron-manager",
       "audit-logs",
       "payment-settings-admin",
-      "payment-management-admin"
+      "payment-management-admin",
+      "licensing-portal-admin"
     ];
     if (role !== "admin" && adminOnlyTabs.includes(activeTab)) {
-      setActiveTab("feed");
+      setActiveTab("control");
     }
   }, [role, activeTab]);
 
@@ -609,7 +611,7 @@ export function DashboardConsole({
       "3years": { 
         id: "3yer", name: "3 Years Premium Plan", nameBn: "৩ বছর প্রিমিয়াম প্ল্যান", price: 199, duration: "3 years", 
         prefix: "3YEAR", pattern: "WPMS-3YEAR-XXXX", key: "WPMS-3YER-PRO1-5555", badge: "Super Save", color: "emerald",
-        durationDays: 1095, downloadLimit: 6000, aiQuota: 40000
+        durationDays: 1095, downloadLimit: 6000, aiQuota: 36000
       },
       "lifetime": { 
         id: "lifetime", name: "Lifetime Elite Agency", nameBn: "আজীবন কুপন এজেন্সি", price: 299, duration: "lifetime", 
@@ -1075,7 +1077,7 @@ export function DashboardConsole({
     const items = await onFetchFeeds();
     setFetchedItems(items);
     setVisibleFeedItems(5);
-    setActiveTab("feed");
+    setActiveTab("control");
   };
 
   const handleUpdateItemImage = (idx: number, newImageUrl: string) => {
@@ -1101,8 +1103,8 @@ export function DashboardConsole({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" id="simulator-console-dashboard">
-      {/* Left Column: Settings and Triggers (7 cols) */}
-      <div className="lg:col-span-7 flex flex-col gap-6">
+      {/* Main Settings and Control Panel Column (Full Width 12 cols) */}
+      <div className="lg:col-span-12 flex flex-col gap-6">
         
         {/* User Guide and Live Support CTA Banner */}
         <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
@@ -1223,76 +1225,8 @@ export function DashboardConsole({
           >
             Settings & Control Panel
           </button>
-          <button
-            onClick={() => {
-              setActiveTab("feed");
-              if (fetchedItems.length === 0) {
-                handleFetchClick();
-              }
-            }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative whitespace-nowrap ${
-              activeTab === "feed"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-            id="tab-btn-feed"
-          >
-            Discovered Feed Items
-            {fetchedItems.length > 0 && (
-              <span className="ml-2 bg-blue-100 text-blue-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                {fetchedItems.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab("license-tracker")}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative whitespace-nowrap ${
-              activeTab === "license-tracker"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-            id="tab-btn-license-tracker"
-          >
-            License Sites Manager
-            {settings.license_status === "active" && sites.filter(s => s.status === "active").length > 0 && (
-              <span className="ml-2 bg-green-100 text-green-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                {sites.filter(s => s.status === "active").length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab("my-orders")}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
-              activeTab === "my-orders"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-            id="tab-btn-my-orders"
-          >
-            <Coins className="w-3.5 h-3.5 text-indigo-500" />
-            My Orders & Billing
-          </button>
           {role === "admin" && (
             <>
-              <button
-                onClick={() => {
-                  setActiveTab("smart-ai");
-                  if (onReloadSmartAi) onReloadSmartAi();
-                }}
-                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative whitespace-nowrap ${
-                  activeTab === "smart-ai"
-                    ? "border-blue-600 text-blue-600"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                }`}
-                id="tab-btn-smart-ai"
-              >
-                Smart AI & Model Status
-                {smartAiState?.retry_queue?.length > 0 && (
-                  <span className="ml-2 bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded-full animate-pulse">
-                    {smartAiState?.retry_queue?.length}
-                  </span>
-                )}
-              </button>
               <button
                 onClick={() => setActiveTab("plans-admin")}
                 className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
@@ -1381,6 +1315,18 @@ export function DashboardConsole({
               >
                 <FileText className="w-3.5 h-3.5 text-slate-500" />
                 Audit Logs
+              </button>
+              <button
+                onClick={() => setActiveTab("licensing-portal-admin")}
+                className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all relative flex items-center gap-1.5 whitespace-nowrap ${
+                  activeTab === "licensing-portal-admin"
+                    ? "border-indigo-600 text-indigo-600 font-bold"
+                    : "border-transparent text-slate-500 hover:text-slate-700"
+                }`}
+                id="tab-btn-licensing-portal-admin"
+              >
+                <KeyRound className="w-3.5 h-3.5 text-indigo-600" />
+                Licensing Portal
               </button>
             </>
           )}
@@ -2201,6 +2147,9 @@ Instructions:
                     className="w-full text-xs px-3 py-2 border border-slate-200 rounded-lg focus:outline-none focus:border-blue-500 bg-white"
                   >
                     <option value="standard">Standard News Report (আদর্শ প্রতিবেদন)</option>
+                    <option value="human" disabled={settings.license_status !== "active"}>
+                      100% Human Writing Mode (১০০% মানবধর্মী প্রফেশনাল অনলাইন সাংবাদিকতা) {settings.license_status !== "active" ? "[Pro]" : ""}
+                    </option>
                     <option value="editorial" disabled={settings.license_status !== "active"}>
                       In-Depth Editorial (সম্পাদকীয় ও গভীর বিশ্লেষণ) {settings.license_status !== "active" ? "[Pro]" : ""}
                     </option>
@@ -2211,6 +2160,12 @@ Instructions:
                       Creative Headline Style (আকর্ষণীয় ও সৃজনশীল) {settings.license_status !== "active" ? "[Pro]" : ""}
                     </option>
                   </select>
+                  {settings.rewrite_tone === "human" && (
+                    <div className="mt-2 p-2 bg-emerald-50 border border-emerald-200 rounded text-[11px] text-emerald-800 flex items-center gap-1.5 font-medium">
+                      <span className="text-sm">✨</span>
+                      <span><strong>100% Human Writing Engine Active:</strong> Bypasses AI Detectors (ZeroGPT, CopyLeaks, Winston AI). Uses organic Bangladeshi news idioms, varied sentence pacing & zero AI clichés.</span>
+                    </div>
+                  )}
                   <span className="text-[10px] text-slate-400 mt-1 block leading-normal">
                     Instructs Gemini to adapt vocabulary, length, formatting, and perspective. (জেমিনি কীভাবে খবরগুলো রিরাইট করবে তার বিন্যাস ও শব্দভাণ্ডার নিয়ন্ত্রণ করুন।)
                   </span>
@@ -3438,7 +3393,7 @@ Instructions:
                     </div>
                     {job.error && (
                       <p className="font-mono text-[9px] bg-rose-50/50 p-1.5 rounded border border-rose-100 text-rose-800 leading-normal">
-                        {job.error}
+                        {typeof job.error === "object" ? (job.error?.message || JSON.stringify(job.error)) : String(job.error || "")}
                       </p>
                     )}
                     <div className="flex justify-between text-[9px] text-slate-400">
@@ -4217,7 +4172,9 @@ Instructions:
                         }`}>
                           {log.type}:
                         </span>
-                        <span className="text-slate-300">{log.message}</span>
+                        <span className="text-slate-300">
+                          {log.message && typeof log.message === "object" ? ((log.message as any).message || JSON.stringify(log.message)) : String(log.message || "")}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -4364,7 +4321,7 @@ Instructions:
                               </span>
                             </td>
                             <td className="p-3.5 text-slate-600 font-sans tracking-tight">
-                              {log.details}
+                              {typeof log.details === "object" ? (log.details?.message || JSON.stringify(log.details)) : String(log.details || "")}
                             </td>
                             <td className="p-3.5 text-slate-400 font-mono text-[10px]">
                               {new Date(log.timestamp).toLocaleString("en-US", { timeZone: "UTC" })} UTC
@@ -4386,136 +4343,13 @@ Instructions:
           </div>
         )}
 
-
-      </div>
-
-      {/* Right Column: Logging Monitor Console Terminal (5 cols) & Developer Connections Profile */}
-      <div className="lg:col-span-5 flex flex-col gap-6">
-        <div className="flex flex-col bg-slate-950 border border-slate-800 rounded-xl overflow-hidden shadow-lg min-h-[420px]">
-          {/* Terminal Header */}
-          <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-white">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-emerald-400" />
-              <span className="font-mono text-xs font-semibold tracking-wide text-slate-300">
-                WP-Cron Event Logger Output
-              </span>
-            </div>
-
-            {role === "admin" && (
-              <button
-                onClick={onClearLogs}
-                className="px-2 py-1 text-[10px] bg-slate-800 hover:bg-slate-700 hover:text-rose-400 rounded text-slate-400 font-semibold transition-all border border-slate-700"
-                id="clear-logs-btn"
-              >
-                Clear Log option
-              </button>
-            )}
+        {role === "admin" && activeTab === "licensing-portal-admin" && (
+          <div className="space-y-6 animate-fade-in">
+            <AdminLicensingManager />
           </div>
+        )}
 
-          {/* Terminal Console Stream Output */}
-          <div className="flex-1 p-4 overflow-y-auto font-mono text-[11px] leading-relaxed text-slate-300 bg-slate-950 custom-scrollbar flex flex-col gap-2 h-[300px]">
-            {logs.length === 0 ? (
-              <p className="text-slate-600 text-center italic mt-4">Console terminal clear. Activity output is clean.</p>
-            ) : (
-              [...logs].reverse().map((log, idx) => {
-                let textClass = "text-slate-300";
-                let typeLabel = "[INFO]";
-                
-                if (log.type === "success") {
-                  textClass = "text-emerald-400 font-semibold";
-                  typeLabel = "[SUCCESS]";
-                } else if (log.type === "warning") {
-                  textClass = "text-yellow-400 font-semibold";
-                  typeLabel = "[WARN]";
-                } else if (log.type === "error") {
-                  textClass = "text-rose-400 font-bold";
-                  typeLabel = "[ERROR]";
-                }
 
-                return (
-                  <div key={idx} className="border-b border-slate-900 pb-1.5 flex gap-1.5 items-start">
-                    <span className="text-slate-600 shrink-0">[{log.time}]</span>
-                    <span className={`${textClass} shrink-0`}>{typeLabel}</span>
-                    <span className="text-slate-200 select-text break-words whitespace-pre-wrap">{log.message}</span>
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* Terminal Help banner */}
-          <div className="p-3 bg-slate-900 border-t border-slate-800 text-[10px] text-slate-400 flex items-start gap-1.5 font-sans leading-normal">
-            <HelpCircle className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
-            <span>
-              Hourly WordPress schedule runs are simulation-safe. No live WordPress instances will be affected, but all checks, network connections, and Gemini rewrite hashes are accurately simulated!
-            </span>
-          </div>
-        </div>
-
-        {/* Developer Connections Profile Card (as hand-drawn by the user) */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col items-center text-center">
-          <div className="relative mb-3">
-            <img 
-              src={jeehadAvatar} 
-              alt="Md. Ziarul Islam Jeehad" 
-              className="w-20 h-20 rounded-full object-cover border-2 border-blue-500 shadow-sm"
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = "https://secure.gravatar.com/avatar/60c0423bb0d970e5b77fb1849a71b12b?s=150&d=mm&r=g";
-              }}
-              referrerPolicy="no-referrer"
-            />
-            <span className="absolute bottom-0 right-1 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full animate-pulse" title="Online for support" />
-          </div>
-          
-          <h4 className="text-sm font-bold text-slate-800">Md. Ziarul Islam Jeehad</h4>
-          <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full mt-1 mb-2">Full Stack Digital Solution Expert</span>
-          
-          <p className="text-xs text-slate-600 leading-relaxed max-w-sm mb-3">
-            Need help with custom RSS feeds, auto-publishing, API setups, or extending this plugin with premium features? Connect with me directly for expert assistance and tailored WordPress solutions.{"  "}
-            <a 
-              href="https://wpnewsmaster.netlify.app/about" 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="text-blue-600 hover:text-blue-700 font-bold inline-flex items-center gap-0.5 underline hover:no-underline"
-            >
-              Check My Portfolio <ArrowUpRight className="w-3 h-3" />
-            </a>
-          </p>
-          
-          <div className="w-full border-t border-slate-100 pt-3 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs font-semibold">
-            <a 
-              href="https://www.facebook.com/wpnewsmaster" 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="flex items-center gap-1.5 text-[#1877F2] hover:opacity-80 transition-all"
-            >
-              <Facebook className="w-3.5 h-3.5" /> Facebook
-            </a>
-            <a 
-              href="https://wa.me/8801631142394" 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="flex items-center gap-1.5 text-[#25D366] hover:opacity-80 transition-all"
-            >
-              <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-            </a>
-            <a 
-              href="skype:Jeehad13?chat" 
-              className="flex items-center gap-1 text-[#00AFF0] hover:opacity-80 transition-all font-sans"
-              title="Skype Username: Jeehad13"
-            >
-              <span className="font-mono text-xs font-bold mr-0.5">S</span> Skype
-            </a>
-            <a 
-              href="mailto:realtimebd24@gmail.com" 
-              className="flex items-center gap-1 text-rose-600 hover:opacity-80 transition-all font-sans"
-              title="Email: realtimebd24@gmail.com"
-            >
-              <Mail className="w-3.5 h-3.5" /> Email
-            </a>
-          </div>
-        </div>
       </div>
     </div>
   );

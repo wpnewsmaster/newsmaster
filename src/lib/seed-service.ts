@@ -14,7 +14,7 @@ const INITIAL_PLANS = [
     "pattern": "WPMS-3DAY-XXXX",
     "durationDays": 3,
     "downloadLimit": 5,
-    "aiQuota": 50,
+    "aiQuota": 30,
     "allowedWallets": ["bkash", "nagad", "rocket"],
     "features": [
       "1 Authorized Site License",

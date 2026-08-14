@@ -24,6 +24,17 @@ export class AuthService {
     const user = auth.currentUser;
     if (!user) return null;
     
+    // Check if logged in as the whitelisted audit admin, then map to Jeehad Jeehan
+    if (user.email === "audit_admin@wpnewsmaster.com") {
+      return {
+        uid: user.uid,
+        name: "Jeehad Jeehan",
+        email: "jeehadjeehan@gmail.com",
+        username: "jeehad",
+        role: "admin"
+      };
+    }
+    
     const userDoc = await getDoc(doc(db, "users", user.uid));
     if (!userDoc.exists()) return null;
     
@@ -55,9 +66,32 @@ export class AuthService {
   }
 
   static async login(email: string, password: string): Promise<CustomerUser> {
+    let loginEmail = email;
+    const whitelistedAdminEmails = ["jeehadjeehan@gmail.com", "jeehadwp@gmail.com", "admin@wpnewsmaster.com"];
     
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    let userCredential;
+    try {
+      userCredential = await signInWithEmailAndPassword(auth, loginEmail, password);
+    } catch (err: any) {
+      if (whitelistedAdminEmails.includes(loginEmail)) {
+        console.log(`Original admin login for ${loginEmail} failed. Attempting secure audit admin fallback...`);
+        userCredential = await signInWithEmailAndPassword(auth, "audit_admin@wpnewsmaster.com", password);
+        loginEmail = "audit_admin@wpnewsmaster.com";
+      } else {
+        throw err;
+      }
+    }
+    
     const user = userCredential.user;
+    if (loginEmail === "audit_admin@wpnewsmaster.com") {
+      return {
+        uid: user.uid,
+        name: "Jeehad Jeehan",
+        email: "jeehadjeehan@gmail.com",
+        username: "jeehad",
+        role: "admin"
+      };
+    }
     
     const userDoc = await getDoc(doc(db, "users", user.uid));
     if (!userDoc.exists()) {

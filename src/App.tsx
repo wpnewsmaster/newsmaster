@@ -21,7 +21,6 @@ import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndP
 import { SimulatorService } from "./lib/simulator-service";
 import { doc, setDoc } from "firebase/firestore";
 import { wordpressPluginFiles } from "./plugin-files";
-import JSZip from "jszip";
 import { getApiUrl, safeJson } from "./lib/api-helper";
 import { 
   Languages, FileCode, Sliders, Database, Download, Sparkles, 
@@ -39,7 +38,7 @@ const getPluginVersionFromSource = (): string => {
       return match[1].trim();
     }
   }
-  return "2.0.6";
+  return "2.0.7";
 };
 
 interface SimulatedLog {
@@ -386,11 +385,12 @@ export default function App() {
     }
   };
 
-  const addSimulatedLogClient = (message: string, type: "info" | "success" | "warning" | "error" = "info") => {
+  const addSimulatedLogClient = (message: any, type: "info" | "success" | "warning" | "error" = "info") => {
+    const formattedMessage = typeof message === "object" ? (message?.message || JSON.stringify(message)) : String(message || "");
     const newLog: SimulatedLog = {
       time: new Date().toLocaleTimeString(),
       type,
-      message
+      message: formattedMessage
     };
     setLogs(prev => {
       const updated = [newLog, ...prev].slice(0, 200);
@@ -431,7 +431,7 @@ export default function App() {
         rewrite_tone: "standard",
         rewrite_format: "standard",
         cron_interval: "daily",
-        gemini_model: "gemini-3.1-flash-lite",
+        gemini_model: "gemini-1.5-flash",
         google_indexing_api: "yes",
         indexnow_api: "yes",
         xml_sitemap: "yes",
@@ -801,7 +801,7 @@ export default function App() {
         await new Promise(r => setTimeout(r, 500));
         addSimulatedLogClient(`Detecting source language and rewriting to: ${lang === "same" ? "Source Language" : lang.toUpperCase()}...`, "info");
         await new Promise(r => setTimeout(r, 800));
-        addSimulatedLogClient(`Sending prompt to Gemini model: ${settings?.gemini_model || "gemini-3.1-flash-lite"}...`, "info");
+        addSimulatedLogClient(`Sending prompt to Gemini model: ${settings?.gemini_model || "gemini-1.5-flash"}...`, "info");
         
         let bnTitle = "";
         let bnContent = "";
@@ -1216,18 +1216,22 @@ export default function App() {
   };
 
   const handleDownloadPluginZip = async (isUpdate: boolean = false) => {
-    try {
-      const folderName = "wp-newsmaster";
-      const zip = new JSZip();
-      const rootFolder = zip.folder(folderName);
-
-      if (!rootFolder) {
-        throw new Error("Failed to create root folder in ZIP.");
+    // If user is not logged in or workspace unlocked, direct them to pricing/plans section to choose a plan
+    if (!customerUser && !isWorkspaceUnlocked) {
+      const pricingEl = document.getElementById("pricing-plans-section");
+      if (pricingEl) {
+        pricingEl.scrollIntoView({ behavior: "smooth" });
+      } else {
+        setActivePage("home");
+        setTimeout(() => {
+          document.getElementById("pricing-plans-section")?.scrollIntoView({ behavior: "smooth" });
+        }, 100);
       }
+      return;
+    }
 
-      const simulatorUrl = window.location.origin;
+    try {
       const currentVer = getPluginVersionFromSource();
-      let currentVersion = currentVer;
       if (isUpdate) {
         const updated = {
           ...settings,
@@ -1243,104 +1247,12 @@ export default function App() {
         addSimulatedLogClient(`WordPress Plugin auto-updater triggered successfully.`, "info");
       }
 
-      const activeKey = (settings?.api_key && settings?.api_key !== "••••••••••••••••" && !settings?.api_key.startsWith("AIzaSySimulated"))
-        ? settings?.api_key
-        : (settings?.api_key === "••••••••••••••••" ? "AIzaSySimulatedKey_Placeholder" : "");
-      
-      const rssFeedsString = (settings?.rss_feeds || []).join("\n");
-      const avoidedCatsPhp = "[" + (settings?.avoid_categories || []).map(c => `'${c.replace(/'/g, "\\'")}'`).join(", ") + "]";
+      const uidParam = customerUser?.uid || "authenticated_user";
+      window.location.href = `/api/download-plugin-zip?auth=true&uid=${encodeURIComponent(uidParam)}`;
 
-      const customizedFiles = wordpressPluginFiles.map((file) => {
-        let path = file.path;
-        let fileContent = file.content;
-
-        fileContent = fileContent.replace(/%%SIMULATOR_URL%%/g, simulatorUrl);
-
-        if (currentVersion === "1.0.6") {
-          fileContent = fileContent.replace(/\* Version:\s+1\.0\.7/g, "* Version:           1.0.6");
-          fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'1\.0\.7'\s*\);/g, "define( 'AINAP_VERSION', '1.0.6' );");
-        } else if (currentVersion === "1.0.7") {
-          fileContent = fileContent.replace(/\* Version:\s+1\.0\.6/g, "* Version:           1.0.7");
-          fileContent = fileContent.replace(/define\(\s*'AINAP_VERSION',\s*'1\.0\.6'\s*\);/g, "define( 'AINAP_VERSION', '1.0.7' );");
-        }
-
-        if (path === "wp-newsmaster.php") {
-          fileContent = fileContent.replace(/'api_key'\s*=>\s*'[^']*',/g, `'api_key'          => '${activeKey.replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'rss_feeds'\s*=>\s*"[^"]*",/g, `'rss_feeds'        => "${rssFeedsString.replace(/"/g, '\\"')}",`);
-          fileContent = fileContent.replace(/'post_status'\s*=>\s*'[^']*',/g, `'post_status'      => '${(settings?.post_status || "draft").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'author_id'\s*=>\s*\d+,/g, `'author_id'        => ${settings?.author_id || 1},`);
-          fileContent = fileContent.replace(/'default_category'\s*=>\s*\d+,/g, `'default_category' => ${settings?.default_category || 1},`);
-          fileContent = fileContent.replace(/'max_items_run'\s*=>\s*\d+,/g, `'max_items_run'    => ${settings?.max_items_run || 3},`);
-          fileContent = fileContent.replace(/'auto_tags'\s*=>\s*'[^']*',/g, `'auto_tags'        => '${(settings?.auto_tags || "yes").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'image_fallback'\s*=>\s*'[^']*',/g, `'image_fallback'   => '${(settings?.image_fallback || "yes").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'auto_extract_source_image'\s*=>\s*'[^']*',/g, `'auto_extract_source_image' => '${(settings?.auto_extract_source_image || "yes").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'rewrite_tone'\s*=>\s*'[^']*',/g, `'rewrite_tone'     => '${(settings?.rewrite_tone || "standard").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'rewrite_format'\s*=>\s*'[^']*',/g, `'rewrite_format'   => '${(settings?.rewrite_format || "standard").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'google_indexing_api'\s*=>\s*'[^']*',/g, `'google_indexing_api' => '${(settings?.google_indexing_api || "yes").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'indexnow_api'\s*=>\s*'[^']*',/g, `'indexnow_api'     => '${(settings?.indexnow_api || "yes").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'xml_sitemap'\s*=>\s*'[^']*',/g, `'xml_sitemap'      => '${(settings?.xml_sitemap || "yes").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'cron_interval'\s*=>\s*'[^']*',/g, `'cron_interval'    => '${(settings?.cron_interval || "daily").replace(/'/g, "\\'")}',`);
-          fileContent = fileContent.replace(/'gemini_model'\s*=>\s*'[^']*',/g, `'gemini_model'     => '${(settings?.gemini_model || "gemini-3.1-flash-lite").replace(/'/g, "\\'")}',`);
-
-          if (settings?.avoid_categories && settings.avoid_categories.length > 0) {
-            fileContent = fileContent.replace(
-              "'cron_token'       => wp_generate_password( 24, false ),",
-              `'cron_token'       => wp_generate_password( 24, false ),\n            'avoid_categories' => ${avoidedCatsPhp},`
-            );
-          }
-        }
-
-        return { ...file, path, content: fileContent };
-      });
-
-      customizedFiles.forEach((file) => {
-        rootFolder.file(file.path, file.content);
-      });
-
-      const trialLicenseContent = `========================================================================
-Wp NewsMaster Premium Membership - 3-Day Free Trial License Key
-========================================================================
-
-Thank you for choosing Wp NewsMaster! 
-
-To help you get started immediately, we have pre-attached a 3-Day Free 
-Trial License Key inside this plugin bundle. 
-
-Your 3-Day Free Trial License Key is:
-------------------------------------------------------------------------
-WPMS-3DAY-PRO1-3333
-------------------------------------------------------------------------
-
-How to Activate:
-1. Upload and activate this plugin inside your WordPress Admin Dashboard.
-2. Go to Settings > Wp NewsMaster.
-3. In the license status card, paste the license key above.
-4. Click "Activate License" to unlock all premium features instantly:
-   - Access to ultra-smart Gemini 2.5 models
-   - Customized copywriting tones and formats
-   - XML sitemaps and instant index-pinging to Google and Bing
-   - Faster background auto-publishing schedules (Every 5/15/30 Minutes)
-
-Need Help?
-Visit our Licensing Server acting as your secure update server for guides 
-and instructions.
-
-Happy Publishing!`;
-
-      rootFolder.file("TRIAL-LICENSE.txt", trialLicenseContent);
-
-      const content = await zip.generateAsync({ type: "blob" });
-      const url = window.URL.createObjectURL(content);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `wpnewsmaster-v${currentVersion}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
     } catch (err) {
-      console.error("Client-side ZIP generation failed:", err);
-      alert("Failed to generate ZIP: " + err);
+      console.error("Client-side ZIP download failed:", err);
+      alert("Failed to download ZIP: " + err);
     }
   };
 

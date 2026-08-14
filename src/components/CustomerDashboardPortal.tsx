@@ -9,6 +9,7 @@ import { Order, OrderStatus, Notification, PaymentSubmission } from "../types/or
 import { getApiUrl } from "../lib/api-helper";
 import { OrderService } from "../lib/order-service";
 import { AuthService, CustomerUser } from "../lib/auth-service";
+import { CustomerLicensingPortal } from "./CustomerLicensingPortal";
 
 interface CustomerDashboardPortalProps {
   user: CustomerUser;
@@ -1003,7 +1004,7 @@ Thank you for supporting Wp NewsMaster.
                               {!notif.read && <span className="w-2 h-2 rounded-full bg-blue-600 inline-block animate-pulse"></span>}
                               <h4 className="text-xs font-black">{notif.title}</h4>
                             </div>
-                            <p className="text-xs mt-1 text-slate-500 leading-relaxed">{notif.message}</p>
+                            <p className="text-xs mt-1 text-slate-500 leading-relaxed">{typeof notif.message === "object" ? (notif.message?.message || JSON.stringify(notif.message)) : String(notif.message || "")}</p>
                           </div>
                           <span className="text-[9px] font-mono text-slate-400 whitespace-nowrap">{new Date(notif.createdAt).toLocaleDateString()}</span>
                         </div>
@@ -1017,135 +1018,7 @@ Thank you for supporting Wp NewsMaster.
             {/* MY LICENSES TAB */}
             {activeTab === "licenses" && (
               <motion.div key="licenses" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h2 className="text-base font-black text-slate-900">{translations.myLicenses}</h2>
-                    <p className="text-xs text-slate-400">View and copy your authorized plugin license keys.</p>
-                  </div>
-                  <button onClick={() => {}} className="p-2 border border-slate-100 hover:bg-slate-50 rounded-lg">
-                    <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
-                  </button>
-                </div>
-
-                <div className="p-4 bg-blue-50/30 border border-blue-100 rounded-2xl text-xs text-blue-700 leading-relaxed">
-                  <p className="font-bold flex items-center gap-1"><Info className="w-4 h-4 shrink-0" /> License rules:</p>
-                  <ul className="list-disc pl-5 mt-1.5 space-y-1">
-                    <li>{translations.trialDesc}</li>
-                    <li>{translations.premiumDesc}</li>
-                  </ul>
-                </div>
-
-                {loading ? (
-                  <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-blue-500" /></div>
-                ) : orders.filter(o => o.status === "approved").length === 0 ? (
-                  <div className="text-center py-12 border border-slate-100 rounded-xl bg-slate-50/20">
-                    <Gem className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                    <p className="text-xs text-slate-500">{translations.noLicenses}</p>
-                    {orders.some(o => o.status === "pending" || o.status === "under_review") && (
-                      <p className="text-xs text-amber-600 font-bold mt-2 bg-amber-50 inline-block px-3 py-1 rounded-full border border-amber-100">
-                        {translations.pendingMessage}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {orders.map((order) => {
-                      const isLicenseAvailable = order.status === "approved";
-                      
-                      if (!isLicenseAvailable) return null;
-
-                      return (
-                        <div key={order.id} className="border border-slate-200 rounded-2xl p-5 bg-white space-y-4">
-                          <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs font-black uppercase text-slate-900">{order.tier} Plan</span>
-                                <span className="text-[9px] font-black uppercase tracking-wide bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-full">
-                                  {translations.validActive}
-                                </span>
-                              </div>
-                              <p className="text-[10px] text-slate-400 mt-1">Invoice: {order.invoiceNumber} • Issued on {new Date(order.createdAt).toLocaleDateString()}</p>
-                            </div>
-
-                            {order.licenseKey && (
-                              <div className="flex items-center gap-2">
-                                <a
-                                  href={`/api/download/${order.id}`} // Dummy API link to show intent
-                                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-lg text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
-                                  onClick={(e) => { e.preventDefault(); alert(language === "bn" ? "প্লাগিন ডাউনলোড শুরু হচ্ছে..." : "Plugin download started..."); }}
-                                >
-                                  <Download className="w-3 h-3" />
-                                  <span>{language === "bn" ? "প্লাগিন ডাউনলোড" : "Download Plugin"}</span>
-                                </a>
-                                <button
-                                  onClick={() => copyToClipboard(order.licenseKey!)}
-                                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
-                                >
-                                  <Copy className="w-3 h-3" />
-                                  <span>{translations.copyKey}</span>
-                                </button>
-                              </div>
-                            )}
-                          </div>
-
-                          {order.licenseKey ? (
-                            <div className="space-y-4">
-                              <div className="bg-slate-50 border border-slate-150 rounded-xl p-3 flex items-center justify-between font-mono">
-                                <span className="text-xs text-slate-700 font-bold select-all overflow-x-auto whitespace-nowrap scrollbar-none">{order.licenseKey}</span>
-                                <span className="text-[9px] text-emerald-600 font-black tracking-wider uppercase ml-2 flex items-center gap-1 shrink-0 bg-emerald-50 px-2 py-0.5 rounded-full">
-                                  <Check className="w-3 h-3" /> LIVE
-                                </span>
-                              </div>
-
-                              {/* NEW Quota Section for Customer Dashboard */}
-                              <div className="bg-white border border-slate-100 rounded-xl p-4 shadow-sm space-y-3">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-2">
-                                    <div className="p-1.5 bg-indigo-50 rounded-lg text-indigo-600">
-                                      <RefreshCw className="w-3.5 h-3.5" />
-                                    </div>
-                                    <h4 className="text-[10px] font-black text-slate-900 uppercase">News Rewrite Quota</h4>
-                                  </div>
-                                  <div className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
-                                    {order.tier} Plan
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-4">
-                                  <div className="space-y-1">
-                                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wide">Consumed</p>
-                                    <p className="text-sm font-black text-slate-900">{order.usedNews || 0}</p>
-                                  </div>
-                                  <div className="space-y-1">
-                                    <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wide">Remaining</p>
-                                    <p className="text-sm font-black text-emerald-600">{order.remainingNews || 0}</p>
-                                  </div>
-                                </div>
-
-                                <div className="pt-1">
-                                  <div className="flex justify-between items-center mb-1.5">
-                                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tighter">Usage Progress</span>
-                                    <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">
-                                      {Math.round(((order.usedNews || 0) / (order.totalNewsQuota || 1)) * 100)}%
-                                    </span>
-                                  </div>
-                                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden border border-slate-100">
-                                    <div 
-                                      className="h-full bg-indigo-500 rounded-full transition-all duration-1000"
-                                      style={{ width: `${Math.min(100, ((order.usedNews || 0) / (order.totalNewsQuota || 1)) * 100)}%` }}
-                                    ></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : (
-                            <p className="text-xs text-slate-400 italic">Key generation in progress...</p>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
+                <CustomerLicensingPortal user={user} language={language} />
               </motion.div>
             )}
 

@@ -58,6 +58,9 @@ class Plugin {
             add_action( 'add_meta_boxes', [ $this, 'add_source_image_meta_box' ] );
             add_action( 'save_post', [ $this, 'save_source_image_meta' ] );
         }
+
+        // Initialize Frontend SEO handler
+        new Frontend_SEO();
         
         // Listen to WP-Cron events
         add_action( 'ainap_cron_fetch_news_event', [ $this, 'run_news_publishing_process' ] );
@@ -274,24 +277,20 @@ class Plugin {
         
         Logger::log( sprintf( __( '[Trace ID: %s] Initiating scheduled news publishing process.', 'ai-news-auto-publisher' ), $trace_id ), 'info', $trace_id );
         
-        $is_licensed = License_Manager::is_activated();
-        if ( ! $is_licensed ) {
-            // Check how many free posts were published in the last 24 hours
-            $free_published = get_option( 'ainap_free_published_timestamps', [] );
-            $now = time();
-            // Filter out timestamps older than 24 hours
-            $free_published = array_filter( $free_published, function( $timestamp ) use ( $now ) {
-                return ( $now - $timestamp ) < 86400;
-            } );
-            update_option( 'ainap_free_published_timestamps', $free_published );
-
-            if ( count( $free_published ) >= 3 ) {
-                Logger::log( __( 'WP-Cron Free Tier Limit: You have reached the limit of 3 published articles per 24 hours on the Free Trial. Please upgrade to a Premium Membership to unlock unlimited auto-publishing.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
-                Post_Publisher::destroy_duplicate_cache( $trace_id );
-                return false;
-            }
-            Logger::log( sprintf( __( 'Running on Free Trial Tier. Automated publications in last 24h: %d/3.', 'ai-news-auto-publisher' ), count( $free_published ) ), 'info', $trace_id );
+        $status = License_Manager::get_license_status();
+        if ( $status === 'PENDING_APPROVAL' ) {
+            $val_res = License_Manager::validate_remote();
+            $status = isset( $val_res['status'] ) ? $val_res['status'] : License_Manager::get_license_status();
         }
+
+        if ( $status !== 'ACTIVE' ) {
+            Logger::log( sprintf( __( '[Trace ID: %s] License status is "%s". Premium auto-publishing, quota sync, and heartbeat are disabled.', 'ai-news-auto-publisher' ), $trace_id, $status ), 'warning', $trace_id );
+            Post_Publisher::destroy_duplicate_cache( $trace_id );
+            return false;
+        }
+
+        // Send heartbeat for active license
+        License_Manager::send_heartbeat();
 
         $settings = get_option( 'ainap_settings', [] );
         $api_key  = isset( $settings['api_key'] ) ? trim( $settings['api_key'] ) : '';
@@ -444,20 +443,8 @@ class Plugin {
 
                 // Global License Quota Check (Per Article)
                 if ( ! License_Manager::can_publish() ) {
-                    Logger::log( __( 'Trial limit reached during process. Stopping.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
+                    Logger::log( __( 'License quota or validity limit reached during process. Stopping.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
                     break 2;
-                }
-
-                if ( ! $is_licensed ) {
-                    $free_published = get_option( 'ainap_free_published_timestamps', [] );
-                    $now = time();
-                    $free_published = array_filter( $free_published, function( $timestamp ) use ( $now ) {
-                        return ( $now - $timestamp ) < 86400;
-                    } );
-                    if ( count( $free_published ) >= 3 ) {
-                        Logger::log( __( 'WP-Cron Free Tier Limit: Daily limit of 3 articles per 24 hours reached. Skipping remaining feed entries.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
-                        break 2;
-                    }
                 }
 
                 // Generate individual immutable article Trace ID

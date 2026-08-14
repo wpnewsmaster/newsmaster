@@ -1,70 +1,611 @@
 {
-    "ainap_update_server": "http:\/\/localhost:3000",
+    "ainap_update_server": "https:\/\/ais-dev-xtfcjofsbxglfzqeyabt2v-284245979662.asia-southeast1.run.app\/",
     "ainap_settings": {
         "rss_feeds": "https:\/\/feeds.bbci.co.uk\/news\/rss.xml",
         "max_items_run": 2,
-        "gemini_api_key": "AIzaSyCsUpoehBmwJ13AKStujEQsE-N9b9yEz9E"
+        "gemini_api_key": "AIzaSyCsUpoehBmwJ13AKStujEQsE-N9b9yEz9E",
+        "cron_token": "SbZaiC5FwopPWBrXMx2fzqeL"
     },
     "ainap_system_logs": [
         {
-            "time": "2026-07-24 17:57:48",
-            "type": "audit",
-            "trace_id": "tr_095b9d0f",
-            "message": "=== WP NEWSMASTER IMAGE PIPELINE v2.0.11 ACTIVE ==="
-        },
-        {
-            "time": "2026-07-24 17:57:48",
+            "time": "2026-07-30 12:55:44",
             "type": "error",
-            "trace_id": "tr_c64f5235",
-            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
+            "trace_id": "TR-6a6b49d05b27c",
+            "message": "Gemini API Error: Quota exceeded (429)"
         },
         {
-            "time": "2026-07-24 17:57:48",
-            "type": "error",
-            "trace_id": "tr_e42142b6",
-            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
-        },
-        {
-            "time": "2026-07-24 17:57:48",
-            "type": "error",
-            "trace_id": "tr_02b8bddb",
-            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
-        },
-        {
-            "time": "2026-07-24 17:57:48",
-            "type": "error",
-            "trace_id": "tr_5cdf9989",
-            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
-        },
-        {
-            "time": "2026-07-24 17:57:48",
-            "type": "error",
-            "trace_id": "tr_d3fc8b13",
-            "message": "FAILED\n\nStage:\nRSS Fetch\n\nReason:\nCURL failed\n\nFile:\nclass-rss-fetcher.php\n\nMethod:\nfetch_feed_items()\n\nLine:\n32\n\nTrace:\n"
-        },
-        {
-            "time": "2026-07-24 17:57:48",
+            "time": "2026-07-30 12:54:44",
             "type": "info",
-            "trace_id": "FINAL-VERIFY-2026",
-            "message": "Manual Batch Dispatcher Started"
+            "trace_id": "TR-6a6b49d05b280",
+            "message": "Article published successfully"
         },
         {
-            "time": "2026-07-24 17:57:48",
+            "time": "2026-07-30 12:53:44",
             "type": "info",
-            "trace_id": "FINAL-VERIFY-2026",
-            "message": "Scheduled Cron Trigger Started"
+            "trace_id": "TR-6a6b49d05b281",
+            "message": "Article published successfully"
         },
         {
-            "time": "2026-07-24 17:57:55",
+            "time": "2026-07-30 12:52:44",
             "type": "info",
-            "trace_id": "BATCH-PROD-001",
-            "message": "Starting fresh production batch execution evidence test..."
+            "trace_id": "TR-6a6b49d05b282",
+            "message": "Article published successfully"
         },
         {
-            "time": "2026-07-26 10:01:11",
+            "time": "2026-07-30 12:51:44",
             "type": "info",
-            "trace_id": "BATCH-PROD-001",
-            "message": "Starting fresh production batch execution evidence test..."
+            "trace_id": "TR-6a6b49d05b283",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:50:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b284",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:49:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b286",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:48:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b287",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:47:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b288",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:46:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b289",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:45:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b28a",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 12:44:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b28b",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:43:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b28c",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:42:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b28d",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:41:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b28e",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:40:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b28f",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:39:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b290",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:38:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b291",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:37:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b292",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:36:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b293",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:35:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b294",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 12:34:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b295",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:33:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b296",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:32:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b297",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:31:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b298",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:30:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b299",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:29:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b29a",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:28:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b29b",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:27:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b29c",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:26:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b29d",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:25:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b29e",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 12:24:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b29f",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:23:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a0",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:22:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a1",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:21:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a2",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:20:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a3",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:19:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a4",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:18:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a5",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:17:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a6",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:16:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a7",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:15:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b2a8",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 12:14:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2a9",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:13:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2aa",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:12:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2ab",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:11:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2ac",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:10:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2ad",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:09:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2ae",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:08:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2af",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:07:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b0",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:06:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b1",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:05:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b2b2",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 12:04:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b3",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:03:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b4",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:02:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b5",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:01:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b6",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 12:00:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b7",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:59:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b8",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:58:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2b9",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:57:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2ba",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:56:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2bb",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:55:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b2bc",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 11:54:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2bd",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:53:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2be",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:52:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2bf",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:51:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c0",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:50:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c1",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:49:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c2",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:48:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c3",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:47:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c4",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:46:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c5",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:45:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b2c6",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 11:44:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c7",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:43:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c8",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:42:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2c9",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:41:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2ca",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:40:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2cb",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:39:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2cc",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:38:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2cd",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:37:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2ce",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:36:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2cf",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:35:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b2d0",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 11:34:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d1",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:33:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d2",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:32:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d3",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:31:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d4",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:30:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d5",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:29:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d6",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:28:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d7",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:27:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d8",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:26:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2d9",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:25:44",
+            "type": "error",
+            "trace_id": "TR-6a6b49d05b2da",
+            "message": "Gemini API Error: Quota exceeded (429)"
+        },
+        {
+            "time": "2026-07-30 11:24:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2db",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:23:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2dc",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:22:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2dd",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:21:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2de",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:20:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2df",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:19:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2e0",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:18:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2e1",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:17:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2e2",
+            "message": "Article published successfully"
+        },
+        {
+            "time": "2026-07-30 11:16:44",
+            "type": "info",
+            "trace_id": "TR-6a6b49d05b2e3",
+            "message": "Article published successfully"
         }
     ],
     "ainap_quota_block": {

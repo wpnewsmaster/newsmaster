@@ -58,10 +58,12 @@ class Plugin {
             add_action( 'add_meta_boxes', [ $this, 'add_source_image_meta_box' ] );
             add_action( 'save_post', [ $this, 'save_source_image_meta' ] );
         }
+
+        // Initialize Frontend SEO handler
+        new Frontend_SEO();
         
         // Listen to WP-Cron events
         add_action( 'ainap_cron_fetch_news_event', [ $this, 'run_news_publishing_process' ] );
-        add_action( 'ainap_cron_process_queue_event', [ Queue_Manager::class, 'process_queue_batch' ] );
 
         // Listen to external/centralized cron GET requests
         add_action( 'init', [ $this, 'check_external_cron_trigger' ] );
@@ -108,10 +110,6 @@ class Plugin {
                 }
             } else {
                 wp_schedule_event( time(), $interval, 'ainap_cron_fetch_news_event' );
-            }
-
-            if ( ! wp_next_scheduled( 'ainap_cron_process_queue_event' ) ) {
-                wp_schedule_event( time(), 'five_minutes', 'ainap_cron_process_queue_event' );
             }
         }
 
@@ -279,24 +277,20 @@ class Plugin {
         
         Logger::log( sprintf( __( '[Trace ID: %s] Initiating scheduled news publishing process.', 'ai-news-auto-publisher' ), $trace_id ), 'info', $trace_id );
         
-        $is_licensed = License_Manager::is_activated();
-        if ( ! $is_licensed ) {
-            // Check how many free posts were published in the last 24 hours
-            $free_published = get_option( 'ainap_free_published_timestamps', [] );
-            $now = time();
-            // Filter out timestamps older than 24 hours
-            $free_published = array_filter( $free_published, function( $timestamp ) use ( $now ) {
-                return ( $now - $timestamp ) < 86400;
-            } );
-            update_option( 'ainap_free_published_timestamps', $free_published );
-
-            if ( count( $free_published ) >= 3 ) {
-                Logger::log( __( 'WP-Cron Free Tier Limit: You have reached the limit of 3 published articles per 24 hours on the Free Trial. Please upgrade to a Premium Membership to unlock unlimited auto-publishing.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
-                Post_Publisher::destroy_duplicate_cache( $trace_id );
-                return false;
-            }
-            Logger::log( sprintf( __( 'Running on Free Trial Tier. Automated publications in last 24h: %d/3.', 'ai-news-auto-publisher' ), count( $free_published ) ), 'info', $trace_id );
+        $status = License_Manager::get_license_status();
+        if ( $status === 'PENDING_APPROVAL' ) {
+            $val_res = License_Manager::validate_remote();
+            $status = isset( $val_res['status'] ) ? $val_res['status'] : License_Manager::get_license_status();
         }
+
+        if ( $status !== 'ACTIVE' ) {
+            Logger::log( sprintf( __( '[Trace ID: %s] License status is "%s". Premium auto-publishing, quota sync, and heartbeat are disabled.', 'ai-news-auto-publisher' ), $trace_id, $status ), 'warning', $trace_id );
+            Post_Publisher::destroy_duplicate_cache( $trace_id );
+            return false;
+        }
+
+        // Send heartbeat for active license
+        License_Manager::send_heartbeat();
 
         $settings = get_option( 'ainap_settings', [] );
         $api_key  = isset( $settings['api_key'] ) ? trim( $settings['api_key'] ) : '';
@@ -325,9 +319,7 @@ class Plugin {
             }
         }
 
-        // Allow continuing if there are keys in the Key Pool, even if legacy API key is empty
-        $healthy_keys = Key_Pool_Manager::get_healthy_keys();
-        if ( empty( $api_key ) && empty( $healthy_keys ) ) {
+        if ( empty( $api_key ) ) {
             Logger::log( __( 'Process aborted: Gemini API Key is missing. Configure it in plugin settings.', 'ai-news-auto-publisher' ), 'error', $trace_id );
             Post_Publisher::destroy_duplicate_cache( $trace_id );
             return false;
@@ -347,12 +339,7 @@ class Plugin {
         $author_id   = isset( $settings['author_id'] ) ? intval( $settings['author_id'] ) : 1;
         
         // License and Quota Check
-        if ( Quota_Manager::is_blocked() ) {
-            Logger::log( __( 'Gemini Quota Block Active. Terminating scheduled news publishing process and deferring articles.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
-            Post_Publisher::destroy_duplicate_cache( $trace_id );
-            return false;
-        }
-                if ( ! License_Manager::can_publish() ) {
+        if ( ! License_Manager::can_publish() ) {
             $remaining = License_Manager::get_remaining_trial_articles();
             if ( $remaining <= 0 ) {
                 Logger::log( __( 'Your 3-Day Trial has reached the maximum publishing limit (30 articles). Upgrade your license to continue publishing.', 'ai-news-auto-publisher' ), 'error', $trace_id );
@@ -454,27 +441,10 @@ class Plugin {
                     break 2;
                 }
 
-                if ( Quota_Manager::is_blocked() ) {
-                    Logger::log( __( 'Gemini Quota Block Active. Terminating scheduled news publishing process and deferring articles.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
-                    break 2;
-                }
-
                 // Global License Quota Check (Per Article)
                 if ( ! License_Manager::can_publish() ) {
-                    Logger::log( __( 'Trial limit reached during process. Stopping.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
+                    Logger::log( __( 'License quota or validity limit reached during process. Stopping.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
                     break 2;
-                }
-
-                if ( ! $is_licensed ) {
-                    $free_published = get_option( 'ainap_free_published_timestamps', [] );
-                    $now = time();
-                    $free_published = array_filter( $free_published, function( $timestamp ) use ( $now ) {
-                        return ( $now - $timestamp ) < 86400;
-                    } );
-                    if ( count( $free_published ) >= 3 ) {
-                        Logger::log( __( 'WP-Cron Free Tier Limit: Daily limit of 3 articles per 24 hours reached. Skipping remaining feed entries.', 'ai-news-auto-publisher' ), 'warning', $trace_id );
-                        break 2;
-                    }
                 }
 
                 // Generate individual immutable article Trace ID
@@ -618,38 +588,52 @@ class Plugin {
 
                 Logger::log( sprintf( '[Trace ID: %s] Freshness Passed', $item_trace_id ), 'success', $item_trace_id );
 
-                // --- CANDIDATE FILTERING ---
-                $src_content_clean = wp_strip_all_tags( ! empty( $item['content'] ) ? $item['content'] : $item['description'] );
-                $src_words_arr = preg_split( '/\s+/u', trim( $src_content_clean ), -1, PREG_SPLIT_NO_EMPTY );
-                $src_words = is_array( $src_words_arr ) ? count( $src_words_arr ) : 0;
-                if ( $src_words < 20 ) {
-                    Logger::log( sprintf( 'Feed: %s | Article: "%s" | Exit Stage: Content Depth Validation | Exit Reason: Source article is too short (%d words).', esc_url($feed_url), esc_html($item['title']), $src_words ), 'warning', $item_trace_id );
-                    $total_failed++;
-                    continue;
+                Logger::log( sprintf( __( 'Processing original item: "%s"', 'ai-news-auto-publisher' ), esc_html( $item['title'] ) ), 'info', $item_trace_id );
+
+                // Use Centralized Multilingual Publishing Architecture
+                $article_results = Post_Publisher::publish_multilingual_article( $item, $settings, $api_key, $item_trace_id );
+                
+                $total_published  += $article_results['published'];
+                $total_duplicates += $article_results['duplicates'];
+                $total_failed     += $article_results['failed'];
+
+                // Accumulate stage timings
+                foreach ( $stage_timings as $stage => $val ) {
+                    if ( isset( $article_results['timings'][$stage] ) ) {
+                        $stage_timings[$stage] += $article_results['timings'][$stage];
+                        if ( $article_results['timings'][$stage] > $stage_max_timings[$stage] ) {
+                            $stage_max_timings[$stage] = $article_results['timings'][$stage];
+                        }
+                    }
                 }
-                if ( empty( $item['has_real_image'] ) && empty( $item['image'] ) ) {
-                    Logger::log( sprintf( 'Feed: %s | Article: "%s" | Exit Stage: Image Validation | Exit Reason: No valid featured image found in feed.', esc_url($feed_url), esc_html($item['title']) ), 'warning', $item_trace_id );
-                    $total_failed++;
-                    continue;
+
+                // Accumulate error categories
+                foreach ( $errors_count as $cat => $val ) {
+                    if ( isset( $article_results['errors'][$cat] ) ) {
+                        $errors_count[$cat] += $article_results['errors'][$cat];
+                    }
                 }
 
-
-                Logger::log( sprintf( __( 'Staging item into local DB queue: "%s"', 'ai-news-auto-publisher' ), esc_html( $item['title'] ) ), 'info', $item_trace_id );
-
-                // 1. Stage raw item into Queue Table
-                $queue_id = Queue_Manager::enqueue_item( $item, $feed_url, $item_trace_id );
-
-                // 2. Run Queue Worker to process queued items
-                $worker_batch = Queue_Manager::process_queue_batch( 5 );
-
-                $total_published  += isset( $worker_batch['published'] ) ? $worker_batch['published'] : 0;
-                $total_duplicates += isset( $worker_batch['duplicates'] ) ? $worker_batch['duplicates'] : 0;
-                $total_failed     += isset( $worker_batch['failed'] ) ? $worker_batch['failed'] : 0;
-                $total_deferred   = isset( $worker_batch['deferred'] ) ? ( isset( $total_deferred ) ? $total_deferred + $worker_batch['deferred'] : $worker_batch['deferred'] ) : ( isset( $total_deferred ) ? $total_deferred : 0 );
-
-                if ( isset( $worker_batch['deferred'] ) && $worker_batch['deferred'] > 0 ) {
-                    Logger::log( sprintf( '[Trace ID: %s] Gemini quota exceeded (429). Item safely held in queue for automatic retry. Pausing feed loop.', $item_trace_id ), 'warning', $trace_id );
-                    break 2;
+                if ( $article_results['published'] > 0 ) {
+                    $total_articles_published++;
+                    
+                    // Register timestamp for Free tier limits
+                    if ( ! $is_licensed ) {
+                        $free_published = get_option( 'ainap_free_published_timestamps', [] );
+                        for ($i=0; $i<$article_results['published']; $i++) {
+                            $free_published[] = time();
+                        }
+                        update_option( 'ainap_free_published_timestamps', $free_published );
+                    }
+                } else {
+                    Logger::log( sprintf( 
+                        'Feed: %s | Article: "%s" | PubDate: %s | Normalized: %s | Current: %s | Exit Stage: Article Processing Loop | Exit Reason: Failed to translate/rewrite or insert post', 
+                        esc_url($feed_url),
+                        esc_html($item['title']),
+                        $published_at,
+                        !empty($pub_timestamp) ? date('Y-m-d H:i:s', $pub_timestamp) : 'N/A',
+                        date('Y-m-d H:i:s', time())
+                    ), 'error', $item_trace_id );
                 }
             }
         }
@@ -658,12 +642,9 @@ class Plugin {
         Post_Publisher::destroy_duplicate_cache( $trace_id );
 
         $total_duration = microtime( true ) - $sync_start_time;
-        $memory_usage = memory_get_usage( true );
-        $peak_memory = memory_get_peak_usage( true );
 
         // Logging complete performance benchmark profiler
         Logger::log( sprintf( '[Trace ID: %s] === PERFORMANCE BENCHMARK PROFILER ===', $trace_id ), 'info', $trace_id );
-        Logger::log( sprintf( '[Trace ID: %s] Peak Memory Usage: %.2f MB | Current Memory: %.2f MB', $trace_id, $peak_memory / 1024 / 1024, $memory_usage / 1024 / 1024 ), 'info', $trace_id );
         foreach ( $stage_timings as $stage => $accumulated ) {
             $avg = ($total_fetched > 0) ? ($accumulated / $total_fetched) : 0;
             Logger::log( sprintf( 
@@ -690,16 +671,9 @@ class Plugin {
             ), 'info', $trace_id );
         }
 
-        $failed_count = $errors_count['gemini'] + $errors_count['image'] + $errors_count['database'] + (isset($errors_count['google_index']) ? $errors_count['google_index'] : 0);
-        $skipped_count = $errors_count['duplicate'] + $errors_count['freshness'];
-        $deferred_count = isset($total_deferred) ? $total_deferred : 0;
-
         $pipeline_summary = "Pipeline Summary\n\n";
         $pipeline_summary .= "Processed:\n" . $total_fetched . "\n\n";
         $pipeline_summary .= "Published:\n" . $total_published . "\n\n";
-        $pipeline_summary .= "Failed:\n" . $failed_count . "\n\n";
-        $pipeline_summary .= "Skipped:\n" . $skipped_count . "\n\n";
-        $pipeline_summary .= "Deferred:\n" . $deferred_count . "\n\n";
         $pipeline_summary .= "Duplicate:\n" . $errors_count['duplicate'] . "\n\n";
         $pipeline_summary .= "Freshness Skip:\n" . $errors_count['freshness'] . "\n\n";
         $pipeline_summary .= "Gemini Failed:\n" . $errors_count['gemini'] . "\n\n";
@@ -710,22 +684,6 @@ class Plugin {
         $pipeline_summary .= "Google Index Failed:\n" . $google_failed;
 
         Logger::log( $pipeline_summary, 'info', $trace_id );
-
-        // Update production metrics with performance data
-        $metrics = get_option( 'ainap_production_metrics', [] );
-        $metrics['rss_fetch_time_sum'] = (isset($metrics['rss_fetch_time_sum']) ? $metrics['rss_fetch_time_sum'] : 0) + $stage_timings['rss_fetch'];
-        $metrics['gemini_time_sum'] = (isset($metrics['gemini_time_sum']) ? $metrics['gemini_time_sum'] : 0) + $stage_timings['ai_rewrite'];
-        $metrics['image_time_sum'] = (isset($metrics['image_time_sum']) ? $metrics['image_time_sum'] : 0) + $stage_timings['image_download'];
-        $metrics['db_time_sum'] = (isset($metrics['db_time_sum']) ? $metrics['db_time_sum'] : 0) + $stage_timings['database_insert'];
-        $metrics['publish_count'] = (isset($metrics['publish_count']) ? $metrics['publish_count'] : 0) + $total_published;
-        
-        if ($total_published > 0) {
-            $metrics['last_success_publish'] = date('Y-m-d H:i:s');
-        }
-        if ($total_failed > 0) {
-            $metrics['last_failed_publish'] = date('Y-m-d H:i:s');
-        }
-        update_option( 'ainap_production_metrics', $metrics );
 
         return [
             'fetched'    => $total_fetched,
@@ -3082,7 +3040,7 @@ class Plugin {
             return $text;
         }
 
-        // 3. Dynamic API Translation using Model_Registry selected model
+        // 3. Dynamic API Translation using fast gemini-3.1-flash-lite
         $prompt = "You are a professional translator. Translate the following short text or phrase from the source website language into the target language. Do not add any explanation, extra text, or formatting. Keep the translation natural and contextually appropriate for a news website UI. Do not translate HTML tags or URLs.\nTarget Language: " . $target_lang . "\nText to translate: " . $text;
 
         $payload = [
@@ -3099,8 +3057,30 @@ class Plugin {
             ]
         ];
 
-        $configured_model = \AINAP\Includes\Gemini_Client::get_model();
-        $response = \AINAP\Includes\Gemini_Client::request( $payload, 'ui_translation', $configured_model, 'ui_string_translation', 0 );
+        $candidate_model = 'gemini-3.1-flash-lite';
+        $url = "https://generativelanguage.googleapis.com/v1/models/{$candidate_model}:generateContent?key=" . urlencode( $api_key );
+
+        $response = \wp_remote_post( $url, [
+            'timeout'   => 5,
+            'sslverify' => false,
+            'headers'   => [
+                'Content-Type' => 'application/json'
+            ],
+            'body'      => wp_json_encode( $payload )
+        ] );
+
+        if ( \is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
+            $candidate_model = 'gemini-2.5-flash';
+            $url = "https://generativelanguage.googleapis.com/v1/models/{$candidate_model}:generateContent?key=" . urlencode( $api_key );
+            $response = \wp_remote_post( $url, [
+                'timeout'   => 5,
+                'sslverify' => false,
+                'headers'   => [
+                    'Content-Type' => 'application/json'
+                ],
+                'body'      => wp_json_encode( $payload )
+            ] );
+        }
 
         if ( ! \is_wp_error( $response ) && wp_remote_retrieve_response_code( $response ) === 200 ) {
             $body = wp_remote_retrieve_body( $response );

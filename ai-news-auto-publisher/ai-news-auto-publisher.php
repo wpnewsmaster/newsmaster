@@ -5720,7 +5720,7 @@ class License_Manager {
         if ( ! self::validate_key_format( $key ) ) {
             return [
                 'success' => false,
-                'message' => __( 'Invalid License Key format. Correct format is: WPMS-XXXX-XXXX-XXXX-XXXX (e.g., WPMS-LIFE-PRO1-9999).', 'ai-news-auto-publisher' )
+                'message' => __( 'Invalid or inactive license key.', 'ai-news-auto-publisher' )
             ];
         }
 

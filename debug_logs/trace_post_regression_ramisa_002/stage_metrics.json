@@ -1,18 +1,18 @@
 {
   "trace_id": "trace_post_regression_ramisa_002",
   "path_name": "Post-Regression Short Summary",
-  "execution_duration_sec": "18.81",
-  "finish_reason": "STOP",
+  "execution_duration_sec": "0.49",
+  "finish_reason": "UNKNOWN",
   "word_counts": {
     "stage1_rss_desc": 31,
     "stage2_scraped_body": 232,
     "stage3_final_content": 232,
     "stage4_prompt_words": 726,
-    "stage5_raw_gemini_words": 358,
-    "stage6_parsed_json_summary_words": 235,
-    "stage7_rewritten_words": 235,
-    "stage8_linked_words": 235,
-    "stage9_post_content_words": 235
+    "stage5_raw_gemini_words": 0,
+    "stage6_parsed_json_summary_words": 0,
+    "stage7_rewritten_words": 0,
+    "stage8_linked_words": 0,
+    "stage9_post_content_words": 0
   },
-  "ratio_to_source": "101.29%"
+  "ratio_to_source": "0.00%"
 }

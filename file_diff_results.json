@@ -1,0 +1,193 @@
+{
+  "only_in_wp": [
+    "includes/class-admin-settings.php",
+    "ai-news-auto-publisher.php"
+  ],
+  "only_in_ts": [
+    "wp-newsmaster.php",
+    "admin/class-admin-settings.php",
+    "includes/class-updater.php"
+  ],
+  "diff_summary": [
+    {
+      "file": "TRIAL-LICENSE.txt",
+      "exact_match": true,
+      "wp_bytes": 1181,
+      "wp_lines": 29,
+      "ts_bytes": 1181,
+      "ts_lines": 29,
+      "diff_bytes": 0,
+      "diff_lines": 0
+    },
+    {
+      "file": "cron-pinger.php",
+      "exact_match": false,
+      "wp_bytes": 24738,
+      "wp_lines": 498,
+      "ts_bytes": 24745,
+      "ts_lines": 498,
+      "diff_bytes": -7,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-gemini-client.php",
+      "exact_match": false,
+      "wp_bytes": 26359,
+      "wp_lines": 495,
+      "ts_bytes": 26446,
+      "ts_lines": 495,
+      "diff_bytes": -87,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-gemini-translator.php",
+      "exact_match": false,
+      "wp_bytes": 20081,
+      "wp_lines": 363,
+      "ts_bytes": 20251,
+      "ts_lines": 363,
+      "diff_bytes": -170,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-instant-indexer.php",
+      "exact_match": false,
+      "wp_bytes": 4824,
+      "wp_lines": 122,
+      "ts_bytes": 4825,
+      "ts_lines": 122,
+      "diff_bytes": -1,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-key-pool-manager.php",
+      "exact_match": false,
+      "wp_bytes": 23765,
+      "wp_lines": 645,
+      "ts_bytes": 23766,
+      "ts_lines": 645,
+      "diff_bytes": -1,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-license-manager.php",
+      "exact_match": false,
+      "wp_bytes": 18263,
+      "wp_lines": 459,
+      "ts_bytes": 20453,
+      "ts_lines": 519,
+      "diff_bytes": -2190,
+      "diff_lines": -60
+    },
+    {
+      "file": "includes/class-localization.php",
+      "exact_match": false,
+      "wp_bytes": 5725,
+      "wp_lines": 147,
+      "ts_bytes": 5726,
+      "ts_lines": 147,
+      "diff_bytes": -1,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-logger.php",
+      "exact_match": false,
+      "wp_bytes": 4617,
+      "wp_lines": 138,
+      "ts_bytes": 4651,
+      "ts_lines": 138,
+      "diff_bytes": -34,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-model-registry.php",
+      "exact_match": false,
+      "wp_bytes": 9423,
+      "wp_lines": 253,
+      "ts_bytes": 10627,
+      "ts_lines": 275,
+      "diff_bytes": -1204,
+      "diff_lines": -22
+    },
+    {
+      "file": "includes/class-plugin.php",
+      "exact_match": false,
+      "wp_bytes": 138747,
+      "wp_lines": 3180,
+      "ts_bytes": 138095,
+      "ts_lines": 3169,
+      "diff_bytes": 652,
+      "diff_lines": 11
+    },
+    {
+      "file": "includes/class-post-publisher.php",
+      "exact_match": false,
+      "wp_bytes": 77190,
+      "wp_lines": 1348,
+      "ts_bytes": 77483,
+      "ts_lines": 1348,
+      "diff_bytes": -293,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-queue-manager.php",
+      "exact_match": false,
+      "wp_bytes": 14196,
+      "wp_lines": 381,
+      "ts_bytes": 14265,
+      "ts_lines": 381,
+      "diff_bytes": -69,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-quota-manager.php",
+      "exact_match": false,
+      "wp_bytes": 858,
+      "wp_lines": 34,
+      "ts_bytes": 859,
+      "ts_lines": 34,
+      "diff_bytes": -1,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-rss-fetcher.php",
+      "exact_match": false,
+      "wp_bytes": 59946,
+      "wp_lines": 1263,
+      "ts_bytes": 60058,
+      "ts_lines": 1263,
+      "diff_bytes": -112,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-seo-compat.php",
+      "exact_match": false,
+      "wp_bytes": 5170,
+      "wp_lines": 124,
+      "ts_bytes": 5191,
+      "ts_lines": 124,
+      "diff_bytes": -21,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-seo-schema.php",
+      "exact_match": false,
+      "wp_bytes": 4376,
+      "wp_lines": 130,
+      "ts_bytes": 4381,
+      "ts_lines": 130,
+      "diff_bytes": -5,
+      "diff_lines": 0
+    },
+    {
+      "file": "includes/class-seo-validator.php",
+      "exact_match": false,
+      "wp_bytes": 4033,
+      "wp_lines": 84,
+      "ts_bytes": 4034,
+      "ts_lines": 84,
+      "diff_bytes": -1,
+      "diff_lines": 0
+    }
+  ]
+}

@@ -78,20 +78,62 @@ export interface NewsQuota {
   }>;
 }
 
+export type LicenseStatusType = 
+  | "UNACTIVATED"
+  | "PENDING_APPROVAL"
+  | "ACTIVE"
+  | "SUSPENDED"
+  | "EXPIRED"
+  | "REVOKED"
+  | "active"
+  | "inactive"
+  | "suspended";
+
+export type ActivationRequestStatus = 
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED";
+
+export interface ActivationRequest {
+  requestId: string;
+  licenseKey: string;
+  orderId: string;
+  userId: string;
+  customerEmail: string;
+  requestedDomain: string;
+  normalizedDomain: string;
+  requestStatus: ActivationRequestStatus;
+  requestedAt: string;
+  approvedAt?: string;
+  rejectedAt?: string;
+  approvedBy?: string;
+  rejectedBy?: string;
+  rejectionReason?: string;
+  ipAddress?: string;
+  pluginVersion?: string;
+  wordpressVersion?: string;
+  siteUrl?: string;
+}
+
 export interface LicenseRecord {
   id: string;
   licenseKey: string;
-  status: "active" | "inactive" | "suspended";
+  status: LicenseStatusType;
   boundDomain?: string;
   siteUrl?: string;
-  activatedAt: any;
-  lastSeen: any;
+  activatedAt?: any;
+  expiresAt?: any;
+  lastSeen?: any;
+  orderId?: string;
+  userId?: string;
+  customerEmail?: string;
   // Quota fields
   planId?: string;
   planName?: string;
-  includedNews: number;
-  bonusNews: number;
-  totalNewsQuota: number;
-  usedNews: number;
-  remainingNews: number;
+  includedNews?: number;
+  bonusNews?: number;
+  totalNewsQuota?: number;
+  usedNews?: number;
+  remainingNews?: number;
 }

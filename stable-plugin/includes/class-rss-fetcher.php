@@ -315,21 +315,49 @@ class Rss_Fetcher {
     }
 
     /**
-     * Scrape OpenGraph cover/thumbnail image from the original article link
+     * Cache for fetched article HTML to prevent duplicate HTTP requests
+     *
+     * @var array
      */
-    public static function scrape_og_image( $url ) {
+    private static $html_cache = [];
+
+    /**
+     * Fetch article HTML securely with in-memory caching
+     *
+     * @param string $url Article URL.
+     * @return string Raw HTML body or empty string on failure.
+     */
+    public static function fetch_article_html( $url ) {
         if ( empty( $url ) || ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
             return '';
         }
+
+        if ( isset( self::$html_cache[ $url ] ) ) {
+            return self::$html_cache[ $url ];
+        }
+
         $response = wp_remote_get( $url, array(
             'timeout'    => 8, // Safe timeout for background processing
             'user-agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-            'sslverify'  => false
+            'sslverify'  => false,
         ) );
+
         if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
+            self::$html_cache[ $url ] = '';
             return '';
         }
+
         $html = wp_remote_retrieve_body( $response );
+        self::$html_cache[ $url ] = is_string( $html ) ? $html : '';
+
+        return self::$html_cache[ $url ];
+    }
+
+    /**
+     * Scrape OpenGraph cover/thumbnail image from the original article link
+     */
+    public static function scrape_og_image( $url ) {
+        $html = self::fetch_article_html( $url );
         if ( empty( $html ) ) {
             return '';
         }

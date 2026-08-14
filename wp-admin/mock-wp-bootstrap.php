@@ -1,4 +1,14 @@
 <?php
+define( 'ARRAY_A', 'ARRAY_A' );
+define( 'OBJECT', 'OBJECT' );
+
+define( 'MINUTE_IN_SECONDS', 60 );
+define( 'HOUR_IN_SECONDS',   60 * MINUTE_IN_SECONDS );
+define( 'DAY_IN_SECONDS',    24 * HOUR_IN_SECONDS );
+define( 'WEEK_IN_SECONDS',   7 * DAY_IN_SECONDS );
+define( 'MONTH_IN_SECONDS',  30 * DAY_IN_SECONDS );
+define( 'YEAR_IN_SECONDS',   365 * DAY_IN_SECONDS );
+
 if ( ! defined( 'ABSPATH' ) ) {
     define( 'ABSPATH', dirname(__DIR__) . '/' );
 }
@@ -73,6 +83,10 @@ class Mock_WPDB {
     public $posts = 'wp_posts';
     public $postmeta = 'wp_postmeta';
     public $num_queries = 0;
+
+    public function get_charset_collate() {
+        return 'utf8mb4_unicode_ci';
+    }
 
     public function prepare( $query, ...$args ) {
         $query = str_replace( "'%s'", "%s", $query );
@@ -194,6 +208,12 @@ function plugin_basename( $file ) {
 function admin_url( $path = '' ) {
     return '/wp-admin/' . $path;
 }
+function home_url( $path = '' ) {
+    return '/' . ltrim( $path, '/' );
+}
+function site_url( $path = '' ) {
+    return '/' . ltrim( $path, '/' );
+}
 function current_time( $type, $gmt = 0 ) {
     return date('Y-m-d H:i:s');
 }
@@ -220,6 +240,10 @@ function wp_nonce_field( $action = -1, $name = '_wpnonce', $referer = true, $ech
     if ( $echo ) echo $html;
     return $html;
 }
+function settings_fields( $option_group ) {
+    echo '<input type="hidden" name="option_page" value="' . esc_attr( $option_group ) . '">';
+}
+function do_settings_sections( $page ) {}
 function check_admin_referer( $action = -1, $query_arg = '_wpnonce' ) {
     return true;
 }
@@ -291,10 +315,67 @@ function wp_kses( $string, $allowed_html, $allowed_protocols = [] ) {
     return $string;
 }
 function esc_html( $val ) { return htmlspecialchars($val); }
+function esc_html_e( $text, $domain = 'default' ) { echo esc_html( $text ); }
 function esc_attr( $val ) { return htmlspecialchars($val); }
+function esc_attr_e( $text, $domain = 'default' ) { echo esc_attr( $text ); }
+function esc_attr__( $text, $domain = 'default' ) { return esc_attr( $text ); }
+function esc_js( $val ) { return addslashes($val); }
+function esc_textarea( $text ) { return htmlspecialchars($text); }
 function esc_url( $val ) { return $val; }
 function esc_url_raw( $val ) { return $val; }
 function absint( $val ) { return abs(intval($val)); }
+function size_format( $bytes, $decimals = 2 ) {
+    $quant = [
+        'TB' => 1099511627776,
+        'GB' => 1073741824,
+        'MB' => 1048576,
+        'KB' => 1024,
+        'B'  => 1,
+    ];
+    foreach ( $quant as $unit => $mag ) {
+        if ( doubleval($bytes) >= $mag ) {
+            return sprintf( '%1.' . $decimals . 'f %s', $bytes / $mag, $unit );
+        }
+    }
+    return '0 B';
+}
+function timer_stop( $display = 0, $precision = 3 ) { return '0.045'; }
+function selected( $selected, $current = true, $echo = true ) {
+    $html = ( (string) $selected === (string) $current ) ? ' selected="selected"' : '';
+    if ( $echo ) echo $html;
+    return $html;
+}
+function checked( $checked, $current = true, $echo = true ) {
+    $html = ( (string) $checked === (string) $current ) ? ' checked="checked"' : '';
+    if ( $echo ) echo $html;
+    return $html;
+}
+function disabled( $disabled, $current = true, $echo = true ) {
+    $html = ( (string) $disabled === (string) $current ) ? ' disabled="disabled"' : '';
+    if ( $echo ) echo $html;
+    return $html;
+}
+function wp_dropdown_users( $args = [] ) {
+    $selected = isset($args['selected']) ? $args['selected'] : '';
+    $name = isset($args['name']) ? $args['name'] : 'post_author';
+    $id = isset($args['id']) ? $args['id'] : $name;
+    echo '<select name="' . esc_attr($name) . '" id="' . esc_attr($id) . '">';
+    echo '<option value="1" ' . selected($selected, 1, false) . '>Admin User (ID: 1)</option>';
+    echo '</select>';
+}
+function wp_dropdown_categories( $args = [] ) {
+    $selected = isset($args['selected']) ? $args['selected'] : '';
+    $name = isset($args['name']) ? $args['name'] : 'cat';
+    $id = isset($args['id']) ? $args['id'] : $name;
+    echo '<select name="' . esc_attr($name) . '" id="' . esc_attr($id) . '">';
+    echo '<option value="1" ' . selected($selected, 1, false) . '>Uncategorized (ID: 1)</option>';
+    echo '</select>';
+}
+function get_categories( $args = [] ) {
+    return [
+        (object) [ 'term_id' => 1, 'name' => 'Uncategorized', 'slug' => 'uncategorized', 'count' => 0 ]
+    ];
+}
 function submit_button( $text = '', $type = 'primary', $name = 'submit', $wrap = true, $other_attributes = null ) {
     echo '<button type="submit" name="' . $name . '" class="button button-' . $type . '">' . $text . '</button>';
 }
@@ -709,7 +790,7 @@ function wp_remote_retrieve_header( $response, $header ) {
 }
 
 // Set up default update server option matching central license service
-update_option('ainap_update_server', 'http://localhost:3000');
+update_option('ainap_update_server', 'https://ais-dev-xtfcjofsbxglfzqeyabt2v-284245979662.asia-southeast1.run.app/');
 update_option('ainap_settings', [
     'rss_feeds' => "https://feeds.bbci.co.uk/news/rss.xml",
     'max_items_run' => 2,

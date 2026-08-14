@@ -16,10 +16,21 @@ class License_Manager {
     private static $data_option   = 'ainap_license_data';
 
     /**
+     * Get current normalized license status: UNACTIVATED, PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED, REVOKED, EXPIRED
+     */
+    public static function get_license_status() {
+        $status = strtoupper( trim( (string) get_option( self::$status_option, 'UNACTIVATED' ) ) );
+        if ( empty( $status ) || $status === 'INACTIVE' || $status === 'PENDING_APPROVAL' ) {
+            return 'UNACTIVATED';
+        }
+        return $status;
+    }
+
+    /**
      * Check if the premium license is active
      */
     public static function is_activated() {
-        return get_option( self::$status_option ) === 'active';
+        return self::get_license_status() === 'ACTIVE';
     }
 
     /**
@@ -38,11 +49,14 @@ class License_Manager {
             'email'           => '',
             'active_date'     => '',
             'expiry'          => '',
-            'domain'           => '',
-            'error'            => '',
-            'published_count'  => 0,
-            'publish_limit'    => 0,
-            'history'          => []
+            'domain'          => '',
+            'error'           => '',
+            'status'          => 'UNACTIVATED',
+            'message'         => '',
+            'rejection_reason'=> '',
+            'published_count' => 0,
+            'publish_limit'   => 0,
+            'history'         => []
         ];
         $stored = get_option( self::$data_option, [] );
         $data = array_merge( $default, is_array( $stored ) ? $stored : [] );
@@ -95,6 +109,7 @@ class License_Manager {
      */
     public static function increment_published_count() {
         if ( ! self::is_activated() ) {
+            // Quota MUST NEVER decrement unless status == ACTIVE
             return;
         }
         $data = self::get_license_data();
@@ -192,7 +207,7 @@ class License_Manager {
     }
 
     /**
-     * Activate a license key
+     * Activate a license key by sending activation request to website server
      */
     public static function activate( $key, $email = '' ) {
         $key = strtoupper( trim( $key ) );
@@ -200,7 +215,8 @@ class License_Manager {
         if ( ! self::validate_key_format( $key ) ) {
             return [
                 'success' => false,
-                'message' => __( 'Invalid License Key format. Correct format is: WPMS-XXXX-XXXX-XXXX-XXXX (e.g., WPMS-LIFE-PRO1-9999).', 'ai-news-auto-publisher' )
+                'status'  => 'REJECTED',
+                'message' => __( 'Invalid or inactive license key.', 'ai-news-auto-publisher' )
             ];
         }
 
@@ -244,74 +260,246 @@ class License_Manager {
             $domain = 'localhost';
         }
 
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
+        $activate_url = $server_url . '/api/v1/license/activate';
+
+        $payload = [
+            'license_key'    => $key,
+            'domain'         => $domain,
+            'site_url'       => site_url(),
+            'email'          => sanitize_email( $email ? $email : get_option( 'admin_email' ) ),
+            'wp_version'     => get_bloginfo( 'version' ),
+            'plugin_version' => AINAP_VERSION
+        ];
+
+        $response = wp_remote_post( $activate_url, [
+            'timeout'   => 15,
+            'sslverify' => false,
+            'headers'   => [ 'Content-Type' => 'application/json' ],
+            'body'      => wp_json_encode( $payload )
+        ] );
+
+        // Fallback to legacy activation endpoint if v1 route not found
+        if ( ! is_wp_error( $response ) && wp_remote_retrieve_response_code( $response ) === 404 ) {
+            $activate_url = $server_url . '/api/license/activate';
+            $response = wp_remote_post( $activate_url, [
+                'timeout'   => 15,
+                'sslverify' => false,
+                'headers'   => [ 'Content-Type' => 'application/json' ],
+                'body'      => wp_json_encode( $payload )
+            ] );
+        }
+
+        $status = 'UNACTIVATED';
+        $message = __( 'Activation failed or could not connect to server.', 'ai-news-auto-publisher' );
+        $rejection_reason = '';
+
+        if ( ! is_wp_error( $response ) ) {
+            $body = wp_remote_retrieve_body( $response );
+            $result = json_decode( $body, true );
+            if ( is_array( $result ) ) {
+                if ( ! empty( $result['status'] ) ) {
+                    $status = strtoupper( $result['status'] );
+                } elseif ( isset( $result['valid'] ) && $result['valid'] ) {
+                    $status = 'ACTIVE';
+                }
+
+                if ( ! empty( $result['message'] ) ) {
+                    $message = $result['message'];
+                }
+                if ( ! empty( $result['rejection_reason'] ) ) {
+                    $rejection_reason = $result['rejection_reason'];
+                } elseif ( ! empty( $result['error'] ) ) {
+                    $rejection_reason = $result['error'];
+                }
+                if ( isset( $result['effective_quota'] ) ) {
+                    $publish_limit = intval( $result['effective_quota'] );
+                }
+            } else {
+                $rejection_reason = __( 'Invalid response format from licensing server.', 'ai-news-auto-publisher' );
+                $message = $rejection_reason;
+            }
+        } else {
+            $rejection_reason = $response->get_error_message();
+            $message = sprintf( __( 'Unable to connect to license validation server: %s', 'ai-news-auto-publisher' ), $rejection_reason );
+        }
+
+        update_option( self::$key_option, $key );
+        update_option( self::$status_option, $status );
+
         $license_data = [
             'type'            => $type,
             'email'           => sanitize_email( $email ? $email : get_option( 'admin_email' ) ),
             'active_date'     => current_time( 'Y-m-d H:i:s' ),
             'expiry'          => $expiry,
             'domain'          => $domain,
-            'error'           => '',
+            'status'          => $status,
+            'message'         => $message,
+            'rejection_reason'=> $rejection_reason,
             'published_count' => 0,
-            'publish_limit'   => isset($publish_limit) ? $publish_limit : 0,
+            'publish_limit'   => $publish_limit,
             'history'         => [
                 [
                     'timestamp' => current_time( 'Y-m-d H:i:s' ),
-                    'action'    => 'activated',
-                    'message'   => sprintf( 'License activated: %s', $type )
+                    'action'    => 'activation_requested',
+                    'status'    => $status,
+                    'message'   => $message
                 ]
             ]
         ];
 
-        // Register site with central cron manager on the live server
-        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
-        $register_url = $server_url . '/api/license/register-cron';
-        $registration_payload = [
-            'website_url'    => site_url(),
-            'license_key'    => $key,
-            'plugin_version' => AINAP_VERSION,
-            'domain'         => $domain
+        update_option( self::$data_option, $license_data );
+
+        Logger::log( sprintf( __( 'License key "%s" activation request submitted. Server status: %s.', 'ai-news-auto-publisher' ), $key, $status ), 'info' );
+
+        return [
+            'success' => ($status === 'ACTIVE'),
+            'status'  => $status,
+            'message' => $message
         ];
-        
-        $response = wp_remote_post( $register_url, [
+    }
+
+    /**
+     * Remote validation check via POST /license/validate
+     */
+    public static function validate_remote() {
+        $key = self::get_license_key();
+        if ( empty( $key ) ) {
+            return [ 'valid' => false, 'status' => 'UNACTIVATED', 'message' => __( 'License key is ready but activation has not been requested.', 'ai-news-auto-publisher' ) ];
+        }
+
+        $domain = parse_url( site_url(), PHP_URL_HOST );
+        if ( empty( $domain ) ) {
+            $domain = 'localhost';
+        }
+
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
+        $validate_url = $server_url . '/api/v1/license/validate';
+
+        $payload = [
+            'license_key' => $key,
+            'domain'      => $domain
+        ];
+
+        $response = wp_remote_post( $validate_url, [
             'timeout'   => 15,
             'sslverify' => false,
             'headers'   => [ 'Content-Type' => 'application/json' ],
-            'body'      => wp_json_encode( $registration_payload )
+            'body'      => wp_json_encode( $payload )
         ] );
 
-        // Fetch authoritative quota and details from the central server
-        $quota_url = add_query_arg( 'key', $key, $server_url . '/api/license/quota' );
-        $quota_response = wp_remote_get( $quota_url, [
-            'timeout'   => 15,
-            'sslverify' => false
-        ] );
-
-        if ( ! is_wp_error( $quota_response ) && wp_remote_retrieve_response_code( $quota_response ) === 200 ) {
-            $quota_body = wp_remote_retrieve_body( $quota_response );
-            $quota_data_decoded = json_decode( $quota_body, true );
-            if ( is_array( $quota_data_decoded ) ) {
-                if ( isset( $quota_data_decoded['totalNewsQuota'] ) ) {
-                    $license_data['publish_limit'] = intval( $quota_data_decoded['totalNewsQuota'] );
-                }
-                if ( isset( $quota_data_decoded['usedNews'] ) ) {
-                    $license_data['published_count'] = intval( $quota_data_decoded['usedNews'] );
-                }
-                if ( ! empty( $quota_data_decoded['planName'] ) ) {
-                    $license_data['type'] = $quota_data_decoded['planName'];
-                }
-            }
+        if ( ! is_wp_error( $response ) && wp_remote_retrieve_response_code( $response ) === 404 ) {
+            $validate_url = $server_url . '/api/license/validate';
+            $response = wp_remote_post( $validate_url, [
+                'timeout'   => 15,
+                'sslverify' => false,
+                'headers'   => [ 'Content-Type' => 'application/json' ],
+                'body'      => wp_json_encode( $payload )
+            ] );
         }
 
-        update_option( self::$key_option, $key );
-        update_option( self::$status_option, 'active' );
-        update_option( self::$data_option, $license_data );
+        if ( is_wp_error( $response ) ) {
+            return [
+                'valid'   => false,
+                'status'  => self::get_license_status(),
+                'message' => __( 'Unable to connect to license validation server.', 'ai-news-auto-publisher' )
+            ];
+        }
 
-        Logger::log( sprintf( __( 'License key "%s" activated successfully for %s.', 'ai-news-auto-publisher' ), $key, $license_data['email'] ), 'success' );
+        $body = wp_remote_retrieve_body( $response );
+        $result = json_decode( $body, true );
+
+        if ( ! is_array( $result ) ) {
+            return [
+                'valid'   => false,
+                'status'  => self::get_license_status(),
+                'message' => __( 'Invalid validation response from server.', 'ai-news-auto-publisher' )
+            ];
+        }
+
+        $status = isset( $result['status'] ) ? strtoupper( $result['status'] ) : ( ( isset( $result['valid'] ) && $result['valid'] ) ? 'ACTIVE' : 'REJECTED' );
+        if ( $status === 'PENDING_APPROVAL' ) {
+            $status = 'UNACTIVATED';
+        }
+        update_option( self::$status_option, $status );
+
+        $data = self::get_license_data();
+        $data['status'] = $status;
+        if ( isset( $result['message'] ) ) {
+            $data['message'] = $result['message'];
+        }
+        if ( isset( $result['rejection_reason'] ) ) {
+            $data['rejection_reason'] = $result['rejection_reason'];
+        }
+        if ( isset( $result['effective_quota'] ) ) {
+            $data['publish_limit'] = intval( $result['effective_quota'] );
+        } elseif ( isset( $result['remaining_quota'] ) ) {
+            $data['publish_limit'] = intval( $result['remaining_quota'] );
+        }
+        if ( isset( $result['used_quota'] ) ) {
+            $data['published_count'] = intval( $result['used_quota'] );
+        }
+        if ( isset( $result['expires_at'] ) ) {
+            $data['expiry'] = $result['expires_at'];
+        }
+
+        update_option( self::$data_option, $data );
 
         return [
-            'success' => true,
-            'message' => __( 'License activated successfully! Premium features are now unlocked.', 'ai-news-auto-publisher' )
+            'valid'   => ($status === 'ACTIVE'),
+            'status'  => $status,
+            'message' => isset( $data['message'] ) ? $data['message'] : ''
         ];
+    }
+
+    /**
+     * Send heartbeat to licensing server. MUST NEVER run unless status==ACTIVE.
+     */
+    public static function send_heartbeat() {
+        $status = self::get_license_status();
+        if ( $status !== 'ACTIVE' ) {
+            // Heartbeat MUST NEVER run unless status == ACTIVE
+            return false;
+        }
+
+        $key = self::get_license_key();
+        if ( empty( $key ) ) {
+            return false;
+        }
+
+        $domain = parse_url( site_url(), PHP_URL_HOST );
+        if ( empty( $domain ) ) {
+            $domain = 'localhost';
+        }
+
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
+        $heartbeat_url = $server_url . '/api/v1/license/heartbeat';
+
+        $response = wp_remote_post( $heartbeat_url, [
+            'timeout'   => 10,
+            'sslverify' => false,
+            'headers'   => [ 'Content-Type' => 'application/json' ],
+            'body'      => wp_json_encode( [
+                'license_key'    => $key,
+                'domain'         => $domain,
+                'site_url'       => site_url(),
+                'plugin_version' => AINAP_VERSION,
+                'wp_version'     => get_bloginfo( 'version' )
+            ] )
+        ] );
+
+        if ( ! is_wp_error( $response ) ) {
+            $body = wp_remote_retrieve_body( $response );
+            $result = json_decode( $body, true );
+            if ( is_array( $result ) && isset( $result['status'] ) ) {
+                $new_status = strtoupper( $result['status'] );
+                if ( $new_status !== 'ACTIVE' ) {
+                    update_option( self::$status_option, $new_status );
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     /**

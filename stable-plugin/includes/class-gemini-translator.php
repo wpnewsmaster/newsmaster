@@ -323,19 +323,19 @@ EOT;
         // Regex fallback
         $result = [];
         if ( preg_match( '/"title"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i', $text, $matches ) ) {
-            $result['title'] = str_replace( [ '\\"', '\\n' ], [ '"', "\n" ], $matches[1] );
+            $result['title'] = str_replace( [ '\"', '\n' ], [ '"', "\n" ], $matches[1] );
         }
         if ( preg_match( '/"summary"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i', $text, $matches ) ) {
-            $result['summary'] = str_replace( [ '\\"', '\\n' ], [ '"', "\n" ], $matches[1] );
+            $result['summary'] = str_replace( [ '\"', '\n' ], [ '"', "\n" ], $matches[1] );
         }
         if ( preg_match( '/"seo_title"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i', $text, $matches ) ) {
-            $result['seo_title'] = str_replace( [ '\\"', '\\n' ], [ '"', "\n" ], $matches[1] );
+            $result['seo_title'] = str_replace( [ '\"', '\n' ], [ '"', "\n" ], $matches[1] );
         }
         if ( preg_match( '/"meta_description"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i', $text, $matches ) ) {
-            $result['meta_description'] = str_replace( [ '\\"', '\\n' ], [ '"', "\n" ], $matches[1] );
+            $result['meta_description'] = str_replace( [ '\"', '\n' ], [ '"', "\n" ], $matches[1] );
         }
         if ( preg_match( '/"focus_keyword"\s*:\s*"([\s\S]*?)"(?=\s*(?:,|\n|\r|\}))/i', $text, $matches ) ) {
-            $result['focus_keyword'] = str_replace( [ '\\"', '\\n' ], [ '"', "\n" ], $matches[1] );
+            $result['focus_keyword'] = str_replace( [ '\"', '\n' ], [ '"', "\n" ], $matches[1] );
         }
         
         if ( preg_match( '/"categories"\s*:\s*\[([\s\S]*?)\]/i', $text, $matches ) ) {

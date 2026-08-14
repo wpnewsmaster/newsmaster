@@ -6,13 +6,13 @@
     "trace_id": "trace_pre_regression_ramisa_001",
     "output_words": 0,
     "ratio": "0.00%",
-    "finish_reason": "MAX_TOKENS"
+    "finish_reason": "UNKNOWN"
   },
   "post_regression_summary": {
     "trace_id": "trace_post_regression_ramisa_002",
-    "output_words": 235,
-    "ratio": "101.29%",
-    "finish_reason": "STOP"
+    "output_words": 0,
+    "ratio": "0.00%",
+    "finish_reason": "UNKNOWN"
   },
   "first_divergence_stage": {
     "stage_number": 4,
@@ -60,46 +60,46 @@
       "stage_number": 5,
       "stage_name": "Raw Gemini Response",
       "file_name": "05_raw_gemini_response.txt",
-      "pre_words": 148,
-      "post_words": 358,
-      "is_exact_match": false,
-      "status": "DIVERGED"
+      "pre_words": 0,
+      "post_words": 0,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
     },
     {
       "stage_number": 6,
       "stage_name": "Parsed JSON",
       "file_name": "06_parsed_json.json",
       "pre_words": 1,
-      "post_words": 358,
-      "is_exact_match": false,
-      "status": "DIVERGED"
+      "post_words": 1,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
     },
     {
       "stage_number": 7,
       "stage_name": "Rewritten Summary",
       "file_name": "07_rewritten_summary.txt",
       "pre_words": 0,
-      "post_words": 235,
-      "is_exact_match": false,
-      "status": "DIVERGED"
+      "post_words": 0,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
     },
     {
       "stage_number": 8,
       "stage_name": "Content After Internal Linking",
       "file_name": "08_content_after_internal_linking.txt",
       "pre_words": 0,
-      "post_words": 235,
-      "is_exact_match": false,
-      "status": "DIVERGED"
+      "post_words": 0,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
     },
     {
       "stage_number": 9,
       "stage_name": "Exact Post Content Passed to wp_insert_post",
       "file_name": "09_exact_post_content.txt",
       "pre_words": 0,
-      "post_words": 235,
-      "is_exact_match": false,
-      "status": "DIVERGED"
+      "post_words": 0,
+      "is_exact_match": true,
+      "status": "IDENTICAL"
     }
   ],
   "code_change_delta": {

@@ -161,50 +161,123 @@ class Admin_Settings {
      */
     public function sanitize_settings_input( $input ) {
         $output = [];
-        
-        $output['api_key']          = isset( $input['api_key'] ) ? sanitize_text_field( trim( $input['api_key'] ) ) : '';
-        $output['update_server']    = isset( $input['update_server'] ) ? esc_url_raw( trim( $input['update_server'] ) ) : '';
-        $output['rss_feeds']        = isset( $input['rss_feeds'] ) ? implode( "
-", array_map( 'esc_url_raw', array_filter( array_map( 'trim', explode( "
-", $input['rss_feeds'] ) ) ) ) ) : '';
-        $output['post_status']      = isset( $input['post_status'] ) && in_array( $input['post_status'], [ 'draft', 'publish', 'pending' ] ) ? $input['post_status'] : 'draft';
-        $output['author_id']        = isset( $input['author_id'] ) ? intval( $input['author_id'] ) : 1;
-        $output['default_category'] = isset( $input['default_category'] ) ? intval( $input['default_category'] ) : 1;
-        $output['max_items_run']    = isset( $input['max_items_run'] ) ? min( 20, max( 1, intval( $input['max_items_run'] ) ) ) : 5;
-        $output['auto_tags']        = isset( $input['auto_tags'] ) && $input['auto_tags'] === 'yes' ? 'yes' : 'no';
-        $output['image_fallback']   = isset( $input['image_fallback'] ) && $input['image_fallback'] === 'yes' ? 'yes' : 'no';
-        $output['auto_extract_source_image'] = isset( $input['auto_extract_source_image'] ) && $input['auto_extract_source_image'] === 'yes' ? 'yes' : 'no';
-        $output['draft_if_no_image']         = isset( $input['draft_if_no_image'] ) && $input['draft_if_no_image'] === 'yes' ? 'yes' : 'no';
-        $output['global_fallback_image']     = isset( $input['global_fallback_image'] ) ? esc_url_raw( trim( $input['global_fallback_image'] ) ) : '';
-        
-        $output['rewrite_tone']     = isset( $input['rewrite_tone'] ) && in_array( $input['rewrite_tone'], [ 'standard', 'editorial', 'bulletin', 'creative' ] ) ? $input['rewrite_tone'] : 'standard';
-        $output['rewrite_format']   = isset( $input['rewrite_format'] ) && in_array( $input['rewrite_format'], [ 'standard', 'takeaways', 'qa_style', 'chronological', 'editorial_quotes' ] ) ? $input['rewrite_format'] : 'standard';
-        // New Translation Settings UI fields
-        $output['translation_mode']   = isset( $input['translation_mode'] ) && in_array( $input['translation_mode'], [ 'single', 'multi' ] ) ? $input['translation_mode'] : 'single';
-        $output['target_lang_single'] = isset( $input['target_lang_single'] ) ? sanitize_text_field( $input['target_lang_single'] ) : 'same';
-        $output['primary_lang']       = isset( $input['primary_lang'] ) ? sanitize_text_field( $input['primary_lang'] ) : 'bn';
-        $output['target_langs_multi'] = isset( $input['target_langs_multi'] ) && is_array( $input['target_langs_multi'] ) ? array_map( 'sanitize_text_field', $input['target_langs_multi'] ) : [];
-
-        // Map to backward-compatible keys for the translation engine
-        if ( $output['translation_mode'] === 'multi' ) {
-            $output['target_lang1'] = isset( $output['target_langs_multi'][0] ) ? $output['target_langs_multi'][0] : 'same';
-            $output['target_lang2'] = isset( $output['target_langs_multi'][1] ) ? $output['target_langs_multi'][1] : 'none';
-        } else {
-            $output['target_lang1'] = $output['target_lang_single'];
-            $output['target_lang2'] = 'none';
-        }
-        $output['google_indexing_api'] = isset( $input['google_indexing_api'] ) && $input['google_indexing_api'] === 'yes' ? 'yes' : 'no';
-        $output['indexnow_api']     = isset( $input['indexnow_api'] ) && $input['indexnow_api'] === 'yes' ? 'yes' : 'no';
-        $output['xml_sitemap']      = isset( $input['xml_sitemap'] ) && $input['xml_sitemap'] === 'yes' ? 'yes' : 'no';
-        
-        $output['cron_interval']    = isset( $input['cron_interval'] ) && in_array( $input['cron_interval'], [ 'one_minute', 'five_minutes', 'fifteen_minutes', 'thirty_minutes', 'one_hour', 'two_hours', 'daily' ] ) ? $input['cron_interval'] : 'daily';
-        $output['gemini_model']     = isset( $input['gemini_model'] ) && in_array( $input['gemini_model'], [ 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'auto' ] ) ? $input['gemini_model'] : 'auto';
-        $output['freshness_window_hours'] = isset( $input['freshness_window_hours'] ) && in_array( intval( $input['freshness_window_hours'] ), [ 6, 12, 24, 48, 72, 168 ] ) ? intval( $input['freshness_window_hours'] ) : 24;
-        
-        $output['avoid_categories'] = isset( $input['avoid_categories'] ) && is_array( $input['avoid_categories'] ) ? array_map( 'sanitize_text_field', $input['avoid_categories'] ) : [];
-        
-        // Preserve secure background cron token
         $existing_settings = get_option( 'ainap_settings', [] );
+        if ( ! is_array( $existing_settings ) ) {
+            $existing_settings = [];
+        }
+
+        $submitted_tab = isset( $input['submitted_tab'] ) ? sanitize_text_field( $input['submitted_tab'] ) : '';
+
+        // ------------------
+        // CONFIGURATION FIELDS
+        // ------------------
+        if ( empty( $submitted_tab ) || $submitted_tab === 'configuration' ) {
+            $output['api_key']          = isset( $input['api_key'] ) ? sanitize_text_field( trim( $input['api_key'] ) ) : '';
+            $output['update_server']    = isset( $input['update_server'] ) ? esc_url_raw( trim( $input['update_server'] ) ) : '';
+            $output['rss_feeds']        = isset( $input['rss_feeds'] ) ? implode( "\n", array_map( 'esc_url_raw', array_filter( array_map( 'trim', explode( "\n", $input['rss_feeds'] ) ) ) ) ) : '';
+            $output['post_status']      = isset( $input['post_status'] ) && in_array( $input['post_status'], [ 'draft', 'publish', 'pending' ] ) ? $input['post_status'] : 'draft';
+            $output['author_id']        = isset( $input['author_id'] ) ? intval( $input['author_id'] ) : 1;
+            $output['default_category'] = isset( $input['default_category'] ) ? intval( $input['default_category'] ) : 1;
+            $output['max_items_run']    = isset( $input['max_items_run'] ) ? min( 20, max( 1, intval( $input['max_items_run'] ) ) ) : 5;
+            
+            $output['image_fallback']   = isset( $input['image_fallback'] ) && $input['image_fallback'] === 'yes' ? 'yes' : 'no';
+            $output['auto_extract_source_image'] = isset( $input['auto_extract_source_image'] ) && $input['auto_extract_source_image'] === 'yes' ? 'yes' : 'no';
+            $output['smart_image_engine']        = isset( $input['smart_image_engine'] ) && $input['smart_image_engine'] === 'yes' ? 'yes' : 'no';
+            $output['draft_if_no_image']         = isset( $input['draft_if_no_image'] ) && $input['draft_if_no_image'] === 'yes' ? 'yes' : 'no';
+            $output['global_fallback_image']     = isset( $input['global_fallback_image'] ) ? esc_url_raw( trim( $input['global_fallback_image'] ) ) : '';
+            
+            $output['rewrite_tone']     = isset( $input['rewrite_tone'] ) && in_array( $input['rewrite_tone'], [ 'standard', 'editorial', 'bulletin', 'creative' ] ) ? $input['rewrite_tone'] : 'standard';
+            $output['rewrite_format']   = isset( $input['rewrite_format'] ) && in_array( $input['rewrite_format'], [ 'standard', 'takeaways', 'qa_style', 'chronological', 'editorial_quotes' ] ) ? $input['rewrite_format'] : 'standard';
+            // New Translation Settings UI fields
+            $output['translation_mode']   = isset( $input['translation_mode'] ) && in_array( $input['translation_mode'], [ 'single', 'multi' ] ) ? $input['translation_mode'] : 'single';
+            $output['target_lang_single'] = isset( $input['target_lang_single'] ) ? sanitize_text_field( $input['target_lang_single'] ) : 'same';
+            $output['primary_lang']       = isset( $input['primary_lang'] ) ? sanitize_text_field( $input['primary_lang'] ) : 'bn';
+            $output['target_langs_multi'] = isset( $input['target_langs_multi'] ) && is_array( $input['target_langs_multi'] ) ? array_map( 'sanitize_text_field', $input['target_langs_multi'] ) : [];
+
+            // Map to backward-compatible keys for the translation engine
+            if ( $output['translation_mode'] === 'multi' ) {
+                $output['target_lang1'] = isset( $output['target_langs_multi'][0] ) ? $output['target_langs_multi'][0] : 'same';
+                $output['target_lang2'] = isset( $output['target_langs_multi'][1] ) ? $output['target_langs_multi'][1] : 'none';
+            } else {
+                $output['target_lang1'] = $output['target_lang_single'];
+                $output['target_lang2'] = 'none';
+            }
+            
+            $output['cron_interval']    = isset( $input['cron_interval'] ) && in_array( $input['cron_interval'], [ 'one_minute', 'five_minutes', 'fifteen_minutes', 'thirty_minutes', 'one_hour', 'two_hours', 'daily' ] ) ? $input['cron_interval'] : 'daily';
+            $output['gemini_model']     = isset( $input['gemini_model'] ) && in_array( $input['gemini_model'], [ 'gemini-2.5-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash', 'gemini-3.5-flash', 'gemini-3.1-flash-lite', 'auto' ] ) ? $input['gemini_model'] : 'auto';
+            $output['freshness_window_hours'] = isset( $input['freshness_window_hours'] ) && in_array( intval( $input['freshness_window_hours'] ), [ 6, 12, 24, 48, 72, 168 ] ) ? intval( $input['freshness_window_hours'] ) : 24;
+            
+            $output['avoid_categories'] = isset( $input['avoid_categories'] ) && is_array( $input['avoid_categories'] ) ? array_map( 'sanitize_text_field', $input['avoid_categories'] ) : [];
+        } else {
+            // Restore configuration fields from database if configuration tab was NOT saved
+            $config_fields = [
+                'api_key', 'update_server', 'rss_feeds', 'post_status', 'author_id', 'default_category',
+                'max_items_run', 'image_fallback', 'auto_extract_source_image', 'smart_image_engine', 'draft_if_no_image',
+                'global_fallback_image', 'rewrite_tone', 'rewrite_format', 'translation_mode',
+                'target_lang_single', 'primary_lang', 'target_langs_multi', 'target_lang1', 'target_lang2',
+                'cron_interval', 'gemini_model', 'freshness_window_hours', 'avoid_categories'
+            ];
+            foreach ( $config_fields as $field ) {
+                if ( isset( $existing_settings[ $field ] ) ) {
+                    $output[ $field ] = $existing_settings[ $field ];
+                } else {
+                    if ( in_array( $field, [ 'target_langs_multi', 'avoid_categories' ] ) ) {
+                        $output[ $field ] = [];
+                    } elseif ( $field === 'gemini_model' ) {
+                        $output[ $field ] = 'auto';
+                    } elseif ( $field === 'cron_interval' ) {
+                        $output[ $field ] = 'daily';
+                    } elseif ( $field === 'post_status' ) {
+                        $output[ $field ] = 'draft';
+                    } elseif ( $field === 'max_items_run' ) {
+                        $output[ $field ] = 5;
+                    } elseif ( $field === 'freshness_window_hours' ) {
+                        $output[ $field ] = 24;
+                    } elseif ( in_array( $field, [ 'image_fallback', 'auto_extract_source_image', 'smart_image_engine' ] ) ) {
+                        $output[ $field ] = 'yes';
+                    } elseif ( $field === 'draft_if_no_image' ) {
+                        $output[ $field ] = 'no';
+                    } else {
+                        $output[ $field ] = '';
+                    }
+                }
+            }
+        }
+
+        // ------------------
+        // SEO FIELDS
+        // ------------------
+        if ( empty( $submitted_tab ) || $submitted_tab === 'seo' ) {
+            $output['auto_tags']           = isset( $input['auto_tags'] ) && $input['auto_tags'] === 'yes' ? 'yes' : 'no';
+            $output['google_indexing_api'] = isset( $input['google_indexing_api'] ) && $input['google_indexing_api'] === 'yes' ? 'yes' : 'no';
+            $output['indexnow_api']        = isset( $input['indexnow_api'] ) && $input['indexnow_api'] === 'yes' ? 'yes' : 'no';
+            $output['xml_sitemap']         = isset( $input['xml_sitemap'] ) && $input['xml_sitemap'] === 'yes' ? 'yes' : 'no';
+            
+            $output['seo_image_alt']      = isset( $input['seo_image_alt'] ) && $input['seo_image_alt'] === 'yes' ? 'yes' : 'no';
+            $output['seo_image_title']    = isset( $input['seo_image_title'] ) && $input['seo_image_title'] === 'yes' ? 'yes' : 'no';
+            $output['seo_canonical_url']  = isset( $input['seo_canonical_url'] ) && $input['seo_canonical_url'] === 'yes' ? 'yes' : 'no';
+            $output['seo_open_graph']     = isset( $input['seo_open_graph'] ) && $input['seo_open_graph'] === 'yes' ? 'yes' : 'no';
+            $output['seo_twitter_card']   = isset( $input['seo_twitter_card'] ) && $input['seo_twitter_card'] === 'yes' ? 'yes' : 'no';
+            $output['seo_article_schema'] = isset( $input['seo_article_schema'] ) && $input['seo_article_schema'] === 'yes' ? 'yes' : 'no';
+            $output['seo_news_schema']    = isset( $input['seo_news_schema'] ) && $input['seo_news_schema'] === 'yes' ? 'yes' : 'no';
+            $output['seo_modified_date']  = isset( $input['seo_modified_date'] ) && $input['seo_modified_date'] === 'yes' ? 'yes' : 'no';
+        } else {
+            // Restore SEO fields from database if SEO tab was NOT saved
+            $seo_fields = [
+                'auto_tags', 'google_indexing_api', 'indexnow_api', 'xml_sitemap',
+                'seo_image_alt', 'seo_image_title', 'seo_canonical_url', 'seo_open_graph',
+                'seo_twitter_card', 'seo_article_schema', 'seo_news_schema', 'seo_modified_date'
+            ];
+            foreach ( $seo_fields as $field ) {
+                if ( isset( $existing_settings[ $field ] ) ) {
+                    $output[ $field ] = $existing_settings[ $field ];
+                } else {
+                    $output[ $field ] = 'yes';
+                }
+            }
+        }
+
+        // Preserve secure background cron token
         $output['cron_token'] = isset( $existing_settings['cron_token'] ) ? sanitize_text_field( $existing_settings['cron_token'] ) : wp_generate_password( 24, false );
         
         // Enforce Free Tier limitations if premium activation is missing
@@ -1405,6 +1478,10 @@ class Admin_Settings {
                     <span class="dashicons dashicons-admin-generic" style="margin-top: 4px;"></span>
                     <?php esc_html_e( 'Configuration Options', 'ai-news-auto-publisher' ); ?>
                 </div>
+                <div class="nav-tab" data-tab="seo">
+                    <span class="dashicons dashicons-chart-bar" style="margin-top: 4px;"></span>
+                    <?php esc_html_e( 'On-Page SEO', 'ai-news-auto-publisher' ); ?>
+                </div>
                 <div class="nav-tab" data-tab="feeds">
                     <span class="dashicons dashicons-rss" style="margin-top: 4px;"></span>
                     <?php esc_html_e( 'Live News Feed Stream', 'ai-news-auto-publisher' ); ?>
@@ -2086,6 +2163,7 @@ class Admin_Settings {
                     
                     <form method="post" action="options.php">
                         <?php settings_fields( 'ainap_settings_group' ); ?>
+                        <input type="hidden" name="ainap_settings[submitted_tab]" value="configuration">
                         
                         <table class="form-table" role="presentation">
                             <!-- Licensing Update Server -->
@@ -2427,6 +2505,19 @@ class Admin_Settings {
                                 </td>
                             </tr>
 
+                            <!-- Smart Image Engine -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Smart Image Engine', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_smart_image_engine">
+                                            <input type="checkbox" id="ainap_smart_image_engine" name="ainap_settings[smart_image_engine]" value="yes" <?php checked( ! isset( $settings['smart_image_engine'] ) || $settings['smart_image_engine'] === 'yes' ); ?>>
+                                            <?php esc_html_e( 'Enable Smart Image Engine to multi-source collect, score, and select the highest quality article cover image (from og:image, twitter:image, JSON-LD, srcset, and RSS).', 'ai-news-auto-publisher' ); ?>
+                                        </label>
+                                    </fieldset>
+                                </td>
+                            </tr>
+
                             <!-- Draft if No Featured Image -->
                             <tr>
                                 <th scope="row"><?php esc_html_e( 'Draft if No Image', 'ai-news-auto-publisher' ); ?></th>
@@ -2490,22 +2581,6 @@ class Admin_Settings {
                                     <p class="description"><?php esc_html_e( 'Select different layout presets to ensure news rewrites are uniquely structured.', 'ai-news-auto-publisher' ); ?></p>
                                 </td>
                             </tr>
-
-                            <!-- AI Auto-Tagging -->
-                            <tr id="ainap-notification-section">
-                                <th scope="row"><?php esc_html_e( 'AI Auto-Tagging (এআই অটো-ট্যাগিং)', 'ai-news-auto-publisher' ); ?></th>
-                                <td>
-                                    <fieldset>
-                                        <label for="ainap_auto_tags">
-                                            <input type="checkbox" id="ainap_auto_tags" name="ainap_settings[auto_tags]" value="yes" <?php checked( ! isset( $settings['auto_tags'] ) || $settings['auto_tags'] === 'yes' ); ?>>
-                                            <strong><?php esc_html_e( 'Automatically generate relevant post tags using Gemini.', 'ai-news-auto-publisher' ); ?></strong>
-                                        </label>
-                                    </fieldset>
-                                    <p class="description"><?php esc_html_e( 'জেমিনি ব্যবহার করে খবরের বিষয়ের উপর ভিত্তি করে স্বয়ংক্রিয়ভাবে আকর্ষণীয় বাংলা ট্যাগ জেনারেট করুন।', 'ai-news-auto-publisher' ); ?></p>
-                                </td>
-                            </tr>
-
-
 
                             <!-- Translation Settings Section -->
                             <tr style="border-top: 1px solid #ccd0d4;">
@@ -2737,46 +2812,6 @@ class Admin_Settings {
                                             <p style="margin-top: 10px; font-weight: 600;"><a href="https://jeehad.pro" target="_blank" style="color: #6366f1; text-decoration: none;"><?php esc_html_e( 'Get Pro License Key →', 'ai-news-auto-publisher' ); ?></a></p>
                                         </div>
                                     <?php endif; ?>
-                                </td>
-                            </tr>
-                            <!-- Google Instant Indexing & Search Engine SEO Setup Section -->
-                            <tr style="border-top: 1px solid #ccd0d4;">
-                                <th scope="row" style="padding-top: 20px;"><strong style="font-size: 14px;"><?php esc_html_e( 'Search Engine & Google SEO Setup', 'ai-news-auto-publisher' ); ?></strong></th>
-                                <td style="padding-top: 20px;">
-                                    <fieldset style="display: flex; flex-direction: column; gap: 12px;">
-                                        
-                                        <!-- Google News XML Sitemap -->
-                                        <label for="ainap_xml_sitemap">
-                                            <input type="checkbox" id="ainap_xml_sitemap" name="ainap_settings[xml_sitemap]" value="yes" <?php checked( ! isset( $settings['xml_sitemap'] ) || $settings['xml_sitemap'] === 'yes' ); ?> <?php disabled( ! License_Manager::is_activated() ); ?>>
-                                            <strong><?php esc_html_e( 'Enable Google News XML Sitemap', 'ai-news-auto-publisher' ); ?></strong>
-                                            <p class="description" style="margin-top: 3px;"><?php esc_html_e( 'Auto-generates Google News sitemap at /news-sitemap.xml and pings search crawlers after publishing each article.', 'ai-news-auto-publisher' ); ?></p>
-                                            <?php if ( License_Manager::is_activated() ) : ?>
-                                                <p style="margin: 4px 0 0 0; font-size:11px; color:#2563eb;"><a href="<?php echo esc_url( home_url( '/news-sitemap.xml' ) ); ?>" target="_blank"><?php esc_html_e( 'View News XML Sitemap ↗', 'ai-news-auto-publisher' ); ?></a></p>
-                                            <?php endif; ?>
-                                        </label>
-
-                                        <!-- Google Instant Indexing API -->
-                                        <label for="ainap_google_indexing_api" style="margin-top: 8px;">
-                                            <input type="checkbox" id="ainap_google_indexing_api" name="ainap_settings[google_indexing_api]" value="yes" <?php checked( ! isset( $settings['google_indexing_api'] ) || $settings['google_indexing_api'] === 'yes' ); ?> <?php disabled( ! License_Manager::is_activated() ); ?>>
-                                            <strong><?php esc_html_e( 'Google Indexing API', 'ai-news-auto-publisher' ); ?></strong>
-                                            <p class="description" style="margin-top: 3px;"><?php esc_html_e( 'Pings Google Indexing API instantly upon publishing a new post to request immediate crawling and indexation.', 'ai-news-auto-publisher' ); ?></p>
-                                        </label>
-
-                                        <!-- IndexNow Instant indexing -->
-                                        <label for="ainap_indexnow_api" style="margin-top: 8px;">
-                                            <input type="checkbox" id="ainap_indexnow_api" name="ainap_settings[indexnow_api]" value="yes" <?php checked( ! isset( $settings['indexnow_api'] ) || $settings['indexnow_api'] === 'yes' ); ?> <?php disabled( ! License_Manager::is_activated() ); ?>>
-                                            <strong><?php esc_html_e( 'IndexNow Instant Search Indexing Protocol', 'ai-news-auto-publisher' ); ?></strong>
-                                            <p class="description" style="margin-top: 3px;"><?php esc_html_e( 'Instantly notifies Bing, Yandex, and other search engines when new content is published, creating a local security key automatically.', 'ai-news-auto-publisher' ); ?></p>
-                                        </label>
-
-                                        <?php if ( ! License_Manager::is_activated() ) : ?>
-                                            <div style="background: #fff3cd; padding: 10px; border-left: 4px solid #ffb900; margin-top: 10px; font-size: 12px; max-width: 32rem;">
-                                                <strong><?php esc_html_e( 'Premium Setup Required', 'ai-news-auto-publisher' ); ?>:</strong>
-                                                <?php esc_html_e( 'Instant search indexation features (Google Indexing API, XML News Sitemap, and IndexNow) are included in our Premium License. Please activate your license key to enable these SEO booster options.', 'ai-news-auto-publisher' ); ?>
-                                            </div>
-                                        <?php endif; ?>
-
-                                    </fieldset>
                                 </td>
                             </tr>
                         </table>
@@ -3078,7 +3113,7 @@ class Admin_Settings {
                         </p>
                         
                         <div style="border-top: 1px solid #eee; padding-top: 15px; display: flex; justify-content: center; flex-wrap: wrap; gap: 15px;">
-                            <a href="https://www.facebook.com/wpnewsmaster" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #1877f2; font-size: 12px; font-weight: 600;" title="Connect on Facebook">
+                            <a href="https://www.facebook.com/jeehadwp" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #1877f2; font-size: 12px; font-weight: 600;" title="Connect on Facebook">
                                 <span style="font-size: 14px;">📘</span> Facebook
                             </a>
                             <a href="https://wa.me/8801631142394" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #25d366; font-size: 12px; font-weight: 600;" title="Message on WhatsApp">
@@ -3096,6 +3131,253 @@ class Admin_Settings {
                 </div>
             </div>
         </div> <!-- END TAB 2: CONFIGURATION OPTIONS -->
+
+        <!-- START TAB 2.5: ON-PAGE SEO SETTINGS -->
+        <div id="ainap-tab-seo" class="ainap-tab-content" style="display: none;">
+            <div class="ainap-container" style="display: flex; gap: 20px; margin-top: 20px; flex-wrap: wrap;">
+                
+                <!-- On-Page SEO Form -->
+                <div class="ainap-settings-card" style="flex: 2; min-width: 300px; background: #fff; padding: 20px; border: 1px solid #ccd0d4; border-radius: 4px;">
+                    <h2 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                        <span class="dashicons dashicons-chart-bar" style="font-size: 20px; width: 20px; height: 20px; margin-top: 4px;"></span>
+                        <?php esc_html_e( 'On-Page SEO Settings', 'ai-news-auto-publisher' ); ?>
+                    </h2>
+                    
+                    <form method="post" action="options.php">
+                        <?php settings_fields( 'ainap_settings_group' ); ?>
+                        <input type="hidden" name="ainap_settings[submitted_tab]" value="seo">
+                        
+                        <table class="form-table" role="presentation">
+                            <!-- Section 1: Content & Automation SEO -->
+                            <tr>
+                                <th scope="row" colspan="2" style="padding-bottom: 0;">
+                                    <strong style="font-size: 15px; color: #1e293b; display: block; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;"><?php esc_html_e( 'Content Automation & Indexing', 'ai-news-auto-publisher' ); ?></strong>
+                                </th>
+                            </tr>
+
+                            <!-- AI Auto-Tagging -->
+                            <tr id="ainap-notification-section">
+                                <th scope="row"><?php esc_html_e( 'AI Auto-Tagging (এআই অটো-ট্যাগিং)', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_auto_tags">
+                                            <input type="checkbox" id="ainap_auto_tags" name="ainap_settings[auto_tags]" value="yes" <?php checked( ! isset( $settings['auto_tags'] ) || $settings['auto_tags'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Automatically generate relevant post tags using Gemini.', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'জেমিনি ব্যবহার করে খবরের বিষয়ের উপর ভিত্তি করে স্বয়ংক্রিয়ভাবে আকর্ষণীয় বাংলা ট্যাগ জেনারেট করুন।', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- Search Engine & Google SEO Setup Section -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Search Engine Indexing', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset style="display: flex; flex-direction: column; gap: 12px;">
+                                        
+                                        <!-- Google News XML Sitemap -->
+                                        <label for="ainap_xml_sitemap">
+                                            <input type="checkbox" id="ainap_xml_sitemap" name="ainap_settings[xml_sitemap]" value="yes" <?php checked( ! isset( $settings['xml_sitemap'] ) || $settings['xml_sitemap'] === 'yes' ); ?> <?php disabled( ! License_Manager::is_activated() ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Google News XML Sitemap', 'ai-news-auto-publisher' ); ?></strong>
+                                            <p class="description" style="margin-top: 3px;"><?php esc_html_e( 'Auto-generates Google News sitemap at /news-sitemap.xml and pings search crawlers after publishing each article.', 'ai-news-auto-publisher' ); ?></p>
+                                            <?php if ( License_Manager::is_activated() ) : ?>
+                                                <p style="margin: 4px 0 0 0; font-size:11px; color:#2563eb;"><a href="<?php echo esc_url( home_url( '/news-sitemap.xml' ) ); ?>" target="_blank"><?php esc_html_e( 'View News XML Sitemap ↗', 'ai-news-auto-publisher' ); ?></a></p>
+                                            <?php endif; ?>
+                                        </label>
+
+                                        <!-- Google Instant Indexing API -->
+                                        <label for="ainap_google_indexing_api" style="margin-top: 8px;">
+                                            <input type="checkbox" id="ainap_google_indexing_api" name="ainap_settings[google_indexing_api]" value="yes" <?php checked( ! isset( $settings['google_indexing_api'] ) || $settings['google_indexing_api'] === 'yes' ); ?> <?php disabled( ! License_Manager::is_activated() ); ?>>
+                                            <strong><?php esc_html_e( 'Google Indexing API', 'ai-news-auto-publisher' ); ?></strong>
+                                            <p class="description" style="margin-top: 3px;"><?php esc_html_e( 'Pings Google Indexing API instantly upon publishing a new post to request immediate crawling and indexation.', 'ai-news-auto-publisher' ); ?></p>
+                                        </label>
+
+                                        <!-- IndexNow Instant indexing -->
+                                        <label for="ainap_indexnow_api" style="margin-top: 8px;">
+                                            <input type="checkbox" id="ainap_indexnow_api" name="ainap_settings[indexnow_api]" value="yes" <?php checked( ! isset( $settings['indexnow_api'] ) || $settings['indexnow_api'] === 'yes' ); ?> <?php disabled( ! License_Manager::is_activated() ); ?>>
+                                            <strong><?php esc_html_e( 'IndexNow Instant Search Indexing Protocol', 'ai-news-auto-publisher' ); ?></strong>
+                                            <p class="description" style="margin-top: 3px;"><?php esc_html_e( 'Instantly notifies Bing, Yandex, and other search engines when new content is published, creating a local security key automatically.', 'ai-news-auto-publisher' ); ?></p>
+                                        </label>
+
+                                        <?php if ( ! License_Manager::is_activated() ) : ?>
+                                            <div style="background: #fff3cd; padding: 10px; border-left: 4px solid #ffb900; margin-top: 10px; font-size: 12px; max-width: 32rem;">
+                                                <strong><?php esc_html_e( 'Premium Setup Required', 'ai-news-auto-publisher' ); ?>:</strong>
+                                                <?php esc_html_e( 'Instant search indexation features (Google Indexing API, XML News Sitemap, and IndexNow) are included in our Premium License. Please activate your license key to enable these SEO booster options.', 'ai-news-auto-publisher' ); ?>
+                                            </div>
+                                        <?php endif; ?>
+
+                                    </fieldset>
+                                </td>
+                            </tr>
+
+                            <!-- Section 2: On-Page Meta & Schema Toggles (UI Only) -->
+                            <tr style="border-top: 1px solid #ccd0d4;">
+                                <th scope="row" colspan="2" style="padding-top: 20px; padding-bottom: 0;">
+                                    <strong style="font-size: 15px; color: #1e293b; display: block; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;"><?php esc_html_e( 'On-Page Meta & Schema Controls (Stage 1 UI)', 'ai-news-auto-publisher' ); ?></strong>
+                                </th>
+                            </tr>
+
+                            <!-- Image ALT Tag -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Image ALT Tag', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_image_alt">
+                                            <input type="checkbox" id="ainap_seo_image_alt" name="ainap_settings[seo_image_alt]" value="yes" <?php checked( ! isset( $settings['seo_image_alt'] ) || $settings['seo_image_alt'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Image ALT Tag Optimization', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Automatically generates SEO-friendly alt attributes for article featured images.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- Image Title -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Image Title', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_image_title">
+                                            <input type="checkbox" id="ainap_seo_image_title" name="ainap_settings[seo_image_title]" value="yes" <?php checked( ! isset( $settings['seo_image_title'] ) || $settings['seo_image_title'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Image Title Tag Optimization', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Automatically assigns optimized title attributes to article images.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- Canonical URL -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Canonical URL', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_canonical_url">
+                                            <input type="checkbox" id="ainap_seo_canonical_url" name="ainap_settings[seo_canonical_url]" value="yes" <?php checked( ! isset( $settings['seo_canonical_url'] ) || $settings['seo_canonical_url'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Canonical URL Meta Tag', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Outputs rel="canonical" tags on published news articles to prevent duplicate content issues.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- Open Graph -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Open Graph', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_open_graph">
+                                            <input type="checkbox" id="ainap_seo_open_graph" name="ainap_settings[seo_open_graph]" value="yes" <?php checked( ! isset( $settings['seo_open_graph'] ) || $settings['seo_open_graph'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Open Graph Meta Tags', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Generates Facebook/Open Graph structured meta tags (og:title, og:description, og:image) for social sharing.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- Twitter Card -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Twitter Card', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_twitter_card">
+                                            <input type="checkbox" id="ainap_seo_twitter_card" name="ainap_settings[seo_twitter_card]" value="yes" <?php checked( ! isset( $settings['seo_twitter_card'] ) || $settings['seo_twitter_card'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Twitter Card Meta Tags', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Generates Twitter Card markup (twitter:card, twitter:title, twitter:image) for rich previews on X / Twitter.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- Article Schema (JSON-LD) -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Article Schema (JSON-LD)', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_article_schema">
+                                            <input type="checkbox" id="ainap_seo_article_schema" name="ainap_settings[seo_article_schema]" value="yes" <?php checked( ! isset( $settings['seo_article_schema'] ) || $settings['seo_article_schema'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Article Schema Markup', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Injects structured JSON-LD @type Article schema on news posts for Google Search snippets.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- NewsArticle Schema (JSON-LD) -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'NewsArticle Schema (JSON-LD)', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_news_schema">
+                                            <input type="checkbox" id="ainap_seo_news_schema" name="ainap_settings[seo_news_schema]" value="yes" <?php checked( ! isset( $settings['seo_news_schema'] ) || $settings['seo_news_schema'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable NewsArticle Schema Markup', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Injects specialized JSON-LD @type NewsArticle schema for Google News indexation and publisher eligibility.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                            <!-- Modified Date -->
+                            <tr>
+                                <th scope="row"><?php esc_html_e( 'Modified Date', 'ai-news-auto-publisher' ); ?></th>
+                                <td>
+                                    <fieldset>
+                                        <label for="ainap_seo_modified_date">
+                                            <input type="checkbox" id="ainap_seo_modified_date" name="ainap_settings[seo_modified_date]" value="yes" <?php checked( ! isset( $settings['seo_modified_date'] ) || $settings['seo_modified_date'] === 'yes' ); ?>>
+                                            <strong><?php esc_html_e( 'Enable Modified Date Tracking', 'ai-news-auto-publisher' ); ?></strong>
+                                        </label>
+                                    </fieldset>
+                                    <p class="description"><?php esc_html_e( 'Outputs dateModified schema and meta tags when articles are updated or re-translated.', 'ai-news-auto-publisher' ); ?></p>
+                                </td>
+                            </tr>
+
+                        </table>
+
+                        <?php submit_button( esc_html__( 'Save On-Page SEO Configuration', 'ai-news-auto-publisher' ) ); ?>
+                    </form>
+                </div>
+
+                <!-- Admin Action sidebar -->
+                <div class="ainap-sidebar" style="flex: 1; min-width: 250px; display: flex; flex-direction: column; gap: 20px;">
+                    
+                    <!-- Quick Stats Card -->
+                    <div style="background: #fff; padding: 20px; border: 1px solid #ccd0d4; border-radius: 4px;">
+                        <h3 style="margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px;"><?php esc_html_e( 'On-Page SEO Status', 'ai-news-auto-publisher' ); ?></h3>
+                        <p style="font-size: 13px; color: #64748b; margin-bottom: 15px;">
+                            <?php esc_html_e( 'Manage your On-Page SEO meta options and schema tags for published news articles.', 'ai-news-auto-publisher' ); ?>
+                        </p>
+                        <div style="background: #f8fafc; padding: 12px; border-radius: 6px; border: 1px solid #e2e8f0; font-size: 12px; color: #475569;">
+                            <strong><?php esc_html_e( 'Stage 1 Active:', 'ai-news-auto-publisher' ); ?></strong> <?php esc_html_e( 'Admin settings & layout configuration UI. Frontend rendering is managed safely.', 'ai-news-auto-publisher' ); ?>
+                        </div>
+                    </div>
+
+                    <!-- Developer Info Sidebar -->
+                    <div style="background: #fff; padding: 20px; border: 1px solid #ccd0d4; border-radius: 4px; text-align: center;">
+                        <img src="https://i.ibb.co/3ykXjM5/1704258284561.jpg" alt="Jeehad" style="width: 80px; height: 80px; border-radius: 50%; margin-bottom: 10px; border: 3px solid #2563eb; object-fit: cover;">
+                        <h3 style="margin: 0 0 5px 0; font-size: 16px; color: #1d2327; font-weight: 600;">Md. Ziarul Islam Jeehad</h3>
+                        <p style="font-size: 11px; color: #007cba; background: #e5f5fa; padding: 3px 10px; border-radius: 12px; display: inline-block; margin: 0 0 12px 0; font-weight: 600;"><?php esc_html_e( 'Full Stack Digital Solution Expert', 'ai-news-auto-publisher' ); ?></p>
+                        <p style="font-size: 13px; color: #50575e; line-height: 1.4; margin: 0 0 15px 0; text-align: left;">
+                            <?php esc_html_e( 'Need custom RSS feeds, auto-publishing setups, API integrations, or specific custom features added to this plugin? Feel free to contact me directly for expert support and tailored digital solutions.', 'ai-news-auto-publisher' ); ?>
+                            <a href="https://wpnewsmaster.netlify.app/about" target="_blank" style="color: #007cba; text-decoration: underline; font-weight: bold; display: inline-block; margin-top: 5px;"><?php esc_html_e( 'Check My Portfolio →', 'ai-news-auto-publisher' ); ?></a>
+                        </p>
+                        
+                        <div style="border-top: 1px solid #eee; padding-top: 15px; display: flex; justify-content: center; flex-wrap: wrap; gap: 15px;">
+                            <a href="https://www.facebook.com/jeehadwp" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #1877f2; font-size: 12px; font-weight: 600;" title="Connect on Facebook">
+                                <span style="font-size: 14px;">📘</span> Facebook
+                            </a>
+                            <a href="https://wa.me/8801631142394" target="_blank" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #25d366; font-size: 12px; font-weight: 600;" title="Message on WhatsApp">
+                                <span style="font-size: 14px;">💬</span> WhatsApp
+                            </a>
+                            <a href="skype:Jeehad13?chat" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #00aff0; font-size: 12px; font-weight: 600;" title="Call on Skype">
+                                <span style="font-size: 14px;">📞</span> Skype
+                            </a>
+                            <a href="mailto:realtimebd24@gmail.com" style="display: flex; align-items: center; gap: 5px; text-decoration: none; color: #d93025; font-size: 12px; font-weight: 600;" title="Send an Email">
+                                <span style="font-size: 14px;">✉️</span> Email
+                            </a>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div> <!-- END TAB 2.5: ON-PAGE SEO SETTINGS -->
 
         <!-- START TAB 3: LIVE NEWS FEED STREAM -->
         <div id="ainap-tab-feeds" class="ainap-tab-content" style="display: none;">

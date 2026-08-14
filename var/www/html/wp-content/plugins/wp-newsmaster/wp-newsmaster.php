@@ -1,10 +1,11 @@
 <?php
 /**
  * Plugin Name:       Wp NewsMaster
- * Plugin URI:        https://github.com/example/wp-newsmaster
+ * Plugin URI:        https://wpnewsmaster.netlify.app/
  * Description:       Automatically fetch news from RSS feeds, rewrite using Gemini AI to generate original, non-plagiarized Bengali summaries with SEO-friendly titles, and auto-publish them in WordPress.
- * Version:           2.0.13
+ * Version:           2.0.7
  * Author:            Md Ziarul Islam Jeehad (Full Stack Digital Solution Expert)
+ * Author URI:        https://www.facebook.com/jeehadwp
  * License:           Apache-2.0
  * Text Domain:       wp-newsmaster
  * Domain Path:       /languages
@@ -28,7 +29,7 @@ if ( ! function_exists( 'mb_strpos' ) ) {
 }
 
 // Define plugin constants
-define( 'AINAP_VERSION', '2.0.13' );
+define( 'AINAP_VERSION', '2.0.7' );
 define( 'AINAP_UPDATE_SERVER_URL', 'https://wpnewsmaster.netlify.app/' );
 define( 'AINAP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AINAP_URL', plugin_dir_url( __FILE__ ) );
@@ -75,9 +76,6 @@ spl_autoload_register( function ( $class ) {
  * Run Activation Hook
  */
 register_activation_hook( __FILE__, function() {
-    // Create local queue database table
-    \AINAP\Includes\Queue_Manager::create_table();
-
     // Schedule the WP-Cron event if not already scheduled
     if ( ! wp_next_scheduled( 'ainap_cron_fetch_news_event' ) ) {
         wp_schedule_event( time(), 'thirty_minutes', 'ainap_cron_fetch_news_event' );
@@ -96,23 +94,33 @@ register_activation_hook( __FILE__, function() {
     $existing_settings = get_option( 'ainap_settings' );
     $default_settings = [
         'api_key'          => '',
-        'rss_feeds'        => "https://news.google.com/rss/search?q=bangladesh&hl=bn&gl=BD&ceid=BD:bn
-https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en",
+        'rss_feeds'        => "https://www.prothomalo.com/feed
+https://bangla.bdnews24.com/?widgetName=rssfeed&widgetId=1151&getXmlFeed=true
+https://www.risingbd.com/rss",
         'post_status'      => 'draft',
         'author_id'        => 1,
         'default_category' => 1,
-        'max_items_run'    => 5,
+        'max_items_run'    => 3,
         'auto_tags'        => 'yes',
         'image_fallback'   => 'yes',
         'auto_extract_source_image' => 'yes',
+        'smart_image_engine'        => 'yes',
         'draft_if_no_image'         => 'no',
-        'rewrite_tone'     => 'standard',
-        'rewrite_format'   => 'standard',
+        'rewrite_tone'     => 'bulletin',
+        'rewrite_format'   => 'qa_style',
         'google_indexing_api' => 'yes',
         'indexnow_api'     => 'yes',
         'xml_sitemap'      => 'yes',
-        'cron_interval'    => 'daily',
-        'gemini_model'     => 'gemini-2.5-flash',
+        'seo_image_alt'        => 'yes',
+        'seo_image_title'      => 'yes',
+        'seo_canonical_url'    => 'yes',
+        'seo_open_graph'       => 'yes',
+        'seo_twitter_card'     => 'yes',
+        'seo_article_schema'   => 'yes',
+        'seo_news_schema'      => 'yes',
+        'seo_modified_date'    => 'yes',
+        'cron_interval'    => 'thirty_minutes',
+        'gemini_model'     => 'gemini-3.1-flash-lite',
         'freshness_window_hours' => 24,
         'target_lang1'     => 'same',
         'target_lang2'     => 'none',
@@ -173,15 +181,7 @@ add_action( 'plugins_loaded', function() {
     // Load text domain for localization
     load_plugin_textdomain( 'ai-news-auto-publisher', false, dirname( AINAP_BASENAME ) . '/languages' );
     
-    // Add explicit pipeline initialization log
-    if ( ! get_transient( 'ainap_pipeline_active_logged' ) ) {
-        \AINAP\Includes\Logger::log( '=== WP NEWSMASTER IMAGE PIPELINE v2.0.12 ACTIVE ===', 'audit' );
-        set_transient( 'ainap_pipeline_active_logged', true, DAY_IN_SECONDS );
-    }
-
-    require_once AINAP_PATH . "includes/class-seo-validator.php";
-    require_once AINAP_PATH . "includes/class-seo-schema.php";
-    require_once AINAP_PATH . "includes/class-seo-compat.php";
+    // Start the main plugin class instance
     \AINAP\Includes\Plugin::get_instance();
 } );
 
@@ -193,4 +193,3 @@ add_filter( 'plugin_action_links_' . AINAP_BASENAME, function( $links ) {
     array_unshift( $links, $settings_link );
     return $links;
 } );
-

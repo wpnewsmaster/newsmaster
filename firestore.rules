@@ -1,126 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Helper: is user authenticated
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-
-    // Helper: is admin user
-    function isAdmin() {
-      return isAuthenticated() && (
-        ('role' in request.auth.token && request.auth.token.role == 'admin') || 
-        ('email' in request.auth.token && (
-          request.auth.token.email == 'jeehadwp@gmail.com' || 
-          request.auth.token.email == 'jeehadjeehan@gmail.com' || 
-          request.auth.token.email == 'admin@wpnewsmaster.com'
-        )) ||
-        (request.auth.uid == 'oYrMqID5NqX1Ma1CYN481Tkqg8lv2') ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
-      );
-    }
-
-    // Trial Domains collection
-    match /trialDomains/{domain} {
-      allow read: if true;
-      allow create: if isAuthenticated();
-      allow update, delete: if isAdmin();
-    }
-
-    // Users collection
-    match /users/{userId} {
-      // Users can create their own profile during registration
-      allow create: if isAuthenticated() && request.auth.uid == userId;
-      // Users can only read/update their own profile, admins can read/update all
-      allow read, update: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
-      allow delete: if isAdmin();
-    }
-
-    // Orders collection
-    match /orders/{orderId} {
-      allow create: if isAuthenticated();
-      // Users can only read their own orders, admins can do all
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      // Users can only update to submit payment, cannot approve or generate license
-      allow update: if isAdmin() || (
-        isAuthenticated() && 
-        resource.data.userId == request.auth.uid &&
-        // Check that user didn't change restricted fields
-        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['licenseKey', 'approvedAt', 'userId']) &&
-        // Status can only be changed to under_review or pending by user
-        (request.resource.data.status == resource.data.status || request.resource.data.status == "under_review" || request.resource.data.status == "pending")
-      );
-      allow delete: if isAdmin();
-    }
-
-    // Payment submissions collection
-    match /payment_submissions/{submissionId} {
-      allow create: if isAuthenticated();
-      // Users can only read their own submissions
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow update, delete: if isAdmin();
-    }
-
-    // Notifications collection
-    match /notifications/{notificationId} {
-      allow create: if isAuthenticated() || isAdmin();
-      allow read, update: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow delete: if isAdmin();
-    }
-
-    // Settings collection (Admin only)
-    match /settings/{settingId} {
-      allow read, write: if isAdmin();
-    }
-
-    // Payment methods (Public read, Admin write)
-    match /payment-methods/{methodId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    // Payments (User read own, Admin write)
-    match /payments/{paymentId} {
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow write: if isAdmin();
-    }
-
-    // Invoices (User read own, Admin write)
-    match /invoices/{invoiceId} {
-      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
-      allow update, delete: if isAdmin();
-    }
-
-    // Plans (Public read, Admin write)
-    match /plans/{planId} {
-      allow read: if true;
-      allow write: if isAdmin();
-    }
-
-    // License sites (Admin only)
-    match /license-sites/{siteId} {
-      allow read, write: if isAdmin();
-    }
-
-    // Cron sites (Admin only)
-    match /cron-sites/{siteId} {
-      allow read, write: if isAdmin();
-    }
-
-    // Simulated logs (Admin only)
-    match /simulated-logs/{logId} {
-      allow read, write: if isAdmin();
-    }
-
-    // Audit logs (Admin only)
-    match /audit-logs/{logId} {
-      allow read, write: if isAdmin();
-    }
-
-    // Licenses collection
     match /licenses/{licenseId} {
-      allow get, list, create, update, delete: if true;
+      allow read, write: if true;
+    }
+    match /license-sites/{siteId} {
+      allow read, write: if true;
+    }
+    match /orders/{orderId} {
+      allow read, write: if true;
+    }
+    match /activations/{actId} {
+      allow read, write: if true;
+    }
+    match /activation-requests/{reqId} {
+      allow read, write: if true;
+    }
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+    match /{document=**} {
+      allow read, write: if true;
     }
   }
 }

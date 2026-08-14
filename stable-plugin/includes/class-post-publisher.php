@@ -515,14 +515,28 @@ class Post_Publisher {
 
             // 4. Image Handling Logic
             $img_start = microtime( true );
-            $image_url = ! empty( $item['image'] ) ? $item['image'] : '';
-            Logger::log( sprintf( 'Image pipeline [Trace: %s] for "%s": Start, RSS Image=%s', $trace_id, $item['title'], $image_url ), 'debug', $trace_id );
-            
-            if ( empty( $image_url ) && ( ! isset( $settings['auto_extract_source_image'] ) || $settings['auto_extract_source_image'] === 'yes' ) ) {
-                $scraped = Rss_Fetcher::scrape_og_image( $item['link'] );
-                if ( ! empty( $scraped ) ) {
-                    $image_url = $scraped;
-                    Logger::log( sprintf( 'Image pipeline [Trace: %s]: Scraped OG Image=%s', $trace_id, $image_url ), 'debug', $trace_id );
+            $image_url = '';
+
+            // Check Smart Image Engine first
+            if ( class_exists( '\AINAP\Includes\Smart_Image_Engine' ) && Smart_Image_Engine::is_enabled( $settings ) ) {
+                $smart_url = Smart_Image_Engine::process( $item, $settings );
+                if ( ! empty( $smart_url ) ) {
+                    $image_url = $smart_url;
+                    Logger::log( sprintf( 'Image pipeline [Trace: %s] for "%s": Smart Image Engine selected=%s', $trace_id, $item['title'], $image_url ), 'debug', $trace_id );
+                }
+            }
+
+            // Fallback to standard RSS image / Scraped OG image if Smart Image Engine did not return a valid candidate
+            if ( empty( $image_url ) ) {
+                $image_url = ! empty( $item['image'] ) ? $item['image'] : '';
+                Logger::log( sprintf( 'Image pipeline [Trace: %s] for "%s": Fallback check, RSS Image=%s', $trace_id, $item['title'], $image_url ), 'debug', $trace_id );
+
+                if ( empty( $image_url ) && ( ! isset( $settings['auto_extract_source_image'] ) || $settings['auto_extract_source_image'] === 'yes' ) ) {
+                    $scraped = Rss_Fetcher::scrape_og_image( $item['link'] );
+                    if ( ! empty( $scraped ) ) {
+                        $image_url = $scraped;
+                        Logger::log( sprintf( 'Image pipeline [Trace: %s]: Scraped OG Image=%s', $trace_id, $image_url ), 'debug', $trace_id );
+                    }
                 }
             }
 
@@ -719,7 +733,7 @@ class Post_Publisher {
         update_post_meta( $post_id, '_yoast_wpseo_focuskw', sanitize_text_field( $focus_kw ) );
         update_post_meta( $post_id, 'rank_math_focus_keyword', sanitize_text_field( $focus_kw ) );
 
-        if ( class_exists( '\\WPSEO_Meta' ) ) {
+        if ( class_exists( '\WPSEO_Meta' ) ) {
             try {
                 \WPSEO_Meta::set_value( 'title', sanitize_text_field( $seo_title ), $post_id );
                 \WPSEO_Meta::set_value( 'metadesc', sanitize_textarea_field( $meta_desc ), $post_id );
@@ -739,7 +753,7 @@ class Post_Publisher {
         // Force Yoast indexable refresh if Yoast is active via OOP repository
         if ( function_exists( 'YoastSEO' ) ) {
             try {
-                $indexable_repository = \YoastSEO()->classes->get( 'Yoast\\WP\\SEO\\Repositories\\Indexable_Repository' );
+                $indexable_repository = \YoastSEO()->classes->get( 'Yoast\WP\SEO\Repositories\Indexable_Repository' );
                 if ( $indexable_repository ) {
                     $indexable_repository->find_by_id_and_type( $post_id, 'post' );
                 }
@@ -879,6 +893,29 @@ class Post_Publisher {
                     'trace'     => $trace_id
                 ]);
             } else {
+                // Stage 2: Image SEO (Image ALT Tag & Image Title)
+                $settings = get_option( 'ainap_settings', [] );
+                $seo_alt_enabled   = ! isset( $settings['seo_image_alt'] ) || $settings['seo_image_alt'] === 'yes';
+                $seo_title_enabled = ! isset( $settings['seo_image_title'] ) || $settings['seo_image_title'] === 'yes';
+
+                $post_title = get_the_title( $post_id );
+
+                // Save Image ALT Tag if toggle enabled
+                if ( $seo_alt_enabled && ! empty( $post_title ) ) {
+                    update_post_meta( $attachment_id, '_wp_attachment_image_alt', sanitize_text_field( $post_title ) );
+                    Logger::log( sprintf( 'Image ALT tag saved for attachment ID %d: "%s"', $attachment_id, esc_html( $post_title ) ), 'info', $trace_id );
+                }
+
+                // Save Image Title if toggle enabled
+                if ( $seo_title_enabled && ! empty( $post_title ) ) {
+                    wp_update_post( [
+                        'ID'         => $attachment_id,
+                        'post_title' => sanitize_text_field( $post_title ),
+                    ] );
+                    Logger::log( sprintf( 'Image Title saved for attachment ID %d: "%s"', $attachment_id, esc_html( $post_title ) ), 'info', $trace_id );
+                }
+
+                // Set Featured Image
                 set_post_thumbnail( $post_id, $attachment_id );
                 Logger::log( sprintf( __( 'Successfully sideloaded and attached Featured Image ID: %d', 'ai-news-auto-publisher' ), $attachment_id ), 'success' );
                 Logger::log( sprintf( 'Stage [image download] completed successfully. Attached Image ID: %d', $attachment_id ), 'success', $trace_id );

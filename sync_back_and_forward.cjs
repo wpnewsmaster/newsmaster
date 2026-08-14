@@ -18,7 +18,7 @@ function copyRecursive(src, dest) {
 }
 
 const srcDir = 'var/www/html/wp-content/plugins/wp-newsmaster';
-const destDir = 'extracted_plugin_local/wp-newsmaster';
+const destDir = 'stable-plugin';
 
 console.log(`Syncing ${srcDir} -> ${destDir}...`);
 copyRecursive(srcDir, destDir);

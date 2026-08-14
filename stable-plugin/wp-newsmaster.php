@@ -1,10 +1,11 @@
 <?php
 /**
  * Plugin Name:       Wp NewsMaster
- * Plugin URI:        https://github.com/example/wp-newsmaster
+ * Plugin URI:        https://wpnewsmaster.netlify.app/
  * Description:       Automatically fetch news from RSS feeds, rewrite using Gemini AI to generate original, non-plagiarized Bengali summaries with SEO-friendly titles, and auto-publish them in WordPress.
- * Version:           2.0.6
+ * Version:           2.0.7
  * Author:            Md Ziarul Islam Jeehad (Full Stack Digital Solution Expert)
+ * Author URI:        https://www.facebook.com/jeehadwp
  * License:           Apache-2.0
  * Text Domain:       wp-newsmaster
  * Domain Path:       /languages
@@ -28,7 +29,7 @@ if ( ! function_exists( 'mb_strpos' ) ) {
 }
 
 // Define plugin constants
-define( 'AINAP_VERSION', '2.0.6' );
+define( 'AINAP_VERSION', '2.0.7' );
 define( 'AINAP_UPDATE_SERVER_URL', 'https://wpnewsmaster.netlify.app/' );
 define( 'AINAP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AINAP_URL', plugin_dir_url( __FILE__ ) );
@@ -103,12 +104,21 @@ https://www.risingbd.com/rss",
         'auto_tags'        => 'yes',
         'image_fallback'   => 'yes',
         'auto_extract_source_image' => 'yes',
+        'smart_image_engine'        => 'yes',
         'draft_if_no_image'         => 'no',
         'rewrite_tone'     => 'bulletin',
         'rewrite_format'   => 'qa_style',
         'google_indexing_api' => 'yes',
         'indexnow_api'     => 'yes',
         'xml_sitemap'      => 'yes',
+        'seo_image_alt'        => 'yes',
+        'seo_image_title'      => 'yes',
+        'seo_canonical_url'    => 'yes',
+        'seo_open_graph'       => 'yes',
+        'seo_twitter_card'     => 'yes',
+        'seo_article_schema'   => 'yes',
+        'seo_news_schema'      => 'yes',
+        'seo_modified_date'    => 'yes',
         'cron_interval'    => 'thirty_minutes',
         'gemini_model'     => 'gemini-3.1-flash-lite',
         'freshness_window_hours' => 24,

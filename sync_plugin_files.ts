@@ -12,7 +12,10 @@ const descriptions: { [key: string]: string } = {
   "includes/class-logger.php": "Diagnostic logger for activity audits and background tasks.",
   "includes/class-plugin.php": "Core coordinator class initializing submodules and settings hooks.",
   "includes/class-post-publisher.php": "Coordinates draft/publish post states, fallback assets, and tag generation.",
-  "includes/class-rss-fetcher.php": "Robust feed validator and parser extracting articles, thumbnails, and media enclosures."
+  "includes/class-rss-fetcher.php": "Robust feed validator and parser extracting articles, thumbnails, and media enclosures.",
+  "includes/class-frontend-seo.php": "Handles frontend SEO tags, specifically Canonical URL and Modified Date outputs.",
+  "includes/class-seo-compatibility.php": "Central authority for detecting active third-party SEO plugins and deciding frontend SEO output.",
+  "includes/class-smart-image-engine.php": "Multi-source candidate collection, candidate scoring & ranking, and validation authority for featured image selection."
 };
 
 function getFilesRecursively(dir: string, rootDir: string): string[] {
@@ -38,7 +41,7 @@ function escapeContent(content: string): string {
 }
 
 function main() {
-  const sourceDir = "extracted_plugin_local/wp-newsmaster";
+  const sourceDir = "stable-plugin";
   if (!fs.existsSync(sourceDir)) {
     console.error(`Source directory ${sourceDir} does not exist`);
     process.exit(1);
@@ -110,7 +113,7 @@ export const wordpressPluginFiles: PluginFile[] = [\n`;
   formattedOutput += `];\n`;
 
   fs.writeFileSync("src/plugin-files.ts", formattedOutput, "utf-8");
-  console.log("Successfully synchronized extracted_plugin_local/wp-newsmaster with src/plugin-files.ts!");
+  console.log("Successfully synchronized stable-plugin with src/plugin-files.ts!");
 }
 
 main();

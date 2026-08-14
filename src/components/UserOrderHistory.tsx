@@ -10,7 +10,6 @@ import { motion, AnimatePresence } from "motion/react";
 import { Order, OrderStatus, PaymentSubmission, Notification } from "../types/orders";
 import { SimulatorService } from "../lib/simulator-service";
 import { OrderService } from "../lib/order-service";
-import JSZip from "jszip";
 import { wordpressPluginFiles } from "../plugin-files";
 
 interface UserOrderHistoryProps {
@@ -155,42 +154,16 @@ export const UserOrderHistory: React.FC<UserOrderHistoryProps> = ({ userId }) =>
         return match[1].trim();
       }
     }
-    return "2.0.6";
+    return "2.0.7";
   };
 
   const handleDownloadPremiumPlugin = async () => {
     setDownloadingZip(true);
     try {
-      const currentVer = getPluginVersionFromSource();
-      const folderName = "wp-newsmaster-premium";
-      const zip = new JSZip();
-      const rootFolder = zip.folder(folderName);
-
-      if (!rootFolder) {
-        throw new Error("Failed to compile directory structure.");
-      }
-
-      // Populate file structures
-      wordpressPluginFiles.forEach((file) => {
-        let finalContent = file.content;
-        // Check for license variables or version variables to insert
-        if (file.path === "wp-newsmaster.php") {
-          finalContent = file.content
-            .replace("Simulation Mode Only", "Cryptographic Premium License Active");
-        }
-        rootFolder.file(file.path, finalContent);
-      });
-
-      const blob = await zip.generateAsync({ type: "blob" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `wpnewsmaster-v${currentVer}.zip`;
-      link.click();
-      URL.revokeObjectURL(url);
+      window.location.href = "/api/download-plugin-zip?auth=true";
     } catch (err: any) {
       console.error(err);
-      alert("Failed to package ZIP: " + err.message);
+      alert("Failed to download ZIP: " + err.message);
     } finally {
       setDownloadingZip(false);
     }
@@ -469,7 +442,7 @@ If you have questions, contact us with your Invoice Number.
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 font-sans">{notif.message}</p>
+                  <p className="mt-1 font-sans">{typeof notif.message === "object" ? (notif.message?.message || JSON.stringify(notif.message)) : String(notif.message || "")}</p>
                   <span className="block mt-1 text-[9px] text-slate-400 font-mono">
                     {new Date(notif.createdAt).toLocaleDateString()} {new Date(notif.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
                   </span>

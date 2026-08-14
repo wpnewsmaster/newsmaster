@@ -17,12 +17,12 @@ function copyRecursive(src, dest) {
   }
 }
 
-const source = 'extracted_plugin_local/wp-newsmaster';
+const source = 'stable-plugin';
 const targets = [
-  'extracted_plugin/wp-newsmaster',
   'test_zip_extracted/wp-newsmaster',
   'var/www/html/wp-content/plugins/wp-newsmaster',
-  'wp-content/plugins/ai-news-auto-publisher'
+  'wp-content/plugins/ai-news-auto-publisher',
+  'wp-content/plugins/wp-newsmaster'
 ];
 
 targets.forEach(t => {
