@@ -1,11 +1,25 @@
 [build]
   command = "npm run build"
   publish = "dist"
+  functions = "netlify/functions"
 
-# Proxy Admin Licenses API to Central PHP/MySQL Backend
+# Netlify function proxy for Admin Licenses API (Attaches admin secret header)
 [[redirects]]
   from = "/api/admin/licenses"
-  to = "https://chayanews.com/newsmaster/api/v1/admin/licenses.php"
+  to = "/.netlify/functions/admin-licenses"
+  status = 200
+  force = true
+
+# Netlify function for Plugin ZIP download
+[[redirects]]
+  from = "/api/download-plugin-zip"
+  to = "/.netlify/functions/download-plugin-zip"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/export-zip"
+  to = "/.netlify/functions/download-plugin-zip"
   status = 200
   force = true
 

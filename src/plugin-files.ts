@@ -5676,18 +5676,20 @@ class License_Manager {
             $domain = 'localhost';
         }
 
-        $server_url = untrailingslashit( get_option( 'ainap_update_server', AINAP_UPDATE_SERVER_URL ) );
-        $unregister_url = $server_url . '/api/license/unregister-cron';
+        $server_url = untrailingslashit( get_option( 'ainap_update_server', defined('AINAP_UPDATE_SERVER_URL') ? AINAP_UPDATE_SERVER_URL : 'https://chayanews.com/newsmaster' ) );
+        $deactivate_url = $server_url . '/api/v1/license/deactivate.php';
         
-        wp_remote_post( $unregister_url, [
-            'timeout'   => 15,
-            'sslverify' => false,
-            'headers'   => [ 'Content-Type' => 'application/json' ],
-            'body'      => wp_json_encode( [
-                'license_key' => $key,
-                'domain'      => $domain
-            ] )
-        ] );
+        if ( ! empty( $key ) ) {
+            wp_remote_post( $deactivate_url, [
+                'timeout'   => 15,
+                'sslverify' => false,
+                'headers'   => [ 'Content-Type' => 'application/json' ],
+                'body'      => wp_json_encode( [
+                    'license_key' => $key,
+                    'domain'      => $domain
+                ] )
+            ] );
+        }
 
         $data = self::get_license_data();
         if ( ! isset( $data['history'] ) || ! is_array( $data['history'] ) ) {
