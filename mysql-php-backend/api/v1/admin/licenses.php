@@ -13,10 +13,10 @@ $method = $_SERVER['REQUEST_METHOD'];
 $db = get_db_connection();
 $client_ip = get_client_ip();
 
-// Ensure trash columns and trial history table exist
+// Ensure tables and columns exist
 try {
     $db->exec("ALTER TABLE licenses ADD COLUMN is_trashed TINYINT(1) NOT NULL DEFAULT 0 AFTER expires_at, ADD COLUMN trashed_at DATETIME DEFAULT NULL AFTER is_trashed");
-} catch (\Exception $ignored) {}
+} catch (\Throwable $ignored) {}
 
 try {
     $db->exec("CREATE TABLE IF NOT EXISTS trial_domains_history (
@@ -26,7 +26,49 @@ try {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_domain (domain)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-} catch (\Exception $ignored) {}
+} catch (\Throwable $ignored) {}
+
+try {
+    $db->exec("CREATE TABLE IF NOT EXISTS quota_adjustments (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      license_id INT NOT NULL,
+      admin_id INT DEFAULT NULL,
+      adjustment_amount INT NOT NULL,
+      reason VARCHAR(255) DEFAULT 'Admin adjustment',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_license_id (license_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (\Throwable $ignored) {}
+
+try {
+    $db->exec("CREATE TABLE IF NOT EXISTS license_sites (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      license_id INT NOT NULL,
+      domain VARCHAR(255) NOT NULL,
+      site_url VARCHAR(255) NOT NULL,
+      ip_address VARCHAR(45) DEFAULT NULL,
+      plugin_version VARCHAR(32) DEFAULT NULL,
+      wp_version VARCHAR(32) DEFAULT NULL,
+      is_active TINYINT(1) DEFAULT 1,
+      activated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      deactivated_at DATETIME DEFAULT NULL,
+      INDEX idx_license_id (license_id),
+      INDEX idx_domain (domain)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (\Throwable $ignored) {}
+
+try {
+    $db->exec("CREATE TABLE IF NOT EXISTS admin_audit_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      admin_email VARCHAR(255) DEFAULT 'admin_system',
+      action VARCHAR(64) NOT NULL,
+      target_type VARCHAR(64) DEFAULT 'license',
+      target_id VARCHAR(128) DEFAULT NULL,
+      details TEXT DEFAULT NULL,
+      ip_address VARCHAR(45) DEFAULT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+} catch (\Throwable $ignored) {}
 
 if ($method === 'GET') {
     try {
@@ -34,36 +76,42 @@ if ($method === 'GET') {
                             FROM licenses l 
                             LEFT JOIN users u ON l.user_id = u.id 
                             ORDER BY l.created_at DESC");
-        $licenses = $stmt->fetchAll();
+        $licenses = $stmt ? $stmt->fetchAll() : [];
         
         // Include bound sites and bonus quota calculation for each license
         foreach ($licenses as &$lic) {
-            $stmt_sites = $db->prepare("SELECT domain, site_url, is_active, activated_at, deactivated_at FROM license_sites WHERE license_id = ?");
-            $stmt_sites->execute([$lic['id']]);
-            $lic['bound_sites'] = $stmt_sites->fetchAll();
+            $lic['bound_sites'] = [];
+            try {
+                $stmt_sites = $db->prepare("SELECT domain, site_url, is_active, activated_at, deactivated_at FROM license_sites WHERE license_id = ?");
+                $stmt_sites->execute([$lic['id']]);
+                $lic['bound_sites'] = $stmt_sites->fetchAll() ?: [];
+            } catch (\Throwable $e) {}
 
-            $stmt_adj = $db->prepare("SELECT COALESCE(SUM(adjustment_amount), 0) as total_bonus FROM quota_adjustments WHERE license_id = ?");
-            $stmt_adj->execute([$lic['id']]);
-            $adj_row = $stmt_adj->fetch();
-            $lic['bonus_quota'] = intval($adj_row['total_bonus'] ?? 0);
+            $lic['bonus_quota'] = 0;
+            try {
+                $stmt_adj = $db->prepare("SELECT COALESCE(SUM(adjustment_amount), 0) as total_bonus FROM quota_adjustments WHERE license_id = ?");
+                $stmt_adj->execute([$lic['id']]);
+                $adj_row = $stmt_adj->fetch();
+                $lic['bonus_quota'] = intval($adj_row['total_bonus'] ?? 0);
+            } catch (\Throwable $e) {}
             $lic['admin_bonus_quota'] = $lic['bonus_quota'];
 
             // Determine authoritative plan metadata from centralized helper
-            $plan_meta = get_authoritative_plan_meta($lic['plan_id'], $lic['is_trial']);
+            $plan_meta = get_authoritative_plan_meta($lic['plan_id'] ?? 'standard', $lic['is_trial'] ?? 0);
             $lic['plan_id'] = $plan_meta['plan_id'];
             $lic['plan_name'] = $plan_meta['plan_name'];
             $lic['is_trial'] = $plan_meta['is_trial'];
             $lic['base_plan_quota'] = $plan_meta['base_plan_quota'];
-            $lic['effective_quota'] = intval($lic['total_quota']);
-            $lic['used_quota'] = intval($lic['used_quota']);
+            $lic['effective_quota'] = intval($lic['total_quota'] ?? $plan_meta['base_plan_quota']);
+            $lic['used_quota'] = intval($lic['used_quota'] ?? 0);
             $lic['remaining_quota'] = max(0, $lic['effective_quota'] - $lic['used_quota']);
             $lic['is_trashed'] = intval($lic['is_trashed'] ?? 0);
             $lic['trashed_at'] = $lic['trashed_at'] ?? null;
         }
 
         json_response(['success' => true, 'licenses' => $licenses], 200);
-    } catch (\Exception $e) {
-        $err = (getenv('APP_ENV') === 'development') ? $e->getMessage() : 'Admin query error.';
+    } catch (\Throwable $e) {
+        $err = $e->getMessage();
         json_response(['success' => false, 'message' => $err], 500);
     }
 } elseif ($method === 'POST') {
@@ -74,7 +122,7 @@ if ($method === 'GET') {
     try {
         $db->beginTransaction();
 
-        // Helper resolver to locate license by integer ID or string license_key
+        // Helper resolver to locate license by integer ID or string license_key case-insensitively
         $resolve_license = function($id_or_key) use ($db) {
             if (is_numeric($id_or_key) && intval($id_or_key) > 0) {
                 $stmt = $db->prepare("SELECT * FROM licenses WHERE id = ? FOR UPDATE");
@@ -83,8 +131,8 @@ if ($method === 'GET') {
                 if ($lic) return $lic;
             }
             if (!empty($id_or_key)) {
-                $stmt = $db->prepare("SELECT * FROM licenses WHERE license_key = ? FOR UPDATE");
-                $stmt->execute([trim($id_or_key)]);
+                $stmt = $db->prepare("SELECT * FROM licenses WHERE license_key = ? OR LOWER(license_key) = LOWER(?) FOR UPDATE");
+                $stmt->execute([trim($id_or_key), trim($id_or_key)]);
                 return $stmt->fetch();
             }
             return null;
@@ -356,11 +404,11 @@ if ($method === 'GET') {
             json_response(['success' => false, 'message' => 'Invalid action.'], 400);
         }
 
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         if ($db->inTransaction()) {
             $db->rollBack();
         }
-        $err = (getenv('APP_ENV') === 'development') ? $e->getMessage() : 'Admin action error.';
+        $err = $e->getMessage();
         json_response(['success' => false, 'message' => $err], 500);
     }
 }

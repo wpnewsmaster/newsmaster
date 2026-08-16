@@ -3,23 +3,26 @@
   publish = "dist"
   functions = "netlify/functions"
 
-# Netlify function proxy for Admin Licenses API (Attaches admin secret header)
-[[redirects]]
-  from = "/api/admin/licenses"
-  to = "/.netlify/functions/admin-licenses"
-  status = 200
-  force = true
+[functions]
+  included_files = ["public/wpnewsmaster-v2.0.7.zip", "wpnewsmaster-v2.0.7.zip"]
 
-# Netlify function for Plugin ZIP download
+# Direct static redirects for Plugin ZIP download
 [[redirects]]
   from = "/api/download-plugin-zip"
-  to = "/.netlify/functions/download-plugin-zip"
-  status = 200
+  to = "/wpnewsmaster-v2.0.7.zip"
+  status = 302
   force = true
 
 [[redirects]]
   from = "/api/export-zip"
-  to = "/.netlify/functions/download-plugin-zip"
+  to = "/wpnewsmaster-v2.0.7.zip"
+  status = 302
+  force = true
+
+# Proxy Admin Licenses API directly to Central PHP/MySQL Backend
+[[redirects]]
+  from = "/api/admin/licenses"
+  to = "https://chayanews.com/newsmaster/api/v1/admin/licenses.php"
   status = 200
   force = true
 

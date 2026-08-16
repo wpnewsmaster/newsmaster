@@ -504,7 +504,7 @@ export const AdminLicensingManager: React.FC = () => {
   const handleConfirmMoveToTrash = async () => {
     if (!licenseToTrash) return;
     setIsActionLoading(true);
-    const res = await LicensingService.moveToTrash(licenseToTrash.licenseKey);
+    const res = await LicensingService.moveToTrash(licenseToTrash.licenseKey, licenseToTrash.id);
     setIsActionLoading(false);
     setIsTrashModalOpen(false);
     setLicenseToTrash(null);
@@ -519,7 +519,7 @@ export const AdminLicensingManager: React.FC = () => {
   const handleConfirmRestore = async () => {
     if (!licenseToRestore) return;
     setIsActionLoading(true);
-    const res = await LicensingService.restoreFromTrash(licenseToRestore.licenseKey);
+    const res = await LicensingService.restoreFromTrash(licenseToRestore.licenseKey, licenseToRestore.id);
     setIsActionLoading(false);
     setIsRestoreModalOpen(false);
     setLicenseToRestore(null);
@@ -534,7 +534,7 @@ export const AdminLicensingManager: React.FC = () => {
   const handleConfirmPermanentDelete = async () => {
     if (!licenseToDelete) return;
     setIsActionLoading(true);
-    const res = await LicensingService.permanentDelete(licenseToDelete.licenseKey);
+    const res = await LicensingService.permanentDelete(licenseToDelete.licenseKey, licenseToDelete.id);
     setIsActionLoading(false);
     setIsDeleteModalOpen(false);
     if (selectedLicense?.licenseKey === licenseToDelete.licenseKey) {

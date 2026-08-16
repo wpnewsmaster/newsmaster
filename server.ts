@@ -39,7 +39,13 @@ async function startServer() {
         }
       });
 
-      const data = await fetchRes.json();
+      const text = await fetchRes.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { success: false, message: text || "Invalid JSON from backend" };
+      }
       res.status(fetchRes.status).json(data);
     } catch (error: any) {
       console.error("[ADMIN LICENSES GET PROXY ERROR]", error);
@@ -63,7 +69,13 @@ async function startServer() {
         body: JSON.stringify(req.body)
       });
 
-      const data = await fetchRes.json();
+      const text = await fetchRes.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = { success: false, message: text || "Invalid JSON from backend" };
+      }
 
       // Fallback if remote PHP server returns "Invalid action." for trash/restore/permanent_delete
       if (!data.success && (data.message === "Invalid action." || fetchRes.status >= 400)) {
@@ -233,7 +245,7 @@ async function startServer() {
   }
 
   function isBufferValidZip(buffer: Buffer): boolean {
-    if (!buffer || buffer.length < 10000) return false;
+    if (!buffer || buffer.length < 100) return false;
     // Check local file header magic number: PK\x03\x04
     if (buffer[0] !== 0x50 || buffer[1] !== 0x4b || buffer[2] !== 0x03 || buffer[3] !== 0x04) return false;
     // Check End of Central Directory record magic number: PK\x05\x06 in last 64KB

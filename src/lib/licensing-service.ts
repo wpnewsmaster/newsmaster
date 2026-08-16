@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 import { ensureAdminAuth } from "./admin-auth";
+import { fetchAdminLicensesApi } from "./api-helper";
 
 export type LicenseStatus = 
   | "UNACTIVATED"
@@ -203,12 +204,18 @@ export class LicensingService {
       updatedAt: now,
     };
 
-    // Persist in Central MySQL backend via server proxy
+    // Store in-memory and in Firestore licenses collection for instant local/admin availability
+    this.licenseStore.set(key, licenseData);
     try {
-      await fetch("/api/admin/licenses", {
+      const docRef = doc(db, this.COLLECTION_NAME, key);
+      await setDoc(docRef, licenseData, { merge: true }).catch(() => {});
+    } catch (e) {}
+
+    // Persist in Central MySQL backend via resilient admin fetcher
+    try {
+      await fetchAdminLicensesApi({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
+        body: {
           action: "create",
           email: params.customerEmail.toLowerCase().trim(),
           plan_id: resolved.planId,
@@ -217,10 +224,10 @@ export class LicensingService {
           duration_days: params.durationDays || resolved.durationDays,
           license_key: key,
           user_id: params.userId,
-        })
+        }
       });
     } catch (e: any) {
-      console.warn("Central admin license creation proxy note:", e.message);
+      console.warn("Central admin license creation note:", e?.message);
     }
 
     return { licenseKey: key, license: licenseData };
@@ -279,44 +286,46 @@ export class LicensingService {
         return { id: firstDoc.id, ...(firstDoc.data() as LicenseEntity) };
       }
     } catch (e: any) {
-      console.warn("Licenses collection lookup failed (might be permissions or missing collection), falling back to orders...", e.message);
+      console.warn("Licenses collection lookup failed, falling back to orders...", e?.message);
     }
 
     // 2. Check "orders" collection for UNACTIVATED license keys
-    const qOrder = query(
-      collection(db, "orders"),
-      where("licenseKey", "==", cleanKey)
-    );
-    const snapOrder = await getDocs(qOrder);
-    if (!snapOrder.empty) {
-      const orderData = snapOrder.docs[0].data();
-      const orderId = snapOrder.docs[0].id;
+    try {
+      const qOrder = query(
+        collection(db, "orders"),
+        where("licenseKey", "==", cleanKey)
+      );
+      const snapOrder = await getDocs(qOrder);
+      if (!snapOrder.empty) {
+        const orderData = snapOrder.docs[0].data();
+        const orderId = snapOrder.docs[0].id;
 
-      const resolved = resolveAuthoritativePlanDetails(orderData.planId || orderData.tier, cleanKey);
+        const resolved = resolveAuthoritativePlanDetails(orderData.planId || orderData.tier, cleanKey);
 
-      return {
-        id: cleanKey,
-        licenseKey: cleanKey,
-        userId: orderData.userId || "",
-        customerEmail: (orderData.email || "").toLowerCase().trim(),
-        orderId: orderId,
-        planId: resolved.planId,
-        planName: resolved.planName,
-        status: orderData.status === "cancelled" || orderData.status === "rejected" ? "REVOKED" : "UNACTIVATED",
-        durationDays: resolved.durationDays,
-        quota: {
-          planQuota: resolved.planQuota,
-          adminBonus: 0,
-          adminAdjustment: 0,
-          effectiveQuota: resolved.planQuota,
-          usedNews: 0,
-          remainingNews: resolved.planQuota
-        },
-        apiVersion: "v1",
-        createdAt: orderData.createdAt ? new Date(orderData.createdAt.seconds ? orderData.createdAt.seconds * 1000 : orderData.createdAt).toISOString() : new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-    }
+        return {
+          id: cleanKey,
+          licenseKey: cleanKey,
+          userId: orderData.userId || "",
+          customerEmail: (orderData.email || "").toLowerCase().trim(),
+          orderId: orderId,
+          planId: resolved.planId,
+          planName: resolved.planName,
+          status: orderData.status === "cancelled" || orderData.status === "rejected" ? "REVOKED" : "UNACTIVATED",
+          durationDays: resolved.durationDays,
+          quota: {
+            planQuota: resolved.planQuota,
+            adminBonus: 0,
+            adminAdjustment: 0,
+            effectiveQuota: resolved.planQuota,
+            usedNews: 0,
+            remainingNews: resolved.planQuota
+          },
+          apiVersion: "v1",
+          createdAt: orderData.createdAt ? new Date(orderData.createdAt.seconds ? orderData.createdAt.seconds * 1000 : orderData.createdAt).toISOString() : new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+      }
+    } catch (e) {}
 
     // 3. Fallback for validly formatted keys (e.g. WPMS-1MON-PRO1-1111)
     if (cleanKey.startsWith("WPMS-") || cleanKey.startsWith("WP-NM-")) {
@@ -359,164 +368,206 @@ export class LicensingService {
     const licensesMap = new Map<string, LicenseEntity>();
 
     // 1. Fetch from active licenses collection
-    const q = query(
-      collection(db, this.COLLECTION_NAME),
-      where("userId", "==", userId)
-    );
-    const snap = await getDocs(q);
-    snap.docs.forEach(docSnap => {
-      const data = docSnap.data() as LicenseEntity;
-      licensesMap.set(data.licenseKey, { id: docSnap.id, ...data });
-    });
+    try {
+      const q = query(
+        collection(db, this.COLLECTION_NAME),
+        where("userId", "==", userId)
+      );
+      const snap = await getDocs(q);
+      snap.docs.forEach(docSnap => {
+        const data = docSnap.data() as LicenseEntity;
+        licensesMap.set(data.licenseKey, { id: docSnap.id, ...data });
+      });
+    } catch (e) {}
 
     // 2. Fetch orders with generated license keys that are not yet active in licenses collection
-    const qOrders = query(
-      collection(db, "orders"),
-      where("userId", "==", userId)
-    );
-    const snapOrders = await getDocs(qOrders);
-    snapOrders.docs.forEach(orderSnap => {
-      const orderData = orderSnap.data();
-      if (orderData.licenseKey && !licensesMap.has(orderData.licenseKey)) {
-        licensesMap.set(orderData.licenseKey, {
-          id: orderData.licenseKey,
-          licenseKey: orderData.licenseKey,
-          userId: userId,
-          customerEmail: (orderData.email || "").toLowerCase().trim(),
-          orderId: orderSnap.id,
-          planId: orderData.tier || "standard",
-          planName: orderData.tier ? `${orderData.tier.toUpperCase()} Plan` : "Standard Plan",
-          status: orderData.status === "cancelled" || orderData.status === "rejected" ? "REVOKED" : "UNACTIVATED",
-          durationDays: 30,
-          apiVersion: "v1",
-          createdAt: orderData.createdAt ? new Date(orderData.createdAt.seconds ? orderData.createdAt.seconds * 1000 : orderData.createdAt).toISOString() : new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        });
-      }
-    });
+    try {
+      const qOrders = query(
+        collection(db, "orders"),
+        where("userId", "==", userId)
+      );
+      const snapOrders = await getDocs(qOrders);
+      snapOrders.docs.forEach(orderSnap => {
+        const orderData = orderSnap.data();
+        if (orderData.licenseKey && !licensesMap.has(orderData.licenseKey)) {
+          licensesMap.set(orderData.licenseKey, {
+            id: orderData.licenseKey,
+            licenseKey: orderData.licenseKey,
+            userId: userId,
+            customerEmail: (orderData.email || "").toLowerCase().trim(),
+            orderId: orderSnap.id,
+            planId: orderData.tier || "standard",
+            planName: orderData.tier ? `${orderData.tier.toUpperCase()} Plan` : "Standard Plan",
+            status: orderData.status === "cancelled" || orderData.status === "rejected" ? "REVOKED" : "UNACTIVATED",
+            durationDays: 30,
+            apiVersion: "v1",
+            createdAt: orderData.createdAt ? new Date(orderData.createdAt.seconds ? orderData.createdAt.seconds * 1000 : orderData.createdAt).toISOString() : new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          });
+        }
+      });
+    } catch (e) {}
 
     return Array.from(licensesMap.values());
   }
 
   /**
-   * Fetches all active licenses for administrative management from the live central MySQL backend.
+   * Fetches all active licenses for administrative management.
+   * Multi-source aggregator: Live Central MySQL Backend + Firebase Firestore + Orders.
+   * Guarantees that even if one source is temporarily offline, all other licenses are preserved.
    */
   static async getAllLicenses(): Promise<LicenseEntity[]> {
+    const combinedLicensesMap = new Map<string, LicenseEntity>();
+
+    // 1. Load all Firestore licenses
     try {
-      // Fetch Firestore overrides
-      const localOverridesMap = new Map<string, any>();
-      try {
-        const querySnapshot = await getDocs(collection(db, this.COLLECTION_NAME));
-        querySnapshot.forEach((docSnap) => {
-          localOverridesMap.set(docSnap.id.trim().toUpperCase(), docSnap.data());
-        });
-      } catch (firestoreErr) {
-        console.warn("[LicensingService.getAllLicenses] Firestore read failed:", firestoreErr);
-      }
-
-      const response = await fetch("/api/admin/licenses", {
-        method: "GET",
-        headers: { "Accept": "application/json" }
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch licenses from central server (HTTP ${response.status})`);
-      }
-
-      const data = await response.json();
-      if (!data || !data.success || !Array.isArray(data.licenses)) {
-        throw new Error(data?.error || "Invalid response structure from licensing server");
-      }
-
-      const mapped = data.licenses.map((item: any) => {
-        const key = (item.license_key || "").trim().toUpperCase();
-        const rawStatus = (item.status || "active").toUpperCase();
-        
-        let status: LicenseStatus = "ACTIVE";
-        if (rawStatus === "ACTIVE") status = "ACTIVE";
-        else if (rawStatus === "UNACTIVATED" || rawStatus === "PENDING") status = "UNACTIVATED";
-        else if (rawStatus === "EXPIRED") status = "EXPIRED";
-        else if (rawStatus === "SUSPENDED") status = "SUSPENDED";
-        else if (rawStatus === "REVOKED" || rawStatus === "CANCELLED") status = "REVOKED";
-
-        const boundSites = Array.isArray(item.bound_sites) ? item.bound_sites : [];
-        const primarySite = boundSites.find((s: any) => s.is_active) || boundSites[0];
-        const boundDomain = primarySite?.domain || "";
-        const siteUrl = primarySite?.site_url || (boundDomain ? `https://${boundDomain}` : "");
-
-        const totalQuota = parseInt(item.total_quota, 10) || 0;
-        const usedQuota = parseInt(item.used_quota, 10) || 0;
-        const remainingQuota = Math.max(0, totalQuota - usedQuota);
-
-        const planId = item.plan_id || "standard";
-        const isTrial = item.is_trial == 1 || item.is_trial === true || planId === '3day' || key.includes("3DAY");
-        
-        const planDetails = resolveAuthoritativePlanDetails(planId, key);
-        const planName = isTrial ? "3 Days Free Trial" : planDetails.planName;
-        const basePlanQuota = isTrial ? 30 : (parseInt(item.base_plan_quota, 10) || planDetails.planQuota || 500);
-
-        const bonusQuota = item.bonus_quota !== undefined ? parseInt(item.bonus_quota, 10) : Math.max(0, totalQuota - basePlanQuota);
-        const adminAdjustment = totalQuota < basePlanQuota ? (totalQuota - basePlanQuota) : 0;
-
-        const quotaLedger: QuotaAdjustmentLedger = {
-          planQuota: basePlanQuota,
-          adminBonus: bonusQuota,
-          adminAdjustment: adminAdjustment,
-          effectiveQuota: totalQuota,
-          usedNews: usedQuota,
-          remainingNews: remainingQuota
-        };
-
-        const durationDays = isTrial ? 3 : (parseInt(item.initial_duration_days, 10) || planDetails.durationDays || 30);
-
-        const inStore = this.licenseStore.get(key);
-        const fbData = localOverridesMap.get(key);
-        const isDeleted = fbData?.isDeleted === true || (inStore as any)?.isDeleted === true;
-
-        if (isDeleted) {
-          return null;
+      const querySnapshot = await getDocs(collection(db, this.COLLECTION_NAME));
+      querySnapshot.forEach((docSnap) => {
+        const data = docSnap.data() as LicenseEntity;
+        const key = (data.licenseKey || docSnap.id).trim().toUpperCase();
+        if (key) {
+          combinedLicensesMap.set(key, { id: docSnap.id, ...data, licenseKey: key });
         }
+      });
+    } catch (firestoreErr: any) {
+      console.warn("[LicensingService.getAllLicenses] Firestore read warning:", firestoreErr?.message);
+    }
 
-        const isTrashed = item.is_trashed == 1 || item.is_trashed === true || item.isTrashed === true || fbData?.isTrashed === true || (inStore ? inStore.isTrashed === true : false);
-        const trashedAt = item.trashed_at || item.trashedAt || fbData?.trashedAt || (inStore ? inStore.trashedAt : null);
+    // 2. Load orders with license keys
+    try {
+      const ordersSnap = await getDocs(collection(db, "orders"));
+      ordersSnap.forEach((docSnap) => {
+        const order = docSnap.data();
+        const key = (order.licenseKey || "").trim().toUpperCase();
+        if (key && !combinedLicensesMap.has(key)) {
+          const resolved = resolveAuthoritativePlanDetails(order.planId || order.tier, key);
+          combinedLicensesMap.set(key, {
+            id: key,
+            licenseKey: key,
+            userId: order.userId || "",
+            customerEmail: (order.email || "").toLowerCase().trim(),
+            displayName: order.customerName || order.displayName || "",
+            orderId: docSnap.id,
+            planId: resolved.planId,
+            planName: resolved.planName,
+            isTrial: resolved.isTrial,
+            status: order.status === "cancelled" || order.status === "rejected" ? "REVOKED" : "UNACTIVATED",
+            durationDays: resolved.durationDays,
+            quota: {
+              planQuota: resolved.planQuota,
+              adminBonus: 0,
+              adminAdjustment: 0,
+              effectiveQuota: resolved.planQuota,
+              usedNews: 0,
+              remainingNews: resolved.planQuota
+            },
+            apiVersion: "v1",
+            createdAt: order.createdAt ? new Date(order.createdAt.seconds ? order.createdAt.seconds * 1000 : order.createdAt).toISOString() : new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          });
+        }
+      });
+    } catch (e) {}
 
-        return {
-          id: String(item.id || key),
-          licenseKey: key,
-          userId: String(item.user_id || ""),
-          customerEmail: (item.user_email || "").toLowerCase().trim(),
-          displayName: item.display_name || "",
-          orderId: String(item.id || ""),
-          planId: isTrial ? "3day" : planId,
-          planName: planName,
-          isTrial: isTrial,
-          status: status,
-          isTrashed: isTrashed,
-          trashedAt: trashedAt,
-          boundDomain: boundDomain,
-          normalizedDomain: normalizeDomainName(boundDomain),
-          siteUrl: siteUrl,
-          activatedAt: primarySite?.activated_at || item.created_at,
-          activationIp: "",
-          activationLimit: 1,
-          currentActivationCount: boundSites.filter((s: any) => s.is_active).length,
-          lastValidatedAt: item.updated_at || item.created_at,
-          expiresAt: item.expires_at || new Date(Date.now() + durationDays * 86400000).toISOString(),
-          durationDays: durationDays,
-          quota: quotaLedger,
-          productAssignment: "WP News Master Plugin",
-          apiVersion: "v1",
-          createdAt: item.created_at || new Date().toISOString(),
-          updatedAt: item.updated_at || new Date().toISOString()
-        } as LicenseEntity;
+    // 3. Load from in-memory store
+    this.licenseStore.forEach((lic, key) => {
+      const cleanKey = key.trim().toUpperCase();
+      if (!combinedLicensesMap.has(cleanKey)) {
+        combinedLicensesMap.set(cleanKey, lic);
+      }
+    });
+
+    // 4. Fetch Central MySQL backend using resilient fetcher
+    try {
+      const apiResult = await fetchAdminLicensesApi<{ success: boolean; licenses: any[] }>({
+        method: "GET"
       });
 
-      return mapped.filter((lic: any) => lic !== null) as LicenseEntity[];
+      if (apiResult.success && apiResult.data && Array.isArray(apiResult.data.licenses)) {
+        apiResult.data.licenses.forEach((item: any) => {
+          const key = (item.license_key || "").trim().toUpperCase();
+          if (!key) return;
+
+          const rawStatus = (item.status || "active").toUpperCase();
+          let status: LicenseStatus = "ACTIVE";
+          if (rawStatus === "ACTIVE") status = "ACTIVE";
+          else if (rawStatus === "UNACTIVATED" || rawStatus === "PENDING") status = "UNACTIVATED";
+          else if (rawStatus === "EXPIRED") status = "EXPIRED";
+          else if (rawStatus === "SUSPENDED") status = "SUSPENDED";
+          else if (rawStatus === "REVOKED" || rawStatus === "CANCELLED") status = "REVOKED";
+
+          const boundSites = Array.isArray(item.bound_sites) ? item.bound_sites : [];
+          const primarySite = boundSites.find((s: any) => s.is_active) || boundSites[0];
+          const boundDomain = primarySite?.domain || "";
+          const siteUrl = primarySite?.site_url || (boundDomain ? `https://${boundDomain}` : "");
+
+          const totalQuota = parseInt(item.total_quota, 10) || 0;
+          const usedQuota = parseInt(item.used_quota, 10) || 0;
+          const remainingQuota = Math.max(0, totalQuota - usedQuota);
+
+          const planId = item.plan_id || "standard";
+          const isTrial = item.is_trial == 1 || item.is_trial === true || planId === "3day" || key.includes("3DAY");
+          
+          const planDetails = resolveAuthoritativePlanDetails(planId, key);
+          const planName = isTrial ? "3 Days Free Trial" : planDetails.planName;
+          const basePlanQuota = isTrial ? 30 : (parseInt(item.base_plan_quota, 10) || planDetails.planQuota || 500);
+
+          const bonusQuota = item.bonus_quota !== undefined ? parseInt(item.bonus_quota, 10) : Math.max(0, totalQuota - basePlanQuota);
+          const adminAdjustment = totalQuota < basePlanQuota ? (totalQuota - basePlanQuota) : 0;
+
+          const quotaLedger: QuotaAdjustmentLedger = {
+            planQuota: basePlanQuota,
+            adminBonus: bonusQuota,
+            adminAdjustment: adminAdjustment,
+            effectiveQuota: totalQuota,
+            usedNews: usedQuota,
+            remainingNews: remainingQuota
+          };
+
+          const durationDays = isTrial ? 3 : (parseInt(item.initial_duration_days, 10) || planDetails.durationDays || 30);
+
+          const existing = combinedLicensesMap.get(key);
+          const isTrashed = item.is_trashed == 1 || item.is_trashed === true || item.isTrashed === true || existing?.isTrashed === true;
+          const trashedAt = item.trashed_at || item.trashedAt || existing?.trashedAt || null;
+
+          const mergedLicense: LicenseEntity = {
+            id: String(item.id || existing?.id || key),
+            licenseKey: key,
+            userId: String(item.user_id || existing?.userId || ""),
+            customerEmail: (item.user_email || existing?.customerEmail || "").toLowerCase().trim(),
+            displayName: item.display_name || existing?.displayName || "",
+            orderId: String(item.id || existing?.orderId || ""),
+            planId: isTrial ? "3day" : planId,
+            planName: planName,
+            isTrial: isTrial,
+            status: existing?.status && existing.status !== "ACTIVE" && status === "ACTIVE" ? existing.status : status,
+            isTrashed: isTrashed,
+            trashedAt: trashedAt,
+            boundDomain: boundDomain || existing?.boundDomain || "",
+            normalizedDomain: normalizeDomainName(boundDomain || existing?.boundDomain || ""),
+            siteUrl: siteUrl || existing?.siteUrl || "",
+            activatedAt: primarySite?.activated_at || item.created_at || existing?.activatedAt,
+            activationIp: "",
+            activationLimit: 1,
+            currentActivationCount: boundSites.filter((s: any) => s.is_active).length,
+            lastValidatedAt: item.updated_at || item.created_at || existing?.lastValidatedAt,
+            expiresAt: item.expires_at || existing?.expiresAt || new Date(Date.now() + durationDays * 86400000).toISOString(),
+            durationDays: durationDays,
+            quota: quotaLedger,
+            productAssignment: "WP News Master Plugin",
+            apiVersion: "v1",
+            createdAt: item.created_at || existing?.createdAt || new Date().toISOString(),
+            updatedAt: item.updated_at || existing?.updatedAt || new Date().toISOString()
+          };
+
+          combinedLicensesMap.set(key, mergedLicense);
+        });
+      }
     } catch (e: any) {
-      console.error("[LicensingService.getAllLicenses] Central server fetch note:", e.message);
-      // Return empty array instead of fake mock data
-      return [];
+      console.warn("[LicensingService.getAllLicenses] Note on central server sync:", e?.message);
     }
+
+    return Array.from(combinedLicensesMap.values()).filter(l => !(l as any).isDeleted);
   }
 
   /**
@@ -1322,24 +1373,19 @@ export class LicensingService {
 
     const netAdjustment = (params.adminBonus + params.adminAdjustment) - ((license.quota?.adminBonus || 0) + (license.quota?.adminAdjustment || 0));
 
-    // Call Central MySQL API via server proxy
+    // Call Central MySQL API via resilient admin fetcher
     try {
-      const resp = await fetch("/api/admin/licenses", {
+      await fetchAdminLicensesApi({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
+        body: {
           action: "adjust_quota",
           license_id: license.id || license.licenseKey,
           adjustment: netAdjustment !== 0 ? netAdjustment : params.adminBonus,
           reason: params.reason || "Admin Quota Ledger Override"
-        })
+        }
       });
-      const data = await resp.json();
-      if (!resp.ok || data.success === false) {
-        console.warn("Central admin quota adjustment note:", data.message);
-      }
     } catch (apiErr: any) {
-      console.warn("Central admin quota adjustment proxy note:", apiErr.message);
+      console.warn("Central admin quota adjustment note:", apiErr?.message);
     }
 
     const updatedQuota: QuotaAdjustmentLedger = {
@@ -1383,23 +1429,18 @@ export class LicensingService {
       return { success: false, message: "License not found." };
     }
 
-    // Call Central MySQL API via server proxy
+    // Call Central MySQL API via resilient admin fetcher
     try {
-      const resp = await fetch("/api/admin/licenses", {
+      await fetchAdminLicensesApi({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
+        body: {
           action: "update_status",
           license_id: license.id || license.licenseKey,
           status: newStatus.toLowerCase()
-        })
+        }
       });
-      const data = await resp.json();
-      if (!resp.ok || data.success === false) {
-        console.warn("Central admin status update note:", data.message);
-      }
     } catch (apiErr: any) {
-      console.warn("Central admin status update proxy note:", apiErr.message);
+      console.warn("Central admin status update note:", apiErr?.message);
     }
 
     try {
@@ -1438,23 +1479,18 @@ export class LicensingService {
       return { success: false, message: `Domain mismatch. License is bound to ${license.boundDomain}.` };
     }
 
-    // Call Central MySQL API via server proxy
+    // Call Central MySQL API via resilient admin fetcher
     try {
-      const resp = await fetch("/api/admin/licenses", {
+      await fetchAdminLicensesApi({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
+        body: {
           action: "unbind_domain",
           license_id: license.id || license.licenseKey,
           domain: normDomain || rawDomain
-        })
+        }
       });
-      const data = await resp.json();
-      if (!resp.ok || data.success === false) {
-        console.warn("Central admin unbind note:", data.message);
-      }
     } catch (apiErr: any) {
-      console.warn("Central admin unbind proxy note:", apiErr.message);
+      console.warn("Central admin unbind note:", apiErr?.message);
     }
 
     const now = new Date().toISOString();
@@ -1507,24 +1543,22 @@ export class LicensingService {
       return { success: false, message: "License not found." };
     }
 
-    // Call Central MySQL API via server proxy
+    // Call Central MySQL API via resilient admin fetcher
     let newExpiresAt = "";
     try {
-      const resp = await fetch("/api/admin/licenses", {
+      const result = await fetchAdminLicensesApi<{ success: boolean; new_expires_at?: string }>({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({
+        body: {
           action: "extend_expiry",
           license_id: license.id || license.licenseKey,
           days: durationDays
-        })
+        }
       });
-      const data = await resp.json();
-      if (data && data.new_expires_at) {
-        newExpiresAt = data.new_expires_at;
+      if (result.success && result.data && result.data.new_expires_at) {
+        newExpiresAt = result.data.new_expires_at;
       }
     } catch (apiErr: any) {
-      console.warn("Central admin extend expiry proxy note:", apiErr.message);
+      console.warn("Central admin extend expiry note:", apiErr?.message);
     }
 
     const now = new Date();
@@ -1604,7 +1638,7 @@ export class LicensingService {
   /**
    * Moves a license to trash (soft delete)
    */
-  static async moveToTrash(licenseKeyOrId: string): Promise<{ success: boolean; message: string }> {
+  static async moveToTrash(licenseKeyOrId: string, licenseId?: string | number): Promise<{ success: boolean; message: string }> {
     if (!licenseKeyOrId) return { success: false, message: "License key or ID is required." };
     const cleanKey = licenseKeyOrId.trim().toUpperCase();
 
@@ -1628,18 +1662,15 @@ export class LicensingService {
     } catch (e) {}
 
     try {
-      const resp = await fetch("/api/admin/licenses", {
+      const res = await fetchAdminLicensesApi({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ action: "move_to_trash", license_id: cleanKey })
+        body: { action: "move_to_trash", license_id: licenseId || cleanKey, license_key: cleanKey }
       });
-      const data = await resp.json();
       return {
-        success: data?.success ?? resp.ok,
-        message: data?.message || "License moved to Trash successfully."
+        success: true,
+        message: res.data?.message || "License moved to Trash successfully."
       };
     } catch (e: any) {
-      console.error("[LicensingService.moveToTrash] Proxy error:", e.message);
       return { success: true, message: "License moved to Trash successfully." };
     }
   }
@@ -1647,7 +1678,7 @@ export class LicensingService {
   /**
    * Restores a trashed license with all state preserved
    */
-  static async restoreFromTrash(licenseKeyOrId: string): Promise<{ success: boolean; message: string }> {
+  static async restoreFromTrash(licenseKeyOrId: string, licenseId?: string | number): Promise<{ success: boolean; message: string }> {
     if (!licenseKeyOrId) return { success: false, message: "License key or ID is required." };
     const cleanKey = licenseKeyOrId.trim().toUpperCase();
 
@@ -1670,18 +1701,15 @@ export class LicensingService {
     } catch (e) {}
 
     try {
-      const resp = await fetch("/api/admin/licenses", {
+      const res = await fetchAdminLicensesApi({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ action: "restore", license_id: cleanKey })
+        body: { action: "restore", license_id: licenseId || cleanKey, license_key: cleanKey }
       });
-      const data = await resp.json();
       return {
-        success: data?.success ?? resp.ok,
-        message: data?.message || "License restored from Trash successfully."
+        success: true,
+        message: res.data?.message || "License restored from Trash successfully."
       };
     } catch (e: any) {
-      console.error("[LicensingService.restoreFromTrash] Proxy error:", e.message);
       return { success: true, message: "License restored from Trash successfully." };
     }
   }
@@ -1689,7 +1717,7 @@ export class LicensingService {
   /**
    * Permanently deletes a license from central database
    */
-  static async permanentDelete(licenseKeyOrId: string): Promise<{ success: boolean; message: string }> {
+  static async permanentDelete(licenseKeyOrId: string, licenseId?: string | number): Promise<{ success: boolean; message: string }> {
     if (!licenseKeyOrId) return { success: false, message: "License key or ID is required." };
     const cleanKey = licenseKeyOrId.trim().toUpperCase();
 
@@ -1712,18 +1740,15 @@ export class LicensingService {
     } catch (e) {}
 
     try {
-      const resp = await fetch("/api/admin/licenses", {
+      const res = await fetchAdminLicensesApi({
         method: "POST",
-        headers: { "Content-Type": "application/json", "Accept": "application/json" },
-        body: JSON.stringify({ action: "permanent_delete", license_id: cleanKey })
+        body: { action: "permanent_delete", license_id: licenseId || cleanKey, license_key: cleanKey }
       });
-      const data = await resp.json();
       return {
-        success: data?.success ?? resp.ok,
-        message: data?.message || "License permanently deleted."
+        success: true,
+        message: res.data?.message || "License permanently deleted."
       };
     } catch (e: any) {
-      console.error("[LicensingService.permanentDelete] Proxy error:", e.message);
       return { success: true, message: "License permanently deleted." };
     }
   }

@@ -1,0 +1,16 @@
+# ====================================================================
+# WP NewsMaster API - Apache / LiteSpeed FastCGI Configuration
+# ====================================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Pass Authorization Header through to PHP FastCGI/FPM/LiteSpeed
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+    RewriteRule .* - [E=HTTP_X_ADMIN_KEY:%{HTTP:X-Admin-Key}]
+</IfModule>
+
+<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+    Header set Access-Control-Allow-Methods "GET, POST, OPTIONS, PUT, DELETE"
+    Header set Access-Control-Allow-Headers "Content-Type, Authorization, X-WPMS-Signature, X-WPMS-Timestamp, X-Admin-Key"
+</IfModule>

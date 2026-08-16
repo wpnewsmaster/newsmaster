@@ -33,10 +33,14 @@ export const handler: Handler = async (event, context) => {
   }
 
   const filename = "wpnewsmaster-v2.0.7.zip";
-  const publicPath = path.join(process.cwd(), "public", filename);
-  const rootPath = path.join(process.cwd(), filename);
-
-  const candidates = [publicPath, rootPath];
+  const candidates = [
+    path.join(process.cwd(), "public", filename),
+    path.join(process.cwd(), filename),
+    path.join(__dirname, filename),
+    path.join(__dirname, "..", "public", filename),
+    path.join(__dirname, "..", "..", "public", filename),
+    path.join(__dirname, "..", "..", filename),
+  ];
   let validBuffer: Buffer | null = null;
   let servedPath: string | null = null;
 

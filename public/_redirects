@@ -1,0 +1,7 @@
+# Netlify Direct Static & API Redirects
+/api/download-plugin-zip   /wpnewsmaster-v2.0.7.zip   302!
+/api/export-zip            /wpnewsmaster-v2.0.7.zip   302!
+/api/download/wp-newsmaster.zip /wp-newsmaster.zip    302!
+/api/admin/licenses        https://chayanews.com/newsmaster/api/v1/admin/licenses.php   200!
+/api/v1/license/*          https://chayanews.com/newsmaster/api/v1/:splat              200!
+/*                         /index.html                                                  200

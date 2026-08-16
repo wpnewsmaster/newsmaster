@@ -160,7 +160,7 @@ export const UserOrderHistory: React.FC<UserOrderHistoryProps> = ({ userId }) =>
   const handleDownloadPremiumPlugin = async () => {
     setDownloadingZip(true);
     try {
-      window.location.href = "/api/download-plugin-zip?auth=true";
+      window.location.href = "/wpnewsmaster-v2.0.7.zip";
     } catch (err: any) {
       console.error(err);
       alert("Failed to download ZIP: " + err.message);

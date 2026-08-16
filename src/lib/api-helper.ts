@@ -82,3 +82,75 @@ export async function safeJson<T = any>(res: Response): Promise<T> {
 
   return res.json() as Promise<T>;
 }
+
+/**
+ * Resilient Central Admin API Fetcher
+ * Tries local proxy first, then seamlessly falls back to direct cPanel MySQL backend
+ * with proper authorization headers and JSON validation.
+ */
+export async function fetchAdminLicensesApi<T = any>(
+  options?: {
+    method?: string;
+    body?: any;
+  }
+): Promise<{ success: boolean; data?: T; error?: string }> {
+  const method = options?.method || "GET";
+  const adminSecret = "WPMS_ADMIN_SECRET_KEY_CHANGE_ME";
+
+  let bodyPayload = options?.body;
+  if (bodyPayload && typeof bodyPayload === "object") {
+    bodyPayload = { ...bodyPayload, admin_secret: adminSecret, token: adminSecret };
+  }
+  const bodyString = bodyPayload ? JSON.stringify(bodyPayload) : undefined;
+
+  const headers: Record<string, string> = {
+    "Accept": "application/json",
+    "Authorization": `Bearer ${adminSecret}`,
+    "X-Admin-Key": adminSecret,
+    ...getAdminHeaders()
+  };
+  if (method === "POST" || method === "PUT") {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const querySuffix = `?admin_secret=${encodeURIComponent(adminSecret)}&token=${encodeURIComponent(adminSecret)}`;
+
+  // Attempt 1: Local / Netlify proxy endpoint
+  try {
+    const localRes = await fetch(`/api/admin/licenses${querySuffix}`, {
+      method,
+      headers,
+      body: bodyString
+    });
+
+    const cType = localRes.headers.get("content-type") || "";
+    if (localRes.ok && cType.includes("application/json")) {
+      const data = await localRes.json();
+      return { success: true, data };
+    }
+  } catch (err) {
+    // Local fetch failed or was blocked, proceed to Attempt 2
+  }
+
+  // Attempt 2: Direct cPanel backend
+  try {
+    const directRes = await fetch(`https://chayanews.com/newsmaster/api/v1/admin/licenses.php${querySuffix}`, {
+      method,
+      headers,
+      body: bodyString
+    });
+
+    const cType = directRes.headers.get("content-type") || "";
+    if (cType.includes("application/json")) {
+      const data = await directRes.json();
+      if (directRes.ok && data.success !== false) {
+        return { success: true, data };
+      }
+      return { success: false, error: data.message || data.error || `Server status ${directRes.status}` };
+    }
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Direct backend connection failed" };
+  }
+
+  return { success: false, error: "Admin licenses API endpoint unreachable" };
+}

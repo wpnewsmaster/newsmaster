@@ -1247,8 +1247,7 @@ export default function App() {
         addSimulatedLogClient(`WordPress Plugin auto-updater triggered successfully.`, "info");
       }
 
-      const uidParam = customerUser?.uid || "authenticated_user";
-      window.location.href = `/api/download-plugin-zip?auth=true&uid=${encodeURIComponent(uidParam)}`;
+      window.location.href = "/wpnewsmaster-v2.0.7.zip";
 
     } catch (err) {
       console.error("Client-side ZIP download failed:", err);

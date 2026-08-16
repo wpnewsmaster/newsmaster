@@ -638,9 +638,9 @@ export const CustomerLicensingPortal: React.FC<CustomerLicensingPortalProps> = (
                       </button>
 
                       <a
-                        href="/api/download-plugin-zip?auth=true"
+                        href="/wpnewsmaster-v2.0.7.zip"
                         download="wpnewsmaster-v2.0.7.zip"
-                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold rounded-lg flex items-center gap-1.5 shadow-2xs"
+                        className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold rounded-lg flex items-center gap-1.5 shadow-2xs cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
                         Download Plugin
